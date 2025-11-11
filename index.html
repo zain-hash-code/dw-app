@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drive Well - Driving School</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap"
+    rel="stylesheet">
+</head>
+
+<body style="font-family: 'Plus Jakarta Sans', sans-serif;">
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+  <script src="https://web.squarecdn.com/v1/square.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const cleanupCardWrappers = () => {
+        const cardContainer = document.getElementById("card-container-squareup");
+        if (cardContainer) {
+          const cardWrappers = cardContainer.getElementsByClassName("sq-card-wrapper");
+          if (cardWrappers?.length > 1) {
+            cardWrappers[cardWrappers.length - 1].remove();
+          }
+        }
+      };
+
+      // Initial cleanup
+      cleanupCardWrappers();
+
+      // Observer for dynamic content changes
+      const observer = new MutationObserver(cleanupCardWrappers);
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,324 @@
+import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle, Download, Eye } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import Topbar from "@/components/custom/instructor/Topbar";
+import Sidebar from "@/components/custom/instructor/Sidebar";
+import DataTable from "@/components/custom/dashboard/instructor/DataTable";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  fetchStudentDocuments,
+  downloadStudentDocument,
+  generateMonthlyReport,
+  fetchDocumentUrl,
+} from "@/services/instructor/documentService";
+import { format } from "date-fns";
+import { Skeleton } from "@/components/ui/skeleton"; // Import Skeleton
+import Spinner from "@/components/ui/spinner";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import useUserStore from "@/services/stores/userStore";
+
+export function Documents() {
+  const navigate = useNavigate();
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [downloadLoading, setDownloadLoading] = useState(null);
+  const { toast } = useToast();
+  const [selectedDate, setSelectedDate] = useState("");
+  const [preparerName, setPreparerName] = useState(null);
+  const [instructors, setInstructors] = useState([]);
+  const [currentInstructor] = useUserStore((state) => [state.user]);
+  const [openDialogId, setOpenDialogId] = useState(null);
+  const [openDialog, setOpenDialog] = useState(false);
+  const [selectedInstructor, setSelectedInstructor] = useState(null);
+
+  const documentTypeMapping = {
+    1: "DTS-14",
+    2: "Final Road Test",
+    3: "Monthly Report",
+    4: "One-on-One Session Report",
+  };
+
+  useEffect(() => {
+    const getDocuments = async () => {
+      try {
+        setLoading(true);
+        const result = await fetchStudentDocuments();
+        setInstructors(result.instructors);
+        const documentsData = result.documents.map((item) => ({
+          id: item.id,
+          document_name: item.document_name,
+          document_type: documentTypeMapping[item.document_type] || "Unknown",
+          student_name: `${
+            item.student
+              ? item.student.first_name + " " + item.student.last_name
+              : "N/A"
+          }`,
+          file_path: item.unsigned_document_path,
+          generated_at: format(new Date(item.created_at), "PPPpp"), // Format date
+        }));
+        setData(documentsData);
+        setLoading(false);
+      } catch (error) {
+        console.error("Failed to fetch documents", error);
+        toast({
+          title: "Failed to fetch documents",
+          status: "error",
+        });
+        setLoading(false);
+      }
+    };
+
+    getDocuments();
+
+    setPreparerName(currentInstructor.id);
+  }, [toast]);
+
+  const columns = [
+    {
+      accessorKey: "document_name",
+      header: "Document Name",
+    },
+    {
+      accessorKey: "document_type",
+      header: "Document Type",
+    },
+    {
+      accessorKey: "student_name",
+      header: "Student Name",
+    },
+    {
+      accessorKey: "generated_at",
+      header: "Generated At",
+    },
+    {
+      id: "actions",
+      accessorKey: "actions",
+      header: "Actions",
+      cell: ({ row }) => {
+        const handleDownload = async () => {
+          try {
+            setDownloadLoading(row.original.id);
+            await downloadStudentDocument(row.original.file_path);
+            setDownloadLoading(null);
+          } catch (error) {
+            toast({
+              title: "Error",
+              description: "Failed to download document.",
+              status: "error",
+            });
+            setDownloadLoading(null);
+          }
+        };
+
+        return (
+          <div className="flex space-x-2">
+            <Button
+              size="icon"
+              onClick={() => handleViewDocument(row.original.id)}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Button size="icon" onClick={handleDownload}>
+              {downloadLoading === row.original.id ? (
+                <Spinner size={24} className="mx-auto" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const handleViewDocument = async (documentId) => {
+    try {
+      const response = await fetchDocumentUrl(documentId);
+      const url = response.url;
+      window.open(url, "_blank");
+    } catch (error) {
+      console.error("Failed to view document", error);
+      toast({
+        title: "Error",
+        description: "Failed to view document.",
+        status: "error",
+      });
+    }
+  };
+
+  const handleGenerateReport = async () => {
+    const [year, month] = selectedDate.split("-");
+    if (
+      window.confirm(
+        "Are you sure you want to generate report for this student?"
+      )
+    ) {
+      try {
+        // setLoadingPDFId(studentId); // Start loading
+        const response = await generateMonthlyReport(
+          month,
+          year,
+          preparerName,
+          selectedInstructor
+        );
+        console.log("PDF Response", response);
+        toast({
+          title: "PDF generated successfully",
+          description: "PDF generated successfully.",
+        });
+        const blob = new Blob([response], { type: "application/pdf" });
+        saveAs(blob, `monthly-report-${month}_${year}.pdf`);
+      } catch (error) {
+        console.error("Failed to generate PDF", error);
+        toast({
+          title: "Failed to generate PDF",
+          description: "Failed to generate PDF.",
+          variant: "error",
+        });
+      } finally {
+        // setLoadingPDFId(null);
+        setOpenDialog(false);
+      }
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+        <Sidebar />
+        <div className="flex flex-col">
+          <Topbar />
+          <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+            <Skeleton className="w-full h-[40px] mb-4" />
+            <Skeleton className="w-full h-[200px] mb-4" />
+            <Skeleton className="w-full h-[40px] mb-4" />
+            <Skeleton className="w-full h-[200px] mb-4" />
+            <Skeleton className="w-full h-[40px] mb-4" />
+            <Skeleton className="w-full h-[200px] mb-4" />
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+      <Sidebar />
+      <div className="flex flex-col">
+        <Topbar />
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
+          <div className="w-full">
+            <Card className="xl:col-span-2">
+              <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
+                <div className="md:grid gap-2">
+                  <CardTitle>Documents</CardTitle>
+                  <CardDescription className="hidden md:block">
+                    Manage and download student documents
+                  </CardDescription>
+                </div>
+                <div>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button>Generate Monthly Report</Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px]">
+                      <DialogHeader>
+                        <DialogTitle>Monthly Report Setting</DialogTitle>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-2 items-center gap-4">
+                          <Label htmlFor="month" className="col-span-1">
+                            Month
+                          </Label>
+                          <div className="col-span-3 pr-10 justify-between flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:ring-offset-zinc-950 dark:placeholder:text-zinc-400 dark:focus-visible:ring-zinc-300">
+                            <input
+                              id="month"
+                              type="month"
+                              value={selectedDate}
+                              onChange={(e) => setSelectedDate(e.target.value)}
+                              className="w-full bg-transparent border-none focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button
+                          type="button"
+                          className="bg-gray-700 text-white"
+                          onClick={handleGenerateReport}
+                        >
+                          {downloadLoading === 1 ? ( // Check specific row
+                            <Spinner size={24} className="mx-auto" />
+                          ) : (
+                            "Generate PDF"
+                          )}
+                        </Button>
+                        <DialogClose asChild>
+                          <Button type="button" variant="secondary">
+                            Close
+                          </Button>
+                        </DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {data.length > 0 ? (
+                  <DataTable
+                    link={`/verifications/`}
+                    data={data}
+                    columns={columns}
+                    loading={loading}
+                    filterColumn="document_name"
+                    showFilter={true}
+                  />
+                ) : (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>No Documents Found</AlertTitle>
+                    <AlertDescription>
+                      There are no documents available for the current
+                      instructor.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default Documents;

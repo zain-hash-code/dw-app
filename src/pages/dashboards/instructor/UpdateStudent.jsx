@@ -1,0 +1,495 @@
+import { useEffect, useState } from "react";
+import Topbar from "@/components/custom/instructor/Topbar";
+import Sidebar from "@/components/custom/instructor/Sidebar";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { z } from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  AlertCircle,
+  Check,
+  ChevronsUpDown,
+  CalendarIcon,
+  Workflow,
+  Sparkles,
+  SaveAll,
+} from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  createStudent,
+  fetchStudent,
+  updateStudent,
+} from "@/services/instructor/studentService";
+import { fetchPackages } from "@/services/admin/packageService";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import Spinner from "@/components/ui/spinner";
+import { Toaster } from "@/components/ui/toaster";
+import { useToast } from "@/components/ui/use-toast";
+import { format } from "date-fns";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { MultiSelect } from "@/components/ui/multi-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MultiPackages } from "@/components/ui/multi-packages";
+
+const UpdateStudent = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const { id } = useParams();
+  const [loading, setLoading] = useState(false);
+  const isEdit = Boolean(id);
+  const [packages, setPackages] = useState([]);
+  const [initialPackages, setInitialPackages] = useState([]);
+  const [openPackage, setOpenPackage] = useState(false);
+  const [selectedPackages, setSelectedPackages] = useState([]);
+  const [hasPaid, setHasPaid] = useState(false);
+  const [showPaymentCheckbox, setShowPaymentCheckbox] = useState(false);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [selectedPaymentMethods, setSelectedPaymentMethods] = useState([]);
+
+  const formSchema = z.object({
+    first_name: z
+      .string()
+      .min(2, { message: "First name must be at least 2 characters." }),
+    last_name: z
+      .string()
+      .min(2, { message: "Last name must be at least 2 characters." }),
+    email: z.string().email({ message: "Invalid email address." }),
+    phone: z.string().optional(),
+    date_of_birth: z.string().optional(),
+    learner_permit_number: z.string(),
+    certificate_number: z.string().optional(),
+    guardian_name: z.string().optional(),
+    middle_name: z.string().optional(),
+    issue_date: z.string().optional(),
+    permit_expiration_date: z.string().optional(),
+    city: z.string().optional(),
+    zip_code: z.string().optional(),
+    payment_method: z.array(z.string()).optional(),
+  });
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      first_name: "",
+      last_name: "",
+      email: "",
+      phone: "",
+      date_of_birth: "",
+      learner_permit_number: "",
+      guardian_name: "",
+      middle_name: "",
+      issue_date: "",
+      permit_expiration_date: "",
+      city: "",
+      zip_code: "",
+    },
+  });
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const packagesData = await fetchPackages();
+        setPackages(packagesData);
+
+        if (isEdit) {
+          const studentData = await fetchStudent(id);
+          reset({
+            first_name: studentData.first_name,
+            last_name: studentData.last_name,
+            email: studentData.email,
+            phone: studentData.phone,
+            date_of_birth: studentData.date_of_birth
+              ? format(new Date(studentData.date_of_birth), "yyyy-MM-dd")
+              : "",
+            learner_permit_number: studentData.learner_permit_number,
+            guardian_name: studentData.guardian_name,
+            middle_name: studentData.middle_name,
+            issue_date: studentData.issue_date
+              ? format(new Date(studentData.issue_date), "yyyy-MM-dd")
+              : "",
+            certificate_number: studentData.certificate_number,
+            permit_expiration_date: studentData.permit_expiration_date
+              ? format(
+                  new Date(studentData.permit_expiration_date),
+                  "yyyy-MM-dd"
+                )
+              : "",
+            city: studentData.city,
+            zip_code: studentData.zip_code,
+          });
+          setSelectedPackages(studentData.packages.map((pkg) => pkg.id));
+          setInitialPackages(studentData.packages.map((pkg) => pkg.id));
+
+          if (studentData.payment_method) {
+            const selectedPaymentMethods = studentData.payment_method.map(
+              (method) => method
+            );
+            setSelectedPaymentMethods(selectedPaymentMethods);
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        toast({
+          title: "Error",
+          description: "Failed to fetch data. Please try again.",
+          status: "error",
+        });
+      } finally {
+        setIsLoadingData(false);
+      }
+    };
+
+    fetchData();
+  }, [id, reset, isEdit, toast, setValue]);
+
+  const handlePaymentMethodsChange = (value) => {
+    setSelectedPaymentMethods(value);
+  };
+
+  const onSubmit = async (data) => {
+    setLoading(true);
+    try {
+      data.packages = selectedPackages;
+      data.has_paid = hasPaid;
+      data.payment_method = selectedPaymentMethods;
+
+      let response;
+      if (isEdit) {
+        response = await updateStudent(id, data);
+      } else {
+        response = await createStudent(data);
+      }
+
+      toast({
+        title: "Success",
+        description: `Student ${isEdit ? "updated" : "created"} successfully.`,
+        status: "success",
+      });
+
+      navigate("/instructor/students");
+    } catch (error) {
+      console.error("Error submitting form:", error);
+      toast({
+        title: "Error",
+        description: `Failed to ${
+          isEdit ? "update" : "create"
+        } student. Please try again.`,
+        status: "error",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (isLoadingData) {
+    return (
+      <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+        <Sidebar />
+        <div className="flex flex-col">
+          <Topbar />
+          <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+            <div className="w-full">
+              <Card className="xl:col-span-2">
+                <CardHeader className="flex">
+                  <div className="flex items-center justify-between">
+                    <div className="grid gap-2">
+                      <Skeleton className="h-6 w-1/2" />
+                      <Skeleton className="h-4 w-1/3" />
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-4 gap-4">
+                    {[...Array(8)].map((_, index) => (
+                      <div key={index} className="col-span-2">
+                        <Skeleton className="h-5 w-1/4" />
+                        <Skeleton className="h-10 w-full mt-2" />
+                      </div>
+                    ))}
+                    <div className="col-span-4 mt-4 flex justify-end">
+                      <Skeleton className="h-10 w-24" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+      <Sidebar />
+      <div className="flex flex-col">
+        <Topbar />
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+          <div className="w-full">
+            <Card className="xl:col-span-2">
+              <CardHeader className="flex">
+                <div className="flex items-center justify-between">
+                  <div className="grid gap-2">
+                    <CardTitle>
+                      {isEdit ? "Edit Student" : "Create Student"}
+                    </CardTitle>
+                    <CardDescription>
+                      {isEdit
+                        ? "Update the student details below."
+                        : "Fill in the form below to create a new student."}
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <form
+                  onSubmit={handleSubmit(onSubmit)}
+                  className="grid grid-cols-4 gap-4"
+                >
+                  {/* First Name */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="first_name">First Name</Label>
+                    <Input
+                      {...register("first_name")}
+                      placeholder="First Name"
+                      id="first_name"
+                      required
+                    />
+                  </div>
+
+                  {/* Middle Name */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="first_name">Middlename (optional)</Label>
+                    <Input
+                      {...register("middle_name")}
+                      placeholder="Middlename"
+                      id="middle_name"
+                    />
+                  </div>
+                  {/* Last Name */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="last_name">Last Name</Label>
+                    <Input
+                      {...register("last_name")}
+                      placeholder="Last Name"
+                      id="last_name"
+                      required
+                    />
+                  </div>
+                  {/* Learner Permit Number */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="learner_permit_number">
+                      Learner's Permit Number *
+                    </Label>
+                    <Input
+                      {...register("learner_permit_number")}
+                      placeholder="Learner's Permit Number"
+                      // required
+                      id="learner_permit_number"
+                    />
+                  </div>
+
+                  {/* Issue Date */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="phone">Permit Issue Date</Label>
+                    <Input
+                      {...register("issue_date")}
+                      type="date"
+                      placeholder="Issue Date"
+                      id="issue_date"
+                    />
+                  </div>
+
+                  {/* Expiry Date */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="phone">Permit Expiration Date</Label>
+                    <Input
+                      {...register("permit_expiration_date")}
+                      type="date"
+                      placeholder="Permit Expiration Date"
+                      id="permit_expiration_date"
+                    />
+                  </div>
+
+                  {/* Date of Birth */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="date_of_birth">Date of Birth</Label>
+                    <Input
+                      {...register("date_of_birth")}
+                      type="date"
+                      placeholder="Date of Birth"
+                      id="date_of_birth"
+                    />
+                  </div>
+
+                  {/* Phone */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="phone">Phone</Label>
+                    <Input
+                      {...register("phone")}
+                      placeholder="Phone"
+                      id="phone"
+                    />
+                  </div>
+
+                  {/* Email */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="email">Email *</Label>
+                    <Input
+                      {...register("email")}
+                      placeholder="Email"
+                      required
+                      type="email"
+                      id="email"
+                    />
+                  </div>
+
+                  {/* City */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="city">City</Label>
+                    <Input {...register("city")} placeholder="City" id="city" />
+                  </div>
+
+                  {/* City */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="city">Zip Code</Label>
+                    <Input
+                      {...register("zip_code")}
+                      placeholder="Zip Code"
+                      id="zip_code"
+                    />
+                  </div>
+
+                  {/* Guardian Name */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="guardian_name">Guardian Name</Label>
+                    <Input
+                      {...register("guardian_name")}
+                      placeholder="Guardian Name"
+                      id="guardian_name"
+                    />
+                  </div>
+
+                  {/* Certificate Number (simple input field) */}
+                  <div className="col-span-2">
+                    <Label htmlFor="certificate_number">
+                      DTS B (Certificate Number)
+                    </Label>
+                    <Input
+                      {...register("certificate_number")}
+                      placeholder="Certificate Number"
+                      id="certificate_number"
+                    />
+                  </div>
+
+                  <div className="flex col-span-2 flex-col space-y-4 w-full">
+                    {/* Packages */}
+                    <div className="col-span-2 w-full">
+                      <Label htmlFor="packages">Packages</Label>
+                      <MultiPackages
+                        options={packages.map((pkg) => ({
+                          value: pkg.id,
+                          label: `${pkg.name} - $${pkg.price}`,
+                        }))}
+                        onValueChange={(value) => {
+                          setSelectedPackages(value);
+                          setShowPaymentCheckbox(
+                            JSON.stringify(initialPackages) !==
+                              JSON.stringify(value)
+                          );
+                        }}
+                        placeholder="Select packages..."
+                        defaultValue={selectedPackages}
+                      />
+                    </div>
+
+                    {/* Payment Checkbox */}
+                    {showPaymentCheckbox && (
+                      <div className="col-span-2 flex items-center gap-2">
+                        <Checkbox
+                          id="hasPaid"
+                          checked={hasPaid}
+                          onCheckedChange={(checked) => setHasPaid(checked)}
+                        />
+                        <Label htmlFor="hasPaid">
+                          Payment received through Zelle, Venmo, or Square
+                          (Note: This action will not generate a new Revenue
+                          entry).{" "}
+                        </Label>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Add payment methods */}
+                  <div className="col-span-2 space-y-4">
+                    <div>
+                      <Label htmlFor="packages">Payment Method</Label>
+                      <MultiSelect
+                        options={[
+                          { value: "Venmo", label: "Venmo" },
+                          { value: "Zelle", label: "Zelle" },
+                          { value: "Square Up", label: "Credit/Debit Card" },
+                          { value: "Cheque", label: "Cheque" },
+                          { value: "By Hand", label: "By Hand" },
+                        ]}
+                        onValueChange={(value) => {
+                          handlePaymentMethodsChange(value);
+                        }}
+                        placeholder="Select payment method..."
+                        defaultValue={selectedPaymentMethods}
+                      />
+                    </div>
+                  </div>
+
+                  {errors.exampleRequired && (
+                    <span>This field is required</span>
+                  )}
+                  {/* Submit Button */}
+                  <div className="col-span-4 mt-4 flex justify-end">
+                    <Button type="submit" disabled={loading}>
+                      {loading ? <Spinner size={24} /> : "Submit"}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default UpdateStudent;

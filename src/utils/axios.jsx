@@ -1,0 +1,73 @@
+import axios from "axios";
+
+const axiosInstance = axios.create({
+  baseURL: import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000", // Fallback base URL
+  withCredentials: true,
+  headers: {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  },
+});
+
+// Debug: Log the base URL being used
+console.log('🌐 Axios base URL:', axiosInstance.defaults.baseURL);
+
+axiosInstance.interceptors.request.use(function (config) {
+  // Add JWT token for Django API calls
+  const accessToken = localStorage.getItem('access_token');
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+    console.log('🔑 Adding Bearer token to request:', config.url);
+  } else {
+    console.log('⚠️ No access token found for request:', config.url);
+  }
+  
+  // Keep CSRF token for legacy endpoints if needed
+  const token = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith("XSRF-TOKEN="));
+  config.headers["X-XSRF-TOKEN"] = token
+    ? decodeURIComponent(token.split("=")[1])
+    : "";
+  return config;
+});
+
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Handle JWT token refresh for 401 errors
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      try {
+        const refreshToken = localStorage.getItem('refresh_token');
+        if (refreshToken) {
+          // Import refreshAccessToken function
+          const { refreshAccessToken } = await import('@/utils/api');
+          const response = await refreshAccessToken(refreshToken);
+          
+          // Update tokens
+          localStorage.setItem('access_token', response.access);
+          
+          // Retry the original request with new token
+          originalRequest.headers.Authorization = `Bearer ${response.access}`;
+          return axiosInstance(originalRequest);
+        }
+      } catch (refreshError) {
+        // Refresh failed, clear tokens and redirect to login
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+        if (typeof window !== 'undefined') {
+          window.location.href = '/login';
+        }
+        return Promise.reject(refreshError);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export default axiosInstance;

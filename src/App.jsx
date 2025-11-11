@@ -1,0 +1,311 @@
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import RequiresAuth from "./pages/auth/RequiresAuth";
+import Login from "./pages/auth/Login";
+import AdminLogin from "./pages/auth/AdminLogin";
+import AdminDashboard from "./pages/dashboards/admin/AdminDashboard";
+import AdminStudents from "./pages/dashboards/admin/Students";
+import AdminUpdateStudents from "./pages/dashboards/admin/UpdateStudent";
+import AdminInstructors from "./pages/dashboards/admin/Instructors";
+import AdminUpdateInstructors from "./pages/dashboards/admin/UpdateInstructor";
+import AdminUpdateContractors from "./pages/dashboards/admin/UpdateContractor";
+import AdminDrivingSessions from "./pages/dashboards/admin/DrivingSessions";
+import AdminUpdateDrivingSession from "./pages/dashboards/admin/UpdateDrivingSession";
+import AdminViewInstructor from "./pages/dashboards/admin/ViewInstructor";
+import AdminViewStudent from "./pages/dashboards/admin/ViewStudent";
+import AdminDocuments from "./pages/dashboards/admin/Documents";
+import AdminProfile from "./pages/dashboards/admin/Profile";
+import ContractorProfile from "./pages/dashboards/admin/ViewContractor";
+import AdminRequest from "./pages/auth/AdminRequest";
+import AdminReset from "./pages/auth/AdminReset";
+import AdminOneOnOneSessions from "./pages/dashboards/admin/OneOnOneSessions";
+import AdminUpdateOneOnOneSession from "./pages/dashboards/admin/UpdateOneOnOneSession";
+import Packages from "./pages/dashboards/admin/Package";
+import Bookkeeping from "./pages/dashboards/admin/Bookkeeping";
+import AdminPendingStudents from "./pages/dashboards/admin/PendingStudents";
+import Cities from "./pages/dashboards/admin/Cities";
+
+import InstructorDashboard from "./pages/dashboards/instructor/InstructorDashboard";
+import InstructorDrivingSessions from "./pages/dashboards/instructor/DrivingSessions";
+import InstructorUpdateDrivingSession from "./pages/dashboards/instructor/UpdateDrivingSession";
+import InstructorStudents from "./pages/dashboards/instructor/Students";
+import InstructorUpdateStudents from "./pages/dashboards/instructor/UpdateStudent";
+import InstructorViewStudent from "./pages/dashboards/instructor/ViewStudent";
+import InstructorProfile from "./pages/dashboards/instructor/Profile";
+import InstructorDocuments from "./pages/dashboards/instructor/Documents";
+import InstructorOneOnOneSessions from "./pages/dashboards/instructor/OneOnOneSessions";
+import InstructorUpdateOneOnOneSession from "./pages/dashboards/instructor/UpdateOneOnOneSession";
+import InstructorPendingStudents from "./pages/dashboards/instructor/PendingStudents";
+import InstructorCalendar from "./pages/dashboards/instructor/Calendar";
+
+// import ContractorDashboard from "./pages/dashboards/contractor/ContractorDashboard";
+
+import { SuccessAssign } from "./pages/guest/SuccessAssign";
+import { FailureAssign } from "./pages/guest/FailureAssign";
+import Contractors from "./pages/dashboards/admin/Contractors";
+import EmailLogs from "./pages/dashboards/admin/EmailLogs";
+import FluentformLogs from "./pages/dashboards/admin/FluentformLogs";
+import ViewFluentFormLog from "./pages/dashboards/admin/ViewFluentFormLog";
+import Reschedule from "./pages/guest/Reschedule";
+import { ThankYou } from "./pages/guest/ThankYou";
+import { Payment } from "./pages/guest/Payment";
+import SignedContracts from "./pages/dashboards/admin/SignedContracts";
+import InstructorSignedContracts from "./pages/dashboards/instructor/SignedContracts";
+import RescheduleSubmissions from "./pages/dashboards/admin/RescheduleSubmissions";
+import ContractForm from "./pages/guest/ContractForm";
+import ViewSchedule from "./pages/guest/ViewSchedule";
+import TransferForm from "./pages/guest/TransferForm";
+import TransferSuccess from "./pages/guest/TransferSuccess";
+import { LicensesBatches } from "./pages/dashboards/admin/LicensesBatches";
+import { Licenses as InstructorLicenses } from "./pages/dashboards/instructor/Licenses";
+import { InstructorLicenses as AdminInstructorLicenses } from "./pages/dashboards/admin/InstructorLicenses";
+import LicensesBundles from "./pages/dashboards/admin/LicensesBundles";
+import LicenseBatchDetail from "./pages/dashboards/admin/LicenseBatchDetail";
+import Calendars from "./pages/dashboards/admin/Calendars";
+import ViewCalendar from "./pages/dashboards/admin/ViewCalendar";
+
+function App() {
+  return (
+    <>
+      <Router>
+        {/* Route Configuration */}
+        <Routes>
+          {/* Reschedule Routes */}
+          <Route path="/reschedule" element={<Reschedule />} />
+          <Route path="/thank-you" element={<ThankYou />} />
+          <Route path="/contract" element={<ContractForm />} />
+          <Route path="/view-schedule/:userId" element={<ViewSchedule />} />
+          <Route path="/transfer/:studentId" element={<TransferForm />} />
+          <Route path="/transfer-success" element={<TransferSuccess />} />
+          <Route path="/reschedule/:token" element={<Payment />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/success" element={<SuccessAssign />} />
+          <Route path="/failure" element={<FailureAssign />} />
+          <Route path="/admin/login" element={<AdminLogin />} />\
+          <Route path="/admin/reset" element={<AdminRequest />} />
+          <Route path="/password-reset/:token" element={<AdminReset />} />
+          <Route element={<RequiresAuth />}>
+            {/* Admin Routes */}
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/students" element={<AdminStudents />} />
+            <Route
+              path="/admin/students/create"
+              element={<AdminUpdateStudents />}
+            />
+            <Route
+              path="/admin/students/edit/:id"
+              element={<AdminUpdateStudents />}
+            />
+
+            <Route path="/admin/instructors" element={<AdminInstructors />} />
+            <Route
+              path="/admin/instructors/create"
+              element={<AdminUpdateInstructors />}
+            />
+            <Route
+              path="/admin/instructors/edit/:id"
+              element={<AdminUpdateInstructors />}
+            />
+
+            <Route
+              path="/admin/driving-sessions"
+              element={<AdminDrivingSessions />}
+            />
+            <Route
+              path="/admin/driving-sessions/create"
+              element={<AdminUpdateDrivingSession />}
+            />
+            <Route
+              path="/admin/driving-sessions/edit/:id"
+              element={<AdminUpdateDrivingSession />}
+            />
+            <Route
+              path="/admin/instructors/view/:id"
+              element={<AdminViewInstructor />}
+            />
+
+            <Route
+              path="/admin/students/view/:id"
+              element={<AdminViewStudent />}
+            />
+
+            <Route
+              path="/admin/one-on-one-sessions"
+              element={<AdminOneOnOneSessions />}
+            />
+
+            <Route
+              path="/admin/one-on-one-sessions/create"
+              element={<AdminUpdateOneOnOneSession />}
+            />
+
+            <Route
+              path="/admin/one-on-one-sessions/:id"
+              element={<AdminUpdateOneOnOneSession />}
+            />
+
+            <Route path="/admin/documents" element={<AdminDocuments />} />
+
+            <Route path="/admin/profile" element={<AdminProfile />} />
+
+            <Route path="/admin/packages" element={<Packages />} />
+
+            <Route path="/admin/bookkeeping" element={<Bookkeeping />} />
+
+            <Route
+              path="/admin/pending-students"
+              element={<AdminPendingStudents />}
+            />
+
+            <Route path="/admin/email-logs" element={<EmailLogs />} />
+
+            <Route path="/admin/cities" element={<Cities />} />
+
+            <Route path="/admin/fluentform-logs" element={<FluentformLogs />} />
+
+            <Route
+              path="/admin/signed-contracts"
+              element={<SignedContracts />}
+            />
+            <Route
+              path="/admin/fluentform-logs/:id"
+              element={<ViewFluentFormLog />}
+            />
+
+            <Route
+              path="/admin/reschedule-submissions"
+              element={<RescheduleSubmissions />}
+            />
+
+            <Route
+              path="/admin/license-bundles"
+              element={<LicensesBundles />}
+            />
+
+            <Route
+              path="/admin/license-bundles/:id"
+              element={<LicensesBatches />}
+            />
+
+            <Route path="/admin/calendars" element={<Calendars />} />
+            <Route
+              path="/admin/calendar/:calendarId"
+              element={<ViewCalendar />}
+            />
+
+            <Route
+              path="/admin/license-batches/:id"
+              element={<InstructorLicenses />}
+            />
+
+            <Route
+              path="/admin/license-batches/:id/detail"
+              element={<LicenseBatchDetail />}
+            />
+            {/* <Route
+              path="/admin/licenses/:id"
+              element={<LicenseDetails />}
+            /> */}
+
+            {/* Instructor Routes */}
+            <Route
+              path="/instructor/dashboard"
+              element={<InstructorDashboard />}
+            />
+            <Route
+              path="/instructor/driving-sessions"
+              element={<InstructorDrivingSessions />}
+            />
+            <Route
+              path="/instructor/driving-sessions/create"
+              element={<InstructorUpdateDrivingSession />}
+            />
+            <Route
+              path="/instructor/driving-sessions/edit/:id"
+              element={<InstructorUpdateDrivingSession />}
+            />
+            <Route
+              path="/instructor/students"
+              element={<InstructorStudents />}
+            />
+            <Route
+              path="/instructor/students/create"
+              element={<InstructorUpdateStudents />}
+            />
+            <Route
+              path="/instructor/students/edit/:id"
+              element={<InstructorUpdateStudents />}
+            />
+            <Route
+              path="/instructor/students/view/:id"
+              element={<InstructorViewStudent />}
+            />
+            <Route
+              path="/instructor/documents"
+              element={<InstructorDocuments />}
+            />
+            <Route
+              path="/instructor/one-on-one-sessions"
+              element={<InstructorOneOnOneSessions />}
+            />
+
+            <Route
+              path="/instructor/one-on-one-sessions/create"
+              element={<InstructorUpdateOneOnOneSession />}
+            />
+
+            <Route
+              path="/instructor/one-on-one-sessions/edit/:id"
+              element={<InstructorUpdateOneOnOneSession />}
+            />
+
+            <Route
+              path="/instructor/pending-students"
+              element={<InstructorPendingStudents />}
+            />
+
+            <Route path="/instructor/profile" element={<InstructorProfile />} />
+
+            <Route
+              path="/instructor/calendar"
+              element={<InstructorCalendar />}
+            />
+
+            <Route
+              path="/instructor/signed-contracts"
+              element={<InstructorSignedContracts />}
+            />
+            {/* Contractor Routes */}
+            <Route path="/admin/contractors" element={<Contractors />} />
+
+            <Route
+              path="/admin/contractors/create"
+              element={<AdminUpdateContractors />}
+            />
+
+            <Route
+              path="/admin/contractors/edit/:id"
+              element={<AdminUpdateContractors />}
+            />
+            <Route
+              path="/admin/contractors/view/:id"
+              element={<ContractorProfile />}
+            />
+
+            <Route
+              path="/instructor/licenses"
+              element={<InstructorLicenses />}
+            />
+
+            <Route
+              path="/admin/instructor-licenses"
+              element={<AdminInstructorLicenses />}
+            />
+          </Route>
+          <Route path="*" element={<Login />} />
+        </Routes>
+      </Router>
+    </>
+  );
+}
+
+export default App;

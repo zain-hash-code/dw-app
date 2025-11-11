@@ -1,0 +1,859 @@
+import { useEffect, useState } from "react";
+import Topbar from "@/components/custom/admin/Topbar";
+import Sidebar from "@/components/custom/admin/Sidebar";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { z } from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@/components/ui/button";
+import {
+  AlertCircle,
+  Check,
+  ChevronsUpDown,
+  CalendarIcon,
+  Workflow,
+  Sparkles,
+  SaveAll,
+} from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Calendar } from "@/components/ui/calendar";
+import { StudentPicker } from "@/components/custom/dashboard/admin/StudentPicker";
+
+import {
+  createDrivingSession,
+  fetchDrivingSession,
+  updateDrivingSession,
+  fetchPrerequisites,
+  fetchDrivingSessionForEdit,
+} from "@/services/admin/drivingSessionService";
+import Spinner from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+import { addMinutes, format, parse } from "date-fns";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const UpdateDrivingSession = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const { id } = useParams();
+  const [loading, setLoading] = useState(false);
+  const isEdit = Boolean(id);
+
+  const [instructors, setInstructors] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [selectedInstructor, setSelectedInstructor] = useState("");
+  const [openInstructor, setOpenInstructor] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedStudents, setSelectedStudents] = useState([]);
+  const [sessionStartTime, setSessionStartTime] = useState(null);
+
+  const [pairs, setPairs] = useState([]);
+  const [openDriver, setOpenDriver] = useState([]);
+  const [openObserver, setOpenObserver] = useState([]);
+
+  const formSchema = z.object({
+    session_date: z.string(),
+    instructor_id: z.string().min(1, { message: "Instructor ID is required" }),
+    status: z.number().optional(),
+  });
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      session_date: format(new Date(), "MM/dd/yy"),
+      instructor_id: "",
+      student_id: "",
+      drives_time_from: "",
+      drives_time_to: "",
+      observing_id: "",
+      observes_time_from: "",
+      observes_time_to: "",
+      status: 1,
+    },
+  });
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const { instructors, students } = await fetchPrerequisites();
+        setInstructors(instructors);
+        setStudents(students);
+
+        if (isEdit) {
+          const result = await fetchDrivingSessionForEdit(id);
+          if (result) {
+            reset(result);
+            setSelectedInstructor(result.instructor_id);
+            setSelectedDate(new Date(result.session_date));
+            // Ensure the session start time is in the format HH:MM
+            const formattedSessionStartTime = result.session_start_time.slice(
+              0,
+              5
+            );
+            setSessionStartTime(formattedSessionStartTime);
+            console.log(formattedSessionStartTime);
+            // Extract unique student IDs from pairs with null check for observing_id
+            const studentIds = Array.from(
+              new Set(
+                result.pairs.flatMap((pair) => {
+                  const ids = [];
+                  if (pair.student_id) ids.push(pair.student_id);
+                  if (pair.observing_id) ids.push(pair.observing_id);
+                  return ids;
+                })
+              )
+            );
+
+            setSelectedStudents(studentIds);
+            setPairs(
+              result.pairs.map((pair) => ({
+                driver: pair.student_id,
+                drivingTimeFrom: pair.drives_time_from,
+                drivingTimeTo: pair.drives_time_to,
+                observer: pair.observing_id,
+                observingTimeFrom: pair.observes_time_from,
+                observingTimeTo: pair.observes_time_to,
+              }))
+            );
+          }
+        }
+        setLoading(false);
+      } catch (err) {
+        console.error(err.message);
+      }
+    };
+
+    fetchData();
+  }, [id, reset, isEdit]);
+
+  const onSubmit = async () => {
+    if (!sessionStartTime) {
+      toast({
+        title: "Error",
+        description: "Please enter the session start time.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (selectedStudents.length < 2) {
+      toast({
+        title: "Error",
+        description: "Please select at least 2 students.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (pairs.length === 0) {
+      toast({
+        title: "Error",
+        description: "Please generate student pairings.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Convert to 12-hour format with AM/PM if necessary
+    let formattedSessionStartTime = sessionStartTime;
+    if (!/AM|PM/i.test(sessionStartTime)) {
+      const timeParts = sessionStartTime.split(":");
+      let hours = parseInt(timeParts[0], 10);
+      const minutes = timeParts[1];
+      let suffix = hours >= 12 ? "PM" : "AM";
+      if (hours === 0) {
+        hours = 12;
+      } else if (hours > 12) {
+        hours -= 12;
+      }
+      formattedSessionStartTime = `${hours
+        .toString()
+        .padStart(2, "0")}:${minutes} ${suffix}`;
+    }
+
+    setLoading(true);
+    try {
+      const sessionData = {
+        session_date: format(selectedDate, "MM/dd/yy"),
+        instructor_id: selectedInstructor,
+        session_start_time: formattedSessionStartTime,
+        students: selectedStudents,
+        pairs: pairs.map((pair) => ({
+          driver: pair.driver,
+          drivingTimeFrom: pair.drivingTimeFrom,
+          drivingTimeTo: pair.drivingTimeTo,
+          observer: pair.observer,
+          observingTimeFrom: pair.observingTimeFrom,
+          observingTimeTo: pair.observingTimeTo,
+        })),
+        status: 1, // Or any other default value you want to set
+      };
+
+      console.log(sessionData);
+
+      let response;
+      if (isEdit) {
+        response = await updateDrivingSession(id, sessionData);
+        toast({
+          title: "Success",
+          description: "Driving session updated successfully.",
+          variant: "success",
+        });
+      } else {
+        response = await createDrivingSession(sessionData);
+        toast({
+          title: "Success",
+          description: "Driving session created successfully.",
+          variant: "success",
+        });
+      }
+      navigate("/admin/driving-sessions"); // Redirect on success
+    } catch (error) {
+      console.error("Failed to create/update driving session", error);
+      toast({
+        title: "Error",
+        description: "Failed to create/update driving session.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false); // Set loading to false when submission ends
+    }
+  };
+
+  const errorMessages = Object.entries(errors).map(([field, error]) => (
+    <div key={field} style={{ marginBottom: "10px", color: "red" }}>
+      <span>
+        {field.charAt(0).toUpperCase() + field.slice(1)}:{" "}
+        {error.message || "Invalid input"}
+      </span>
+    </div>
+  ));
+
+  const handleInstructorChange = (instructorId) => {
+    setSelectedInstructor(instructorId);
+    setValue("instructor_id", instructorId);
+    setOpenInstructor(false);
+  };
+
+  const handleDateChange = (date) => {
+    setSelectedDate(date);
+    setValue("session_date", format(date, "yyyy-MM-dd"));
+  };
+
+  const generatePairs = () => {
+    if (!sessionStartTime) {
+      toast({
+        title: "Error",
+        description: "Please enter the session start time.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (selectedStudents.length < 2) {
+      toast({
+        title: "Error",
+        description: "Please select at least 2 students.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Convert session start time to Date object
+    const initialTime = new Date(
+      `${format(selectedDate, "yyyy-MM-dd")}T${sessionStartTime}`
+    );
+    let pairs = [];
+    let currentTime = initialTime;
+
+    // Track driving and observing times for each student
+    let drivingTimes = new Map();
+    let observingTimes = new Map();
+
+    selectedStudents.forEach((student, index) => {
+      let nextStudent;
+      if (index === selectedStudents.length - 1) {
+        // For the last student, pair them with the previous student instead of the first one
+        nextStudent = selectedStudents[selectedStudents.length - 2];
+      } else {
+        nextStudent = selectedStudents[(index + 1) % selectedStudents.length];
+      }
+
+      // Calculate driving times for the current student
+      if (observingTimes.has(student)) {
+        const observedTimes = observingTimes.get(student);
+        currentTime = observedTimes.observingTimeFrom; // The time when this student has finished observing
+      }
+
+      const drivingTimeFrom = currentTime;
+      const drivingTimeTo = addMinutes(drivingTimeFrom, 50);
+
+      // Calculate observing times for the next student
+      let observingTimeFrom;
+      let observingTimeTo;
+
+      if (drivingTimes.has(nextStudent)) {
+        const drivenTimes = drivingTimes.get(nextStudent);
+        observingTimeFrom = drivenTimes.drivingTimeFrom;
+        observingTimeTo = drivenTimes.drivingTimeTo;
+      } else {
+        observingTimeFrom = drivingTimeTo;
+        observingTimeTo = addMinutes(observingTimeFrom, 50);
+      }
+
+      pairs.push({
+        driver: student,
+        drivingTimeFrom: format(drivingTimeFrom, "hh:mm a"),
+        drivingTimeTo: format(drivingTimeTo, "hh:mm a"),
+        observer: nextStudent,
+        observingTimeFrom: format(observingTimeFrom, "hh:mm a"),
+        observingTimeTo: format(observingTimeTo, "hh:mm a"),
+      });
+
+      // Save driving times for the current student
+      drivingTimes.set(student, {
+        drivingTimeFrom: drivingTimeFrom,
+        drivingTimeTo: drivingTimeTo,
+      });
+
+      // Save observing times for the next student
+      observingTimes.set(nextStudent, {
+        observingTimeFrom: observingTimeFrom,
+        observingTimeTo: observingTimeTo,
+      });
+
+      currentTime = observingTimeTo; // Move to the next time slot
+    });
+
+    setPairs(pairs);
+    setOpenDriver(new Array(pairs.length).fill(false));
+    setOpenObserver(new Array(pairs.length).fill(false));
+  };
+
+  const renderPairs = () => {
+    return pairs
+      .map((pair, index) => {
+        try {
+          const driver = students.find((s) => s.id === pair.driver);
+          // Add null check for observer
+          const observer = pair.observer
+            ? students.find((s) => s.id === pair.observer)
+            : null;
+
+          return (
+            <li
+              key={index}
+              className="relative grid grid-cols-8 gap-x-6 items-center justify-center px-4 py-5 hover:bg-gray-50 sm:px-6"
+            >
+              {/* Driver Combobox */}
+              <div className="col-span-2">
+                <Label htmlFor={`driver-${index}`}>Driver</Label>
+                <Popover
+                  open={openDriver[index]}
+                  onOpenChange={(isOpen) =>
+                    setOpenDriver((prev) =>
+                      prev.map((open, i) => (i === index ? isOpen : open))
+                    )
+                  }
+                  className="w-full"
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={openDriver[index]}
+                      className="w-full justify-between"
+                    >
+                      {driver
+                        ? `${driver.first_name} ${driver.last_name}`
+                        : "Select driver..."}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="bottom"
+                    align="left"
+                    className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                  >
+                    <Command>
+                      <CommandInput placeholder="Search driver..." />
+                      <CommandEmpty>No driver found.</CommandEmpty>
+                      <CommandGroup>
+                        <CommandList>
+                          {selectedStudents.map((studentId) => {
+                            const student = students.find(
+                              (s) => s.id === studentId
+                            );
+                            return (
+                              <CommandItem
+                                key={studentId}
+                                value={student.first_name}
+                                onSelect={() => {
+                                  setPairs((prev) =>
+                                    prev.map((p, i) =>
+                                      i === index
+                                        ? { ...p, driver: studentId }
+                                        : p
+                                    )
+                                  );
+                                  setOpenDriver((prev) =>
+                                    prev.map((open, i) =>
+                                      i === index ? false : open
+                                    )
+                                  );
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    pair.driver === studentId
+                                      ? "opacity-100"
+                                      : "opacity-0"
+                                  )}
+                                />
+                                {student.first_name} {student.last_name}
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandList>
+                      </CommandGroup>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              <div className="col-span-2 justify-center items-center flex flex-col gap-y-2">
+                <Label htmlFor={`driver-${index}`}>Driver's Time</Label>
+                <Badge className="text-sm" variant="secondary">
+                  {pair.drivingTimeFrom} - {pair.drivingTimeTo}
+                </Badge>
+              </div>
+
+              {/* Observes Combobox */}
+              <div className="col-span-2">
+                <Label htmlFor={`observer-${index}`}>Observes</Label>
+                <Popover
+                  open={openObserver[index]}
+                  onOpenChange={(isOpen) =>
+                    setOpenObserver((prev) =>
+                      prev.map((open, i) => (i === index ? isOpen : open))
+                    )
+                  }
+                  className="w-full"
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={openObserver[index]}
+                      className="w-full justify-between"
+                    >
+                      {observer
+                        ? `${observer.first_name} ${observer.last_name}`
+                        : "Select observer..."}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="bottom"
+                    align="left"
+                    className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                  >
+                    <Command>
+                      <CommandInput placeholder="Search observer..." />
+                      <CommandEmpty>No observer found.</CommandEmpty>
+                      <CommandGroup>
+                        <CommandList>
+                          {selectedStudents.map((studentId) => {
+                            const student = students.find(
+                              (s) => s.id === studentId
+                            );
+                            return (
+                              <CommandItem
+                                key={studentId}
+                                value={student.first_name}
+                                onSelect={() => {
+                                  setPairs((prev) =>
+                                    prev.map((p, i) =>
+                                      i === index
+                                        ? { ...p, observer: studentId }
+                                        : p
+                                    )
+                                  );
+                                  setOpenObserver((prev) =>
+                                    prev.map((open, i) =>
+                                      i === index ? false : open
+                                    )
+                                  );
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    pair.observer === studentId
+                                      ? "opacity-100"
+                                      : "opacity-0"
+                                  )}
+                                />
+                                {student.first_name} {student.last_name}
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandList>
+                      </CommandGroup>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              <div className="col-span-2 justify-center items-center flex flex-col gap-y-2">
+                <Label htmlFor={`driver-${index}`}>Observation Time</Label>
+                <Badge className="text-sm" variant="secondary">
+                  {pair.observingTimeFrom} - {pair.observingTimeTo}
+                </Badge>
+              </div>
+            </li>
+          );
+        } catch (error) {
+          console.error("Error rendering pair:", error);
+          return null;
+        }
+      })
+      .filter(Boolean); // Filter out any null items if errors occurred
+  };
+
+  const handleSessionStartTimeChange = (e) => {
+    setSessionStartTime(e.target.value);
+  };
+
+  const renderSelectedAvatars = () => {
+    try {
+      const maxVisible = 6;
+      const validStudents = selectedStudents
+        .map((studentId) => students.find((s) => s.id === studentId))
+        .filter((student) => student != null);
+
+      const visibleStudents = validStudents.slice(0, maxVisible);
+      const extraCount = validStudents.length - maxVisible;
+
+      return (
+        <div className="flex -space-x-0.5 h-auto">
+          {visibleStudents.map((student) => (
+            <div
+              key={student.id}
+              className="h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white flex items-center justify-center"
+            >
+              <span className="text-sm font-semibold text-gray-900">
+                {student.first_name.charAt(0)}
+              </span>
+            </div>
+          ))}
+          {extraCount > 0 && (
+            <div className="h-8 w-8 rounded-full bg-gray-200 ring-2 ring-white flex items-center justify-center">
+              <span className="text-sm font-semibold text-gray-900">
+                +{extraCount} more
+              </span>
+            </div>
+          )}
+        </div>
+      );
+    } catch (error) {
+      console.error("Error rendering avatars:", error);
+      return <div className="flex -space-x-0.5 h-auto"></div>;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+        <Sidebar />
+        <div className="flex flex-col">
+          <Topbar />
+          <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+            <Skeleton className="w-full h-[40px] mb-4" />
+            <Skeleton className="w-full h-[200px] mb-4" />
+            <Skeleton className="w-full h-[40px] mb-4" />
+            <Skeleton className="w-full h-[200px] mb-4" />
+            <Skeleton className="w-full h-[40px] mb-4" />
+            <Skeleton className="w-full h-[200px] mb-4" />
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+      <Sidebar />
+      <div className="flex flex-col">
+        <Topbar />
+
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+          <form onSubmit={handleSubmit(onSubmit)} className="w-full space-y-6">
+            <div className="w-full space-y-6">
+              <Card className="xl:col-span-2">
+                <CardHeader className="flex pb-2">
+                  <div className="flex items-center justify-between">
+                    <div className="grid gap-2">
+                      <div>
+                        <CardTitle>General Information</CardTitle>
+                      </div>
+                      <CardDescription>
+                        Fill in the form below to create a new driving session.
+                      </CardDescription>
+                    </div>
+
+                    <div>
+                      <Button type="submit">
+                        <SaveAll className="w-4 h-4 mr-2" />
+                        Save Session
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="mb-4">
+                    {errorMessages.length > 0 && (
+                      <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Error</AlertTitle>
+                        <AlertDescription>{errorMessages}</AlertDescription>
+                      </Alert>
+                    )}
+                  </div>
+
+                  <div className="grid md:grid-cols-6 grid-cols-2 gap-4">
+                    {/* Session Date */}
+                    <div className="col-span-2">
+                      <Label htmlFor="session_date">Session Date</Label>
+                      <div>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant={"outline"}
+                              className={cn(
+                                "w-full justify-start text-left font-normal",
+                                !selectedDate && "text-muted-foreground"
+                              )}
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {selectedDate ? (
+                                format(selectedDate, "PPP")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0">
+                            <Calendar
+                              mode="single"
+                              selected={selectedDate}
+                              onSelect={handleDateChange}
+                              initialFocus
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                    </div>
+
+                    {/* Instructor Combobox */}
+                    <div className="col-span-2">
+                      <Label htmlFor="instructor_id">Instructor</Label>
+                      <Popover
+                        open={openInstructor}
+                        onOpenChange={setOpenInstructor}
+                        className="w-full"
+                      >
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={openInstructor}
+                            className="w-full justify-between"
+                          >
+                            {selectedInstructor
+                              ? instructors.find(
+                                  (instructor) =>
+                                    instructor.id === selectedInstructor
+                                )?.name
+                              : "Select instructor..."}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="bottom"
+                          align="left"
+                          className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                        >
+                          <Command>
+                            <CommandInput placeholder="Search instructor..." />
+                            <CommandEmpty>No instructor found.</CommandEmpty>
+                            <CommandGroup>
+                              <CommandList>
+                                {instructors.map((instructor) => (
+                                  <CommandItem
+                                    key={instructor.id}
+                                    value={instructor.name}
+                                    onSelect={() => {
+                                      handleInstructorChange(instructor.id);
+                                    }}
+                                  >
+                                    <Check
+                                      className={cn(
+                                        "mr-2 h-4 w-4",
+                                        selectedInstructor === instructor.id
+                                          ? "opacity-100"
+                                          : "opacity-0"
+                                      )}
+                                    />
+                                    <h4>
+                                      {instructor.name}{" "}
+                                      <span className="text-black/40">
+                                        (
+                                        {
+                                          instructor.instructor_profile
+                                            .license_number
+                                        }
+                                        )
+                                      </span>
+                                    </h4>
+                                  </CommandItem>
+                                ))}
+                              </CommandList>
+                            </CommandGroup>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                      <input
+                        type="hidden"
+                        {...register("instructor_id")}
+                        value={selectedInstructor}
+                      />
+                    </div>
+
+                    {/* Driving Time From */}
+                    <div className="col-span-2">
+                      <Label htmlFor="drives_time_from">
+                        Session Starts From
+                      </Label>
+                      <Input
+                        type="time"
+                        placeholder="HH:MM"
+                        id="drives_time_from"
+                        required
+                        value={sessionStartTime || ""}
+                        onChange={handleSessionStartTimeChange}
+                      />
+                    </div>
+
+                    {errors.exampleRequired && (
+                      <span>This field is required</span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="xl:col-span-2">
+                <CardHeader className="flex flex-row justify-between">
+                  <div className="flex items-center justify-between">
+                    <div className="grid gap-2">
+                      <div>
+                        <CardTitle>Students</CardTitle>
+                      </div>
+                      <CardDescription>
+                        Pick the students for the driving session.
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <div className="flex flex-row items-center gap-x-4">
+                    {renderSelectedAvatars()}
+                    <StudentPicker
+                      students={students}
+                      selectedStudents={selectedStudents}
+                      setSelectedStudents={setSelectedStudents}
+                    />
+                  </div>
+                </CardHeader>
+              </Card>
+
+              <Card className="xl:col-span-2">
+                <CardHeader className="flex flex-row justify-between items-center">
+                  <div className="grid gap-2">
+                    <div>
+                      <CardTitle>Pairings</CardTitle>
+                    </div>
+                    <CardDescription>
+                      Generate and manage student pairings for this session
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={generatePairs}
+                  >
+                    Generate Pairing{" "}
+                    <Sparkles className="w-4 h-4 ml-2 text-black/60" />
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <ul
+                    role="list"
+                    className="divide-y divide-gray-100 overflow-hidden bg-white shadow-sm ring-1 ring-gray-900/5 sm:rounded-xl"
+                  >
+                    {pairs.length > 0 ? (
+                      renderPairs()
+                    ) : (
+                      <button
+                        type="button"
+                        className="relative block w-full rounded-lg border-2 border-dashed border-gray-300 p-12 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                      >
+                        <Workflow className="mx-auto h-12 w-12 text-gray-400 font-normal" />
+                        <span className="mt-2 block text-sm font-normal text-gray-900">
+                          Click <strong>"Generate Pairing"</strong> to create
+                          student pairs
+                        </span>
+                      </button>
+                    )}
+                  </ul>
+                </CardContent>
+              </Card>
+            </div>
+          </form>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default UpdateDrivingSession;
