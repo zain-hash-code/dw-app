@@ -1,6 +1,6 @@
 import axios from "axios";
 import axiosInstance from "@/utils/axios";
-import { adminLogin as apiAdminLogin, instructorLogin as apiInstructorLogin } from "@/utils/api";
+import { adminLogin as apiAdminLogin, instructorLogin as apiInstructorLogin, logout as apiLogout, tokenUtils } from "@/utils/api";
 import { create } from "zustand";
 
 axiosInstance.defaults.withCredentials = true;
@@ -14,6 +14,7 @@ const useUserStore = create((set, get) => ({
   loading: false,
   status: null,
   sessionVerified: false,
+  userRole: tokenUtils.getUserRole(), // Initialize from localStorage
 
   csrf: () => axiosInstance.get(`${backendUrl}/sanctum/csrf-cookie`),
 
@@ -21,13 +22,13 @@ const useUserStore = create((set, get) => ({
     try {
       // Debug: Check if token exists
       const token = localStorage.getItem('access_token');
+      const userRole = tokenUtils.getUserRole();
       
       const { data } = await axiosInstance.get(`${backendUrl}/api/v0/user`);
-      set({ user: data, sessionVerified: true });
+      set({ user: data, sessionVerified: true, userRole });
       return data;
     } catch (e) {
-
-      set({ sessionVerified: false }); // Ensure to update session verification status on failure
+      set({ sessionVerified: false, userRole: null }); // Ensure to update session verification status on failure
     }
   },
 
@@ -67,7 +68,7 @@ const useUserStore = create((set, get) => ({
       
       // Fetch user data after successful login
       const { data } = await axiosInstance.get(`${backendUrl}/api/v0/user`);
-      set({ user: data, sessionVerified: true });
+      set({ user: data, sessionVerified: true, userRole: 'instructor' });
       
       if (onSuccess) {
         onSuccess(data); // Pass user data to onSuccess callback
@@ -96,7 +97,7 @@ const useUserStore = create((set, get) => ({
       
       // Fetch user data after successful login
       const { data } = await axiosInstance.get(`${backendUrl}/api/v0/user`);
-      set({ user: data, sessionVerified: true });
+      set({ user: data, sessionVerified: true, userRole: 'admin' });
       
       if (onSuccess) {
         onSuccess(data); // Pass user data to onSuccess callback
@@ -115,21 +116,32 @@ const useUserStore = create((set, get) => ({
 
   logout: async () => {
     try {
-      // Invalidate the session on the backend
-      await axiosInstance.post(`${backendUrl}/api/logout`);
-
-      // Clear JWT tokens
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
+      // Use Django API logout
+      await apiLogout();
 
       // Clear user state
-      set({ user: null, sessionVerified: false });
+      set({ user: null, sessionVerified: false, userRole: null });
     } catch (e) {
       console.warn("Error during logout: ", e);
       // Even if logout fails, clear tokens and user state
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
-      set({ user: null, sessionVerified: false });
+      tokenUtils.clearTokens();
+      set({ user: null, sessionVerified: false, userRole: null });
+    }
+  },
+
+  // Initialize user role from localStorage on app start
+  initializeAuth: () => {
+    const token = tokenUtils.getAccessToken();
+    const userRole = tokenUtils.getUserRole();
+    
+    if (token && userRole) {
+      set({ userRole, sessionVerified: true });
+      // Optionally fetch user data
+      get().getUser();
+    } else if (!token) {
+      // Clear everything if no token
+      tokenUtils.clearTokens();
+      set({ user: null, sessionVerified: false, userRole: null });
     }
   },
 

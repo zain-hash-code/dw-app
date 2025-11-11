@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import useUserStore from "@/services/stores/userStore";
+import { tokenUtils } from "@/utils/api";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const RequiresAuth = () => {
   const getUser = useUserStore((state) => state.getUser);
   const user = useUserStore((state) => state.user);
+  const userRole = useUserStore((state) => state.userRole);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -39,23 +41,32 @@ const RequiresAuth = () => {
       </div>
     );
 
-  if (!user) return <Navigate to="/login" replace />;
+  // Check if user has valid token
+  const hasToken = tokenUtils.getAccessToken();
+  const storedRole = tokenUtils.getUserRole();
+  
+  if (!user && !hasToken) return <Navigate to="/login" replace />;
+
+  // Use stored role or userRole from store
+  const currentRole = userRole || storedRole;
 
   // Redirect based on user role
-  switch (user.role_id) {
-    case 1: // Admin
+  switch (currentRole) {
+    case 'admin':
       return window.location.pathname.startsWith("/admin") ? (
         <Outlet />
       ) : (
         <Navigate to="/admin/dashboard" replace />
       );
-    case 0: // Instructor
+    case 'instructor':
       return window.location.pathname.startsWith("/instructor") ? (
         <Outlet />
       ) : (
         <Navigate to="/instructor/dashboard" replace />
       );
     default:
+      // If no valid role, clear tokens and redirect to login
+      tokenUtils.clearTokens();
       return <Navigate to="/login" replace />;
   }
 };

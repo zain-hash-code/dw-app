@@ -29,10 +29,8 @@ const AdminLogin = () => {
 
     await adminLogin({ email, password }, (userData) => {
       if (userData) {
-        const roleRedirect = {
-          1: "/admin/dashboard",
-        };
-        navigate(roleRedirect[userData.role_id] || "/admin/dashboard");
+        // Always redirect to admin dashboard after admin login
+        navigate("/admin/dashboard");
       }
     });
   };
