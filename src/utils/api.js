@@ -14,13 +14,21 @@ const apiClient = axios.create({
 export const tokenUtils = {
   getAccessToken: () => localStorage.getItem('access_token'),
   getRefreshToken: () => localStorage.getItem('refresh_token'),
-  setTokens: (accessToken, refreshToken) => {
+  getUserRole: () => localStorage.getItem('user_role'),
+  setTokens: (accessToken, refreshToken, userRole = null) => {
     localStorage.setItem('access_token', accessToken);
     localStorage.setItem('refresh_token', refreshToken);
+    if (userRole) {
+      localStorage.setItem('user_role', userRole);
+    }
+  },
+  setUserRole: (role) => {
+    localStorage.setItem('user_role', role);
   },
   clearTokens: () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
+    localStorage.removeItem('user_role');
   },
 };
 
@@ -50,7 +58,7 @@ export const adminLogin = async (email, password) => {
     });
     
     const { access, refresh } = response.data;
-    tokenUtils.setTokens(access, refresh);
+    tokenUtils.setTokens(access, refresh, 'admin');
     
     return response.data;
   } catch (error) {
@@ -72,7 +80,7 @@ export const instructorLogin = async (email, password) => {
     });
     
     const { access, refresh } = response.data;
-    tokenUtils.setTokens(access, refresh);
+    tokenUtils.setTokens(access, refresh, 'instructor');
     
     return response.data;
   } catch (error) {
@@ -93,6 +101,22 @@ export const refreshAccessToken = async (refreshToken) => {
     
     return response.data;
   } catch (error) {
+    throw error.response?.data || error;
+  }
+};
+
+/**
+ * Logout user and invalidate tokens
+ * @returns {Promise} Response from logout endpoint
+ */
+export const logout = async () => {
+  try {
+    const response = await apiClient.post('/logout');
+    tokenUtils.clearTokens();
+    return response.data;
+  } catch (error) {
+    // Even if logout fails on backend, clear local tokens
+    tokenUtils.clearTokens();
     throw error.response?.data || error;
   }
 };

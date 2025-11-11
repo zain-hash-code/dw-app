@@ -1,5 +1,7 @@
+import React, { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import RequiresAuth from "./pages/auth/RequiresAuth";
+import useUserStore from "./services/stores/userStore";
 import Login from "./pages/auth/Login";
 import AdminLogin from "./pages/auth/AdminLogin";
 import AdminDashboard from "./pages/dashboards/admin/AdminDashboard";
@@ -64,6 +66,13 @@ import Calendars from "./pages/dashboards/admin/Calendars";
 import ViewCalendar from "./pages/dashboards/admin/ViewCalendar";
 
 function App() {
+  const initializeAuth = useUserStore((state) => state.initializeAuth);
+
+  useEffect(() => {
+    // Initialize authentication on app startup
+    initializeAuth();
+  }, [initializeAuth]);
+
   return (
     <>
       <Router>
@@ -80,7 +89,7 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/success" element={<SuccessAssign />} />
           <Route path="/failure" element={<FailureAssign />} />
-          <Route path="/admin/login" element={<AdminLogin />} />\
+          <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/reset" element={<AdminRequest />} />
           <Route path="/password-reset/:token" element={<AdminReset />} />
           <Route element={<RequiresAuth />}>
