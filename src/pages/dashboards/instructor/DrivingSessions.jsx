@@ -45,31 +45,47 @@ export function DrivingSessions() {
   const getDrivingSessions = async () => {
     try {
       setLoading(true);
+      
+      // Fetch driving sessions
       const result = await fetchDrivingSessions();
-      console.log(result);
+      console.log('Driving sessions result:', result);
 
       const drivingSessionsData = result.drivingSessions.map((item) => ({
         id: item.id,
         session_date: item.session_date,
-        session_start_time: item.session_start_time,
-        instructor: item.instructor,
-        pairs: item.pairs,
+        session_start_time: item.session_start_time || 'N/A',
+        instructor: item.instructor_email || item.instructor?.email || 'N/A',
+        pairs: item.pairs || [],
       }));
       setData(drivingSessionsData);
 
-      const studentsData = result.students.map((student) => ({
-        value: student.id,
-        label: `${student.first_name} ${student.last_name}`,
-      }));
-      setStudents(studentsData);
+      // Fetch prerequisites to get students list
+      try {
+        const { fetchPrerequisites } = await import('@/services/instructor/drivingSessionService');
+        const prerequisites = await fetchPrerequisites();
+        console.log('Prerequisites:', prerequisites);
+        
+        if (prerequisites.students) {
+          const studentsData = prerequisites.students.map((student) => ({
+            value: student.id,
+            label: `${student.first_name} ${student.last_name}`,
+          }));
+          setStudents(studentsData);
+        }
+      } catch (prereqError) {
+        console.warn('Could not fetch prerequisites:', prereqError);
+        setStudents([]);
+      }
 
       setLoading(false);
     } catch (error) {
       console.error("Failed to fetch driving sessions", error);
       toast({
         title: "Failed to fetch driving sessions",
-        status: "error",
+        description: error.response?.data?.detail || error.message,
+        variant: "destructive",
       });
+      setLoading(false);
     }
   };
 
@@ -139,10 +155,18 @@ export function DrivingSessions() {
   ];
 
   const renderSelectedAvatars = (pairs) => {
+    if (!pairs || pairs.length === 0) {
+      return <span className="text-sm text-gray-500">No students</span>;
+    }
+
     const maxVisible = 6;
     const students = pairs.flatMap((pair) => {
       try {
         const result = [];
+        // Django API structure: student1 and student2
+        if (pair.student1) result.push(pair.student1);
+        if (pair.student2) result.push(pair.student2);
+        // Legacy structure support
         if (pair.student) result.push(pair.student);
         if (pair?.observing_student) result.push(pair.observing_student);
         return result;
@@ -151,6 +175,7 @@ export function DrivingSessions() {
         return [];
       }
     });
+    
     const uniqueStudents = [
       ...new Map(students.map((student) => [student.id, student])).values(),
     ];
@@ -163,16 +188,17 @@ export function DrivingSessions() {
           <div
             key={student.id}
             className="h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white flex items-center justify-center"
+            title={`${student.first_name} ${student.last_name}`}
           >
             <span className="text-sm font-semibold text-gray-900">
-              {student.first_name.charAt(0)}
+              {student.first_name?.charAt(0) || '?'}
             </span>
           </div>
         ))}
         {extraCount > 0 && (
           <div className="h-8 w-8 rounded-full bg-gray-200 ring-2 ring-white flex items-center justify-center">
             <span className="text-sm font-semibold text-gray-900">
-              +{extraCount} more
+              +{extraCount}
             </span>
           </div>
         )}

@@ -1,72 +1,148 @@
 import axios from "@/utils/axios"; // Ensure correct path to your axiosInstance
 
-export function fetchStudents(params) {
+/**
+ * Fetch all students for the current instructor
+ * @param {Object} params - Query parameters (search, ordering, page_size, etc.)
+ * @returns {Promise} - Promise with students data
+ */
+export function fetchStudents(params = {}) {
   return axios
-    .get("/api/instructor/students", { params })
-    .then((response) => response.data)
+    .get("/instructor/students", { params })
+    .then((response) => {
+      // Django returns paginated data with results array
+      return {
+        data: response.data.results || response.data,
+        next: response.data.next,
+        previous: response.data.previous,
+        count: response.data.count,
+        // For compatibility with existing frontend code
+        current_page: params.page || 1,
+        per_page: params.page_size || 25,
+        last_page: response.data.next ? (params.page || 1) + 1 : (params.page || 1)
+      };
+    })
     .catch((error) => {
+      console.error("Error fetching students:", error);
       throw error;
     });
 }
 
+/**
+ * Initiate contract signing for a student
+ * @param {string} studentId - Student ID
+ * @returns {Promise} - Promise with contract signing URL
+ */
 export function signContract(studentId) {
   return axios
-    .get(`/api/instructor/students/${studentId}/sign-contract`)
+    .post(`/instructor/students/${studentId}/sign-contract`, {
+      signer_email: "", // Will be filled by frontend
+      contract_type: "standard"
+    })
     .then((response) => response.data)
     .catch((error) => {
+      console.error("Error signing contract:", error);
       throw error;
     });
 }
 
+/**
+ * Delete a student (soft delete)
+ * @param {string} studentId - Student ID
+ * @returns {Promise} - Promise with deletion confirmation
+ */
 export function deleteStudent(studentId) {
   return axios
-    .delete(`/api/instructor/students/${studentId}`)
+    .delete(`/instructor/students/${studentId}`)
     .then((response) => response.data)
     .catch((error) => {
+      console.error("Error deleting student:", error);
       throw error;
     });
 }
 
+/**
+ * Create a new student
+ * @param {Object} studentData - Student data
+ * @returns {Promise} - Promise with created student data
+ */
 export function createStudent(studentData) {
   return axios
-    .post("/api/instructor/students", studentData)
+    .post("/instructor/students", studentData)
     .then((response) => response.data)
     .catch((error) => {
+      console.error("Error creating student:", error);
       throw error;
     });
 }
 
+/**
+ * Fetch a single student by ID
+ * @param {string} id - Student ID
+ * @returns {Promise} - Promise with student data
+ */
 export function fetchStudent(id) {
+  console.log('📥 Fetching student with ID:', id);
   return axios
-    .get(`/api/instructor/students/${id}`)
-    .then((response) => response.data)
+    .get(`/instructor/students/${id}`)
+    .then((response) => {
+      console.log('✅ Student fetched successfully:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error("❌ Error fetching student:", error);
+      console.error("Error response:", error.response?.data);
+      console.error("Error status:", error.response?.status);
       throw error;
     });
 }
 
+/**
+ * Update a student
+ * @param {string} id - Student ID
+ * @param {Object} studentData - Updated student data
+ * @returns {Promise} - Promise with updated student data
+ */
 export function updateStudent(id, studentData) {
   return axios
-    .put(`/api/instructor/students/${id}`, studentData)
+    .put(`/instructor/students/${id}`, studentData)
     .then((response) => response.data)
     .catch((error) => {
+      console.error("Error updating student:", error);
       throw error;
     });
 }
 
+/**
+ * Download signed contract for a student
+ * @param {string} id - Student ID
+ * @returns {Promise} - Promise with contract download URL
+ */
 export function downloadContract(id) {
   return axios
-    .get(`/api/instructor/students/${id}/download-contract`)
+    .get(`/instructor/students/${id}/download-contract`)
     .then((response) => response.data)
     .catch((error) => {
+      console.error("Error downloading contract:", error);
       throw error;
     });
 }
+
+/**
+ * Send contract email to student
+ * @param {string} studentId - Student ID
+ * @param {string} email - Student email
+ * @param {string} contractUrl - Contract URL
+ * @returns {Promise} - Promise with email sending confirmation
+ */
 export async function sendContractEmail(studentId, email, contractUrl) {
   try {
     const response = await axios.post(
-      `/api/instructor/students/send-contract-email`,
-      { studentId, email, contractUrl }
+      `/instructor/students/send-contract-email`,
+      { 
+        student_id: studentId, 
+        signer_email: email, 
+        contract_type: "standard" 
+      }
     );
     return response.data;
   } catch (error) {
@@ -75,9 +151,49 @@ export async function sendContractEmail(studentId, email, contractUrl) {
   }
 }
 
+/**
+ * Send student schedule as ICS file via email
+ * @param {string} studentId - Student ID
+ * @param {string} role - User role (instructor or admin)
+ * @returns {Promise} - Promise with schedule sending confirmation
+ */
 export function sendStudentScheduleAsIcs(studentId, role = "instructor") {
-  const base = role === "instructor" ? "/api/instructor" : "/api/admin";
+  const base = role === "instructor" ? "/instructor" : "/admin";
   return axios
     .post(`${base}/students/${encodeURIComponent(studentId)}/send-schedule`)
-    .then((r) => r.data);
+    .then((r) => r.data)
+    .catch((error) => {
+      console.error("Error sending student schedule:", error);
+      throw error;
+    });
+}
+
+/**
+ * Fetch students for calendar view
+ * @returns {Promise} - Promise with students data for calendar
+ */
+export function fetchStudentsForCalendar() {
+  return axios
+    .get("/instructor/students/calendar")
+    .then((response) => response.data)
+    .catch((error) => {
+      console.error("Error fetching students for calendar:", error);
+      throw error;
+    });
+}
+
+/**
+ * Transfer student to another instructor or admin
+ * @param {string} studentId - Student ID
+ * @param {Object} transferData - Transfer data (transfer_type, instructor_id, notes)
+ * @returns {Promise} - Promise with transfer confirmation
+ */
+export function transferStudent(studentId, transferData) {
+  return axios
+    .post(`/instructor/students/${studentId}/transfer`, transferData)
+    .then((response) => response.data)
+    .catch((error) => {
+      console.error("Error transferring student:", error);
+      throw error;
+    });
 }

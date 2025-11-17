@@ -109,44 +109,57 @@ const UpdateOneOnOneSession = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
+        console.log('🔄 Starting data fetch, isEdit:', isEdit);
         setLoading(true);
+        console.log('📥 Fetching prerequisites...');
         const { instructor, students } = await fetchPrerequisites();
+        console.log('✅ Prerequisites fetched:', { instructor, students });
+        
         setSelectedInstructor(instructor.id);
         setValue("instructor_id", instructor.id);
         setStudents(students);
         setInstructors([instructor]);
 
         if (isEdit) {
+          console.log('📥 Fetching one-on-one session for edit:', id);
           const result = await fetchOneOnOneSession(id);
+          console.log('✅ One-on-one session fetched:', result);
+          
           if (result) {
-            reset(result);
-            setSelectedInstructor(result.instructor_id);
             setSelectedDate(new Date(result.session_date));
+            setValue("session_date", result.session_date);
 
-            const parsedSessionStartTime = result.session_start_time
-              ? parse(result.session_start_time, "hh:mm a", new Date())
-              : null;
-            const parsedSessionEndTime = result.session_end_time
-              ? parse(result.session_end_time, "hh:mm a", new Date())
-              : null;
+            // Django API returns time in HH:mm:ss format
+            const startTime = result.session_start_time?.substring(0, 5) || "";
+            const endTime = result.session_end_time?.substring(0, 5) || "";
+            
+            setSessionStartTime(startTime);
+            setSessionEndTime(endTime);
+            setValue("session_start_time", startTime);
+            setValue("session_end_time", endTime);
 
-            const formattedSessionStartTime = parsedSessionStartTime
-              ? format(parsedSessionStartTime, "HH:mm")
-              : "";
-            const formattedSessionEndTime = parsedSessionEndTime
-              ? format(parsedSessionEndTime, "HH:mm")
-              : "";
+            // Handle student - could be object or ID
+            const studentId = result.student?.id || result.student_id;
+            if (studentId) {
+              setSelectedStudents([studentId]);
+              setValue("student_id", studentId);
+            }
+            
             setSignaturePath(result.signature_path || "");
-
-            setSessionStartTime(formattedSessionStartTime);
-            setSessionEndTime(formattedSessionEndTime);
-
-            setSelectedStudents([result.student_id]);
           }
         }
+        
+        console.log('✅ Data fetch complete, setting loading to false');
         setLoading(false);
       } catch (err) {
-        console.error(err.message);
+        console.error('❌ Error fetching data:', err);
+        console.error('Error details:', err.response?.data);
+        toast({
+          title: "Error",
+          description: err.response?.data?.detail || err.message || "Failed to load data",
+          variant: "destructive",
+        });
+        setLoading(false);
       }
     };
 
@@ -199,53 +212,62 @@ const UpdateOneOnOneSession = () => {
 
     setLoading(true);
     try {
+      // Django API format
       const sessionData = {
         session_date: format(selectedDate, "yyyy-MM-dd"),
-        instructor_id: selectedInstructor,
         student_id: selectedStudents[0], // Assuming single student selection
-        session_start_time: format(
-          parse(sessionStartTime, "HH:mm", new Date()),
-          "HH:mm"
-        ),
-        session_end_time: format(
-          parse(sessionEndTime, "HH:mm", new Date()),
-          "HH:mm"
-        ),
-        signature_path: signaturePath, // Adjust based on your requirements
+        session_start_time: sessionStartTime, // Already in HH:mm format
+        session_end_time: sessionEndTime, // Already in HH:mm format
+        notes: signaturePath || "", // Store signature path in notes for now
       };
-      console.log(sessionData);
+      console.log('📤 Submitting session data:', sessionData);
 
       let response;
       if (isEdit) {
         response = await updateOneOnOneSession(id, sessionData);
         toast({
           title: "Success",
-          description: "Driving session updated successfully.",
+          description: "One-on-one session updated successfully.",
         });
       } else {
-        console.log("Session Data", sessionData);
         response = await createOneOnOneSession(sessionData);
         toast({
           title: "Success",
-          description: "Driving session created successfully.",
+          description: "One-on-one session created successfully.",
         });
       }
-      navigate("/instructor/one-on-one-sessions"); // Redirect on success
+      navigate("/instructor/one-on-one-sessions");
     } catch (error) {
-      console.error("Failed to create/update the 1 on 1 session", error);
-      if (error.response && error.response.status === 422) {
-        const errorMessagesArray = Object.values(
-          error.response.data.errors
-        ).flat();
-        setNewErrorMessages([...new Set(errorMessagesArray)]); // Remove duplicates
+      console.error("❌ Failed to create/update one-on-one session", error);
+      console.error("Error response:", error.response?.data);
+      
+      // Handle Django validation errors
+      if (error.response?.data) {
+        const errorData = error.response.data;
+        const errorMessages = [];
+        
+        if (typeof errorData === 'object') {
+          Object.entries(errorData).forEach(([field, messages]) => {
+            if (Array.isArray(messages)) {
+              errorMessages.push(...messages);
+            } else if (typeof messages === 'string') {
+              errorMessages.push(messages);
+            }
+          });
+        }
+        
+        if (errorMessages.length > 0) {
+          setNewErrorMessages([...new Set(errorMessages)]);
+        }
       }
+      
       toast({
         title: "Error",
-        description: "Failed to create/update the 1 on 1 session.",
+        description: error.response?.data?.detail || error.message || "Failed to create/update one-on-one session.",
         variant: "destructive",
       });
     } finally {
-      setLoading(false); // Set loading to false when submission ends
+      setLoading(false);
     }
   };
 
@@ -290,7 +312,10 @@ const UpdateOneOnOneSession = () => {
     setValue("student_id", updatedSelectedStudents);
   };
 
+  console.log('🎨 Rendering component, loading:', loading, 'isEdit:', isEdit);
+
   if (loading) {
+    console.log('⏳ Showing loading skeleton');
     return (
       <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
         <Sidebar />
@@ -309,6 +334,7 @@ const UpdateOneOnOneSession = () => {
     );
   }
 
+  console.log('✅ Rendering main form');
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
       <Sidebar />
@@ -434,7 +460,7 @@ const UpdateOneOnOneSession = () => {
                                 {instructors.map((instructor) => (
                                   <CommandItem
                                     key={instructor.id}
-                                    value={instructor.name}
+                                    value={instructor.name || instructor.email}
                                     onSelect={() => {
                                       handleInstructorChange(instructor.id);
                                     }}
@@ -448,15 +474,7 @@ const UpdateOneOnOneSession = () => {
                                       )}
                                     />
                                     <h4>
-                                      {instructor.name}{" "}
-                                      <span className="text-black/40">
-                                        (
-                                        {
-                                          instructor.instructor_profile
-                                            .license_number
-                                        }
-                                        )
-                                      </span>
+                                      {instructor.name || instructor.email || 'Instructor'}
                                     </h4>
                                   </CommandItem>
                                 ))}

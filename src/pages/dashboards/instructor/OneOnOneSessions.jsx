@@ -44,31 +44,52 @@ export function OneOnOneSessions() {
   const getOneOnOneSessions = async () => {
     try {
       setLoading(true);
+      
+      // Fetch one-on-one sessions
       const result = await fetchOneOnOneSessions();
-      console.log(result);
+      console.log('One-on-one sessions result:', result);
 
       const oneOnOneSessionsData = result.oneOnOneSessions.map((item) => ({
         id: item.id,
         session_date: item.session_date,
-        session_start_time: item.session_start_time,
-        instructor: item.instructor,
-        student: item.student,
+        session_start_time: item.session_start_time || 'N/A',
+        session_end_time: item.session_end_time || 'N/A',
+        instructor: item.instructor_email || item.instructor?.email || 'N/A',
+        student: item.student || { 
+          id: item.student_id, 
+          first_name: 'Unknown', 
+          last_name: 'Student' 
+        },
       }));
       setData(oneOnOneSessionsData);
 
-      const studentsData = result.students.map((student) => ({
-        value: student.id,
-        label: `${student.first_name} ${student.last_name}`,
-      }));
-      setStudents(studentsData);
+      // Fetch prerequisites to get students list
+      try {
+        const { fetchPrerequisites } = await import('@/services/instructor/OneOnOneSessionService');
+        const prerequisites = await fetchPrerequisites();
+        console.log('Prerequisites:', prerequisites);
+        
+        if (prerequisites.students) {
+          const studentsData = prerequisites.students.map((student) => ({
+            value: student.id,
+            label: `${student.first_name} ${student.last_name}`,
+          }));
+          setStudents(studentsData);
+        }
+      } catch (prereqError) {
+        console.warn('Could not fetch prerequisites:', prereqError);
+        setStudents([]);
+      }
 
       setLoading(false);
     } catch (error) {
       console.error("Failed to fetch one-on-one sessions", error);
       toast({
         title: "Failed to fetch one-on-one sessions",
-        status: "error",
+        description: error.response?.data?.detail || error.message,
+        variant: "destructive",
       });
+      setLoading(false);
     }
   };
 
@@ -104,17 +125,22 @@ export function OneOnOneSessions() {
     {
       accessorKey: "student",
       header: "Student",
-      cell: ({ row }) => (
-        <div className="flex items-center space-x-2">
-          <Avatar>
-            <AvatarFallback>
-              {row.original.student.first_name.charAt(0)}
-            </AvatarFallback>
-            <AvatarImage src={row.original.student.avatar} />
-          </Avatar>
-          <span>{`${row.original.student.first_name} ${row.original.student.last_name}`}</span>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const student = row.original.student;
+        if (!student) return <span className="text-gray-500">N/A</span>;
+        
+        return (
+          <div className="flex items-center space-x-2">
+            <Avatar>
+              <AvatarFallback>
+                {student.first_name?.charAt(0) || '?'}
+              </AvatarFallback>
+              <AvatarImage src={student.avatar} />
+            </Avatar>
+            <span>{`${student.first_name || ''} ${student.last_name || ''}`}</span>
+          </div>
+        );
+      },
     },
     {
       id: "actions",

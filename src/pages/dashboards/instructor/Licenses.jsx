@@ -71,18 +71,19 @@ export function Licenses() {
       setCurrentPage(result.current_page);
       setPageSize(result.per_page);
 
+      // Django API structure
       const licensesData = result.data.map((item) => ({
         id: item.id,
-        license_number: item.license_number,
-        assignedTo: item.assigned_to,
-        instructor: item.instructor.name,
-        fromDate: item.from_date,
+        license_number: item.number || item.license_number,
+        assignedTo: item.assigned_to || item.instructor_id,
+        instructor: item.instructor?.name || item.instructor?.email || 'N/A',
+        fromDate: item.issued_at || item.from_date,
         student: item.student,
-        toDate: item.to_date,
+        toDate: item.expires_at || item.to_date,
         status: item.status,
-        createdAt: item.created_at,
-        updatedAt: item.updated_at,
-        notes: item.notes,
+        createdAt: item.created || item.created_at,
+        updatedAt: item.modified || item.updated_at,
+        notes: item.notes || '',
       }));
       setData(licensesData);
     } catch (error) {
@@ -155,12 +156,17 @@ export function Licenses() {
     setIsStatusModalOpen(true);
   };
 
-  // Define license status mapping
+  // Django license status mapping
   const licenseStatusMap = {
+    'Active': { label: "Active", class: "text-green-600 font-medium" },
+    'Assigned': { label: "Assigned", class: "text-blue-600 font-medium" },
+    'Voided': { label: "Voided", class: "text-red-600 font-medium" },
+    'Expired': { label: "Expired", class: "text-orange-600 font-medium" },
+    // Legacy numeric values for backward compatibility
     1: { label: "Active", class: "text-green-600 font-medium" },
     2: { label: "Assigned", class: "text-blue-600 font-medium" },
     3: { label: "Voided", class: "text-red-600 font-medium" },
-    // 4: { label: "Expired", class: "text-orange-600 font-medium" },
+    4: { label: "Expired", class: "text-orange-600 font-medium" },
   };
 
   const columns = [

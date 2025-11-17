@@ -40,40 +40,41 @@ export function ViewStudent() {
       try {
         const data = await fetchStudent(id);
         setStudent(data);
-        const drivingSessionsData = data.driving_sessions.map((session) => ({
+        
+        // Django API structure - these fields may not exist yet
+        const drivingSessionsData = data.driving_sessions?.map((session) => ({
           id: session.id,
           session_date: session.session_date,
           session_start_time: session.session_start_time,
-          instructor: session.instructor.name,
-        }));
+          instructor: session.instructor?.name || session.instructor_email || 'N/A',
+        })) || [];
         setData(drivingSessionsData);
-        const oneOnOneSessionsData = data.one_on_one_sessions.map(
+        
+        const oneOnOneSessionsData = data.one_on_one_sessions?.map(
           (session) => ({
             id: session.id,
             session_date: session.session_date,
             session_start_time: session.session_start_time,
             session_end_time: session.session_end_time,
-            instructor: session.instructor.name,
+            instructor: session.instructor?.name || session.instructor_email || 'N/A',
           })
-        );
-
+        ) || [];
         setOneOnOneData(oneOnOneSessionsData);
 
-        const revenueData = data.revenue.map((revenue) => ({
+        const revenueData = data.revenue?.map((revenue) => ({
           id: revenue.id,
           date_added: revenue.date_added,
           amount: revenue.amount,
           method: revenue.method,
           notes: revenue.notes,
-        }));
+        })) || [];
         setRevenueData(revenueData);
 
         const contractdata = data.signed_contracts?.map((contract) => ({
           id: contract.id,
-          created_at: contract.created_at,
-          document_path: contract.document_path,
-          
-        }));
+          created_at: contract.created_at || contract.created,
+          document_path: contract.document_path || contract.file_path,
+        })) || [];
         setContractData(contractdata);
       } catch (error) {
         console.log(error);
@@ -296,49 +297,31 @@ export function ViewStudent() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="learner_permit_number">
-                      Learner Permit Number
+                    <Label htmlFor="certificate_number">
+                      Certificate Number
                     </Label>
                     <Input
                       type="text"
-                      id="learner_permit_number"
-                      value={student.learner_permit_number}
+                      id="certificate_number"
+                      value={student.certificate_number || 'N/A'}
                       disabled
                     />
                   </div>
                   <div>
-                    <Label htmlFor="guardian_name">Guardian Name</Label>
+                    <Label htmlFor="status">Status</Label>
                     <Input
                       type="text"
-                      id="guardian_name"
-                      value={student.guardian_name}
+                      id="status"
+                      value={student.status_display || student.status || 'N/A'}
                       disabled
                     />
                   </div>
                   <div>
-                    <Label htmlFor="middle_name">Middle Name</Label>
+                    <Label htmlFor="instructor">Instructor</Label>
                     <Input
                       type="text"
-                      id="middle_name"
-                      value={student.middle_name}
-                      disabled
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="issue_date">Issue Date</Label>
-                    <Input
-                      type="text"
-                      id="issue_date"
-                      value={student.issue_date}
-                      disabled
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="payment_method">Payment Method</Label>
-                    <Input
-                      type="text"
-                      id="payment_method"
-                      value={student.payment_method}
+                      id="instructor"
+                      value={student.instructor_email || 'N/A'}
                       disabled
                     />
                   </div>

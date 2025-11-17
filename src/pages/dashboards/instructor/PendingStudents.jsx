@@ -30,12 +30,13 @@ export function PendingStudents() {
   const [search, setSearch] = useState(""); // State for search input
   const { toast } = useToast();
 
+  // Django uses string status values
   const statusMapping = {
-    0: "Pending",
-    1: "Acknowledged",
-    2: "Contacted",
-    3: "Scheduled",
-    4: "Started",
+    'PENDING': "Pending",
+    'ACTIVE': "Active",
+    'INACTIVE': "Inactive",
+    'TRANSFERRED': "Transferred",
+    'DELETED': "Deleted",
   };
 
   useEffect(() => {
@@ -43,41 +44,50 @@ export function PendingStudents() {
       try {
         setLoading(true);
         const result = await fetchPendingStudents();
+        
+        // Django API structure
         const pendingStudentsData = result.pending_students.map((item) => ({
           id: item.id,
           first_name: item.first_name,
           last_name: item.last_name,
-          email: item.email,
+          email: item.email || "N/A",
           phone: item.phone || "N/A",
-          city: item.city,
-          status: item.status,
-          package: item.package,
+          city: item.city || "N/A",
+          status: item.status || "PENDING",
+          status_display: item.status_display || "Pending",
+          // Django doesn't have a single 'package' field, it has packages array
+          package: item.packages && item.packages.length > 0 
+            ? item.packages.map(pkg => pkg.package_type_display || pkg.package_type).join(", ")
+            : "N/A",
         }));
         setData(pendingStudentsData);
-        setFilteredData(pendingStudentsData); // Initialize filtered data with all students
+        setFilteredData(pendingStudentsData);
         setLoading(false);
       } catch (error) {
         console.error("Failed to fetch pending students", error);
         toast({
           title: "Failed to fetch pending students",
-          status: "error",
+          description: error.response?.data?.detail || error.message,
+          variant: "destructive",
         });
+        setLoading(false);
       }
     };
 
     getPendingStudents();
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     // Filter data based on search input
     const filtered = data.filter(
       (student) =>
-        student.first_name.toLowerCase().includes(search.toLowerCase()) ||
-        student.last_name.toLowerCase().includes(search.toLowerCase()) ||
-        student.city.toLowerCase().includes(search.toLowerCase())
+        student.first_name?.toLowerCase().includes(search.toLowerCase()) ||
+        student.last_name?.toLowerCase().includes(search.toLowerCase()) ||
+        student.city?.toLowerCase().includes(search.toLowerCase()) ||
+        student.email?.toLowerCase().includes(search.toLowerCase())
     );
     setFilteredData(filtered);
-  }, [search, data]); // Re-run filtering whenever search or data changes
+  }, [search, data]);
 
   const handleView = async (pendingStudentId) => {
     try {
@@ -174,8 +184,7 @@ export function PendingStudents() {
       header: "Status",
       cell: ({ row }) => {
         const status = row.original.status;
-        const statusLabel = statusMapping[status];
-        console.log("Status label", statusLabel);
+        const statusLabel = row.original.status_display || statusMapping[status] || status;
         return <Badge>{statusLabel}</Badge>;
       },
     },

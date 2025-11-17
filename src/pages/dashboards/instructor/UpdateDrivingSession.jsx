@@ -107,59 +107,67 @@ const UpdateDrivingSession = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
+        console.log('📥 Fetching prerequisites...');
         const { instructor, students } = await fetchPrerequisites();
+        console.log('✅ Prerequisites fetched:', { instructor, students });
+        
         setSelectedInstructor(instructor.id);
         setValue("instructor_id", instructor.id);
         setStudents(students);
         setInstructors([instructor]);
 
         if (isEdit) {
+          console.log('📥 Fetching driving session for edit:', id);
           const result = await fetchDrivingSessionForEdit(id);
+          console.log('✅ Driving session fetched:', result);
+          
           if (result) {
-            reset(result);
-            setSelectedInstructor(result.instructor_id);
             setSelectedDate(new Date(result.session_date));
-            // Parse the session start time correctly and format it to HH:mm
-            const parsedSessionStartTime = parse(
-              result.session_start_time,
-              "hh:mm a",
-              new Date()
-            );
-            const formattedSessionStartTime = format(
-              parsedSessionStartTime,
-              "HH:mm"
-            );
-            setSessionStartTime(formattedSessionStartTime);
+            setValue("session_date", result.session_date);
+            
+            // Django API structure: pairs have student1 and student2
+            if (result.pairs && result.pairs.length > 0) {
+              // Extract unique student IDs from pairs
+              const studentIds = Array.from(
+                new Set(
+                  result.pairs.flatMap((pair) => {
+                    const ids = [];
+                    if (pair.student1?.id) ids.push(pair.student1.id);
+                    if (pair.student2?.id) ids.push(pair.student2.id);
+                    // Support legacy structure
+                    if (pair.student1_id) ids.push(pair.student1_id);
+                    if (pair.student2_id) ids.push(pair.student2_id);
+                    return ids;
+                  })
+                )
+              );
 
-            console.log(formattedSessionStartTime);
-            // Extract unique student IDs from pairs with null check for observing_id
-            const studentIds = Array.from(
-              new Set(
-                result.pairs.flatMap((pair) => {
-                  const ids = [];
-                  if (pair.student_id) ids.push(pair.student_id);
-                  if (pair.observing_id) ids.push(pair.observing_id);
-                  return ids;
-                })
-              )
-            );
-
-            setSelectedStudents(studentIds);
-            setPairs(
-              result.pairs.map((pair) => ({
-                driver: pair.student_id,
-                drivingTimeFrom: pair.drives_time_from,
-                drivingTimeTo: pair.drives_time_to,
-                observer: pair.observing_id,
-                observingTimeFrom: pair.observes_time_from,
-                observingTimeTo: pair.observes_time_to,
-              }))
-            );
+              setSelectedStudents(studentIds);
+              
+              // Convert Django pairs to frontend format
+              setPairs(
+                result.pairs.map((pair) => ({
+                  driver: pair.student1?.id || pair.student1_id,
+                  drivingTimeFrom: pair.start_time || '09:00',
+                  drivingTimeTo: pair.end_time || '10:00',
+                  observer: pair.student2?.id || pair.student2_id,
+                  observingTimeFrom: pair.start_time || '09:00',
+                  observingTimeTo: pair.end_time || '10:00',
+                }))
+              );
+            }
           }
         }
         setLoading(false);
       } catch (err) {
-        console.error(err.message);
+        console.error('❌ Error fetching data:', err);
+        console.error('Error details:', err.response?.data);
+        toast({
+          title: "Error",
+          description: err.response?.data?.detail || err.message || "Failed to load data",
+          variant: "destructive",
+        });
+        setLoading(false);
       }
     };
 
@@ -196,38 +204,37 @@ const UpdateDrivingSession = () => {
 
     setLoading(true);
     try {
+      // Convert to Django API format
       const sessionData = {
         session_date: format(selectedDate, "yyyy-MM-dd"),
-        instructor_id: selectedInstructor,
-        session_start_time: format(
-          parse(sessionStartTime, "HH:mm", new Date()),
-          "HH:mm"
-        ),
-        students: selectedStudents,
-        pairs: pairs.map((pair) => ({
-          driver: pair.driver,
-          drivingTimeFrom: format(
-            parse(pair.drivingTimeFrom, "hh:mm a", new Date()),
-            "HH:mm"
-          ),
-          drivingTimeTo: format(
-            parse(pair.drivingTimeTo, "hh:mm a", new Date()),
-            "HH:mm"
-          ),
-          observer: pair.observer,
-          observingTimeFrom: format(
-            parse(pair.observingTimeFrom, "hh:mm a", new Date()),
-            "HH:mm"
-          ),
-          observingTimeTo: format(
-            parse(pair.observingTimeTo, "hh:mm a", new Date()),
-            "HH:mm"
-          ),
-        })),
-        status: 1, // Or any other default value you want to set
+        notes: "",
+        pairs: pairs.map((pair) => {
+          // Parse times - handle both formats
+          let startTime, endTime;
+          try {
+            startTime = pair.drivingTimeFrom.includes(':') 
+              ? pair.drivingTimeFrom 
+              : format(parse(pair.drivingTimeFrom, "hh:mm a", new Date()), "HH:mm");
+            endTime = pair.drivingTimeTo.includes(':')
+              ? pair.drivingTimeTo
+              : format(parse(pair.drivingTimeTo, "hh:mm a", new Date()), "HH:mm");
+          } catch (e) {
+            console.warn('Time parsing error:', e);
+            startTime = pair.drivingTimeFrom;
+            endTime = pair.drivingTimeTo;
+          }
+
+          return {
+            student1_id: pair.driver,
+            student2_id: pair.observer,
+            start_time: startTime,
+            end_time: endTime,
+            notes: pair.notes || "",
+          };
+        }),
       };
 
-      console.log(sessionData);
+      console.log('📤 Submitting session data:', sessionData);
 
       let response;
       if (isEdit) {
@@ -245,20 +252,37 @@ const UpdateDrivingSession = () => {
       }
       navigate("/instructor/driving-sessions"); // Redirect on success
     } catch (error) {
-      console.error("Failed to create/update driving session", error);
-      if (error.response && error.response.status === 422) {
-        const errorMessagesArray = Object.values(
-          error.response.data.errors
-        ).flat();
-        setNewErrorMessages([...new Set(errorMessagesArray)]); // Remove duplicates
+      console.error("❌ Failed to create/update driving session", error);
+      console.error("Error response:", error.response?.data);
+      
+      // Handle Django validation errors
+      if (error.response?.data) {
+        const errorData = error.response.data;
+        const errorMessages = [];
+        
+        // Extract error messages from Django response
+        if (typeof errorData === 'object') {
+          Object.entries(errorData).forEach(([field, messages]) => {
+            if (Array.isArray(messages)) {
+              errorMessages.push(...messages);
+            } else if (typeof messages === 'string') {
+              errorMessages.push(messages);
+            }
+          });
+        }
+        
+        if (errorMessages.length > 0) {
+          setNewErrorMessages([...new Set(errorMessages)]);
+        }
       }
+      
       toast({
         title: "Error",
-        description: "Failed to create/update driving session.",
+        description: error.response?.data?.detail || error.message || "Failed to create/update driving session.",
         variant: "destructive",
       });
     } finally {
-      setLoading(false); // Set loading to false when submission ends
+      setLoading(false);
     }
   };
 
@@ -772,7 +796,7 @@ const UpdateDrivingSession = () => {
                                 {instructors.map((instructor) => (
                                   <CommandItem
                                     key={instructor.id}
-                                    value={instructor.name}
+                                    value={instructor.name || instructor.email}
                                     onSelect={() => {
                                       handleInstructorChange(instructor.id);
                                     }}
@@ -786,15 +810,7 @@ const UpdateDrivingSession = () => {
                                       )}
                                     />
                                     <h4>
-                                      {instructor.name}{" "}
-                                      <span className="text-black/40">
-                                        (
-                                        {
-                                          instructor.instructor_profile
-                                            .license_number
-                                        }
-                                        )
-                                      </span>
+                                      {instructor.name || instructor.email || 'Instructor'}
                                     </h4>
                                   </CommandItem>
                                 ))}

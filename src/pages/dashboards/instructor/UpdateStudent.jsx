@@ -78,18 +78,11 @@ const UpdateStudent = () => {
     last_name: z
       .string()
       .min(2, { message: "Last name must be at least 2 characters." }),
-    email: z.string().email({ message: "Invalid email address." }),
+    email: z.string().email({ message: "Invalid email address." }).optional(),
     phone: z.string().optional(),
     date_of_birth: z.string().optional(),
-    learner_permit_number: z.string(),
     certificate_number: z.string().optional(),
-    guardian_name: z.string().optional(),
-    middle_name: z.string().optional(),
-    issue_date: z.string().optional(),
-    permit_expiration_date: z.string().optional(),
-    city: z.string().optional(),
-    zip_code: z.string().optional(),
-    payment_method: z.array(z.string()).optional(),
+    status: z.string().optional(),
   });
 
   const {
@@ -107,64 +100,51 @@ const UpdateStudent = () => {
       email: "",
       phone: "",
       date_of_birth: "",
-      learner_permit_number: "",
-      guardian_name: "",
-      middle_name: "",
-      issue_date: "",
-      permit_expiration_date: "",
-      city: "",
-      zip_code: "",
+      certificate_number: "",
+      status: "ACTIVE",
     },
   });
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const packagesData = await fetchPackages();
-        setPackages(packagesData);
+        // Fetch packages - temporarily skip if API not ready
+        try {
+          const packagesData = await fetchPackages();
+          setPackages(packagesData);
+        } catch (pkgError) {
+          console.warn("Packages API not available:", pkgError);
+          setPackages([]); // Set empty array if packages API fails
+        }
 
         if (isEdit) {
+          console.log("Fetching student with ID:", id);
           const studentData = await fetchStudent(id);
+          console.log("Student data received:", studentData);
+          
           reset({
-            first_name: studentData.first_name,
-            last_name: studentData.last_name,
-            email: studentData.email,
-            phone: studentData.phone,
-            date_of_birth: studentData.date_of_birth
-              ? format(new Date(studentData.date_of_birth), "yyyy-MM-dd")
-              : "",
-            learner_permit_number: studentData.learner_permit_number,
-            guardian_name: studentData.guardian_name,
-            middle_name: studentData.middle_name,
-            issue_date: studentData.issue_date
-              ? format(new Date(studentData.issue_date), "yyyy-MM-dd")
-              : "",
-            certificate_number: studentData.certificate_number,
-            permit_expiration_date: studentData.permit_expiration_date
-              ? format(
-                  new Date(studentData.permit_expiration_date),
-                  "yyyy-MM-dd"
-                )
-              : "",
-            city: studentData.city,
-            zip_code: studentData.zip_code,
+            first_name: studentData.first_name || "",
+            last_name: studentData.last_name || "",
+            email: studentData.email || "",
+            phone: studentData.phone || "",
+            date_of_birth: studentData.date_of_birth || "",
+            certificate_number: studentData.certificate_number || "",
+            status: studentData.status || "ACTIVE",
           });
-          setSelectedPackages(studentData.packages.map((pkg) => pkg.id));
-          setInitialPackages(studentData.packages.map((pkg) => pkg.id));
-
-          if (studentData.payment_method) {
-            const selectedPaymentMethods = studentData.payment_method.map(
-              (method) => method
-            );
-            setSelectedPaymentMethods(selectedPaymentMethods);
+          
+          // Handle packages from Django API structure
+          if (studentData.packages && studentData.packages.length > 0) {
+            setSelectedPackages(studentData.packages.map((pkg) => pkg.id));
+            setInitialPackages(studentData.packages.map((pkg) => pkg.id));
           }
         }
       } catch (error) {
         console.error("Error fetching data:", error);
+        console.error("Error details:", error.response?.data || error.message);
         toast({
           title: "Error",
-          description: "Failed to fetch data. Please try again.",
-          status: "error",
+          description: error.response?.data?.detail || error.message || "Failed to fetch data. Please try again.",
+          variant: "destructive",
         });
       } finally {
         setIsLoadingData(false);
@@ -181,9 +161,23 @@ const UpdateStudent = () => {
   const onSubmit = async (data) => {
     setLoading(true);
     try {
-      data.packages = selectedPackages;
-      data.has_paid = hasPaid;
-      data.payment_method = selectedPaymentMethods;
+      // Prepare packages data for Django API
+      const packagesData = selectedPackages.map(pkgId => {
+        const pkg = packages.find(p => p.id === pkgId);
+        return {
+          package_type: pkg?.name || "BEHIND_THE_WHEEL",
+          price: pkg?.price || "0.00"
+        };
+      });
+      
+      data.packages = packagesData;
+      
+      // Remove empty fields
+      Object.keys(data).forEach(key => {
+        if (data[key] === "" || data[key] === null) {
+          delete data[key];
+        }
+      });
 
       let response;
       if (isEdit) {
@@ -206,7 +200,7 @@ const UpdateStudent = () => {
         description: `Failed to ${
           isEdit ? "update" : "create"
         } student. Please try again.`,
-        status: "error",
+        variant: "destructive",
       });
     } finally {
       setLoading(false);

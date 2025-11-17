@@ -72,18 +72,18 @@ export function Documents() {
       try {
         setLoading(true);
         const result = await fetchStudentDocuments();
-        setInstructors(result.instructors);
+        setInstructors(result.instructors || []);
+        
+        // Django API structure
         const documentsData = result.documents.map((item) => ({
           id: item.id,
-          document_name: item.document_name,
-          document_type: documentTypeMapping[item.document_type] || "Unknown",
-          student_name: `${
-            item.student
-              ? item.student.first_name + " " + item.student.last_name
-              : "N/A"
-          }`,
-          file_path: item.unsigned_document_path,
-          generated_at: format(new Date(item.created_at), "PPPpp"), // Format date
+          document_name: item.doc_type_display || item.doc_type || "Document",
+          document_type: item.doc_type_display || item.doc_type || "Unknown",
+          student_name: item.student_name || 
+            (item.student ? `${item.student.first_name} ${item.student.last_name}` : "N/A"),
+          student_id: item.student_id || item.student?.id,
+          file_path: item.file_path,
+          generated_at: item.created ? format(new Date(item.created), "PPPpp") : "N/A",
         }));
         setData(documentsData);
         setLoading(false);
@@ -91,7 +91,8 @@ export function Documents() {
         console.error("Failed to fetch documents", error);
         toast({
           title: "Failed to fetch documents",
-          status: "error",
+          description: error.response?.data?.detail || error.message,
+          variant: "destructive",
         });
         setLoading(false);
       }
@@ -99,8 +100,10 @@ export function Documents() {
 
     getDocuments();
 
-    setPreparerName(currentInstructor.id);
-  }, [toast]);
+    if (currentInstructor?.id) {
+      setPreparerName(currentInstructor.id);
+    }
+  }, [toast, currentInstructor]);
 
   const columns = [
     {
@@ -127,13 +130,13 @@ export function Documents() {
         const handleDownload = async () => {
           try {
             setDownloadLoading(row.original.id);
-            await downloadStudentDocument(row.original.file_path);
+            await downloadStudentDocument(row.original.id);
             setDownloadLoading(null);
           } catch (error) {
             toast({
               title: "Error",
               description: "Failed to download document.",
-              status: "error",
+              variant: "destructive",
             });
             setDownloadLoading(null);
           }
@@ -176,36 +179,51 @@ export function Documents() {
   };
 
   const handleGenerateReport = async () => {
+    if (!selectedDate) {
+      toast({
+        title: "Error",
+        description: "Please select a month and year.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const [year, month] = selectedDate.split("-");
+    
     if (
       window.confirm(
-        "Are you sure you want to generate report for this student?"
+        "Are you sure you want to generate the monthly report?"
       )
     ) {
       try {
-        // setLoadingPDFId(studentId); // Start loading
+        setDownloadLoading(1);
         const response = await generateMonthlyReport(
           month,
           year,
           preparerName,
           selectedInstructor
         );
-        console.log("PDF Response", response);
+        console.log("Report Response", response);
         toast({
-          title: "PDF generated successfully",
-          description: "PDF generated successfully.",
+          title: "Success",
+          description: response.message || "Monthly report generated successfully.",
         });
-        const blob = new Blob([response], { type: "application/pdf" });
-        saveAs(blob, `monthly-report-${month}_${year}.pdf`);
+        
+        // Django API opens the report in a new tab automatically
+        // No need to download as blob
       } catch (error) {
-        console.error("Failed to generate PDF", error);
+        console.error("Failed to generate report", error);
+        const errorMessage = error.response?.data?.error || 
+                            error.response?.data?.detail || 
+                            error.message || 
+                            "Failed to generate report.";
         toast({
-          title: "Failed to generate PDF",
-          description: "Failed to generate PDF.",
-          variant: "error",
+          title: "Error",
+          description: errorMessage,
+          variant: "destructive",
         });
       } finally {
-        // setLoadingPDFId(null);
+        setDownloadLoading(null);
         setOpenDialog(false);
       }
     }
