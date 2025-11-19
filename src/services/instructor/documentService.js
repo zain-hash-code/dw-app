@@ -165,3 +165,48 @@ export function fetchDualDocumentUrls(documentId1, documentId2) {
       throw error;
     });
 }
+
+/**
+ * Upload a document for a student
+ * @param {string} studentId - Student ID
+ * @param {string} docType - Document type (Permit, License, Insurance, Registration, Other)
+ * @param {File} file - File to upload
+ * @returns {Promise} - Promise with upload result
+ */
+export const uploadDocument = async (studentId, docType, file) => {
+  try {
+    console.log('📤 Uploading document:', { studentId, docType, fileName: file.name });
+    
+    // Step 1: Request presigned upload URL
+    const presignedResponse = await axios.post("/instructor/documents/presigned-upload", {
+      student_id: studentId,
+      doc_type: docType,
+      file_name: file.name,
+      content_type: file.type || "application/pdf",
+    });
+    
+    console.log('✅ Presigned URL received:', presignedResponse.data);
+    
+    const { upload_url, id } = presignedResponse.data;
+    
+    // Step 2: Upload file directly to S3 using presigned URL
+    await axios.put(upload_url, file, {
+      headers: {
+        'Content-Type': file.type || "application/pdf",
+      },
+      // Don't send auth headers to S3
+      transformRequest: [(data, headers) => {
+        delete headers.Authorization;
+        return data;
+      }],
+    });
+    
+    console.log('✅ Document uploaded successfully');
+    
+    return { id, message: "Document uploaded successfully" };
+  } catch (error) {
+    console.error("❌ Error uploading document:", error);
+    console.error("Error response:", error.response?.data);
+    throw error;
+  }
+};

@@ -79,7 +79,7 @@ export function InstructorDashboard() {
           <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
             <div className="flex items-center">
               <h1 className="text-xl font-semibold md:text-2xl">
-                Hello, <span className="font-bold">{user.name}</span>!
+                Hello, <span className="font-bold">{user?.first_name || 'Instructor'}</span>!
               </h1>
             </div>
 
@@ -260,7 +260,7 @@ export function InstructorDashboard() {
         <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
           <div className="flex items-center">
             <h1 className="text-xl font-semibold md:text-2xl">
-              Hello, <span className="font-bold">{user.name}</span>!
+              Hello, <span className="font-bold">{user?.first_name || 'Instructor'}</span>!
             </h1>
           </div>
 

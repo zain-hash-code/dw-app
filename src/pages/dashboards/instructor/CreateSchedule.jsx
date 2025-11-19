@@ -23,9 +23,10 @@ import {
 } from "@/components/ui/select";
 import { Calendar, Clock, MapPin, Plus, Trash2, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
-import { createSchedule } from "@/services/instructor/calendarService";
+import { createSchedule, sendScheduleEmail } from "@/services/instructor/calendarService";
 import { fetchStudents } from "@/services/instructor/studentService";
 import { fetchPrerequisites } from "@/services/instructor/OneOnOneSessionService";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const SCHEDULE_TYPES = [
   { value: "TeenBTW", label: "Teen BTW (7-day package)" },
@@ -50,6 +51,7 @@ const CreateSchedule = () => {
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [instructorId, setInstructorId] = useState(null);
+  const [sendEmail, setSendEmail] = useState(true);
 
   const [formData, setFormData] = useState({
     student_id: "",
@@ -200,10 +202,28 @@ const CreateSchedule = () => {
 
       const response = await createSchedule(payload);
 
-      toast({
-        title: "Success",
-        description: "Schedule created successfully",
-      });
+      // Send email if checkbox is checked
+      if (sendEmail && response.id) {
+        try {
+          await sendScheduleEmail(response.id);
+          toast({
+            title: "Success",
+            description: "Schedule created and email sent successfully",
+          });
+        } catch (emailError) {
+          console.error("Error sending email:", emailError);
+          toast({
+            title: "Partial Success",
+            description: "Schedule created but failed to send email",
+            variant: "destructive",
+          });
+        }
+      } else {
+        toast({
+          title: "Success",
+          description: "Schedule created successfully",
+        });
+      }
 
       // Navigate to schedule detail or calendar
       navigate(`/instructor/calendar`);
@@ -441,6 +461,25 @@ const CreateSchedule = () => {
                       </div>
                     </div>
                   ))}
+                </CardContent>
+              </Card>
+
+              {/* Email Option */}
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="sendEmail"
+                      checked={sendEmail}
+                      onCheckedChange={setSendEmail}
+                    />
+                    <label
+                      htmlFor="sendEmail"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      Send schedule email to student and instructor with ICS calendar file
+                    </label>
+                  </div>
                 </CardContent>
               </Card>
 

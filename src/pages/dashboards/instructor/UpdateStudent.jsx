@@ -105,17 +105,20 @@ const UpdateStudent = () => {
     },
   });
 
+  // Hardcoded package types from backend PackageTypeChoices
+  const PACKAGE_TYPES = [
+    { id: "TeenBTW", name: "Teen Behind the Wheel", price: "500.00" },
+    { id: "AdultBTW", name: "Adult Behind the Wheel", price: "500.00" },
+    { id: "ReExamLessons", name: "Re-Exam Lessons", price: "100.00" },
+    { id: "Refresher", name: "Refresher Course", price: "300.00" },
+    { id: "OneOnOne", name: "One-on-One Lessons", price: "300.00" },
+  ];
+
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch packages - temporarily skip if API not ready
-        try {
-          const packagesData = await fetchPackages();
-          setPackages(packagesData);
-        } catch (pkgError) {
-          console.warn("Packages API not available:", pkgError);
-          setPackages([]); // Set empty array if packages API fails
-        }
+        // Set hardcoded packages
+        setPackages(PACKAGE_TYPES);
 
         if (isEdit) {
           console.log("Fetching student with ID:", id);
@@ -165,7 +168,7 @@ const UpdateStudent = () => {
       const packagesData = selectedPackages.map(pkgId => {
         const pkg = packages.find(p => p.id === pkgId);
         return {
-          package_type: pkg?.name || "BEHIND_THE_WHEEL",
+          package_type: pkgId, // Use the ID which is the package_type value
           price: pkg?.price || "0.00"
         };
       });
