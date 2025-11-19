@@ -81,7 +81,7 @@ const UpdateOneOnOneSession = () => {
     session_date: z.string(),
     instructor_id: z.string().min(1, { message: "Instructor ID is required" }),
     status: z.number().optional(),
-    student_id: z.number(),
+    student_id: z.string().min(1, { message: "Student ID is required" }),
     session_start_time: z.string(),
     session_end_time: z.string(),
     signature_path: z.string().optional(),
@@ -212,12 +212,19 @@ const UpdateOneOnOneSession = () => {
 
     setLoading(true);
     try {
+      // Helper function to ensure time has seconds (HH:mm:ss format)
+      const ensureTimeWithSeconds = (time) => {
+        if (!time) return time;
+        // If time is in HH:mm format, add :00 for seconds
+        return time.split(':').length === 2 ? `${time}:00` : time;
+      };
+
       // Django API format
       const sessionData = {
         session_date: format(selectedDate, "yyyy-MM-dd"),
         student_id: selectedStudents[0], // Assuming single student selection
-        session_start_time: sessionStartTime, // Already in HH:mm format
-        session_end_time: sessionEndTime, // Already in HH:mm format
+        session_start_time: ensureTimeWithSeconds(sessionStartTime), // Convert to HH:mm:ss format
+        session_end_time: ensureTimeWithSeconds(sessionEndTime), // Convert to HH:mm:ss format
         notes: signaturePath || "", // Store signature path in notes for now
       };
       console.log('📤 Submitting session data:', sessionData);

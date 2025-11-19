@@ -53,7 +53,7 @@ export function PendingStudents() {
           email: item.email || "N/A",
           phone: item.phone || "N/A",
           city: item.city || "N/A",
-          status: item.status || "PENDING",
+          status: item.status || "Pending",
           status_display: item.status_display || "Pending",
           // Django doesn't have a single 'package' field, it has packages array
           package: item.packages && item.packages.length > 0 

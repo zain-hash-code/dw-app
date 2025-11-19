@@ -204,25 +204,33 @@ const UpdateDrivingSession = () => {
 
     setLoading(true);
     try {
+      // Helper function to convert 12-hour time to 24-hour format
+      const convertTo24Hour = (time12h) => {
+        try {
+          // If already in 24-hour format (HH:MM or HH:MM:SS), return as is
+          if (!time12h.includes('AM') && !time12h.includes('PM') && !time12h.includes('am') && !time12h.includes('pm')) {
+            // Add seconds if not present
+            return time12h.includes(':') && time12h.split(':').length === 2 ? `${time12h}:00` : time12h;
+          }
+          
+          // Parse 12-hour format (e.g., "06:11 AM")
+          const parsedTime = parse(time12h, "hh:mm a", new Date());
+          // Convert to 24-hour format with seconds (e.g., "06:11:00" or "18:11:00")
+          return format(parsedTime, "HH:mm:ss");
+        } catch (e) {
+          console.error('Time conversion error:', e, 'for time:', time12h);
+          // Fallback: try to extract time and assume it's already in 24-hour format
+          return time12h.replace(/\s*(AM|PM|am|pm)\s*/g, '') + ':00';
+        }
+      };
+
       // Convert to Django API format
       const sessionData = {
         session_date: format(selectedDate, "yyyy-MM-dd"),
         notes: "",
         pairs: pairs.map((pair) => {
-          // Parse times - handle both formats
-          let startTime, endTime;
-          try {
-            startTime = pair.drivingTimeFrom.includes(':') 
-              ? pair.drivingTimeFrom 
-              : format(parse(pair.drivingTimeFrom, "hh:mm a", new Date()), "HH:mm");
-            endTime = pair.drivingTimeTo.includes(':')
-              ? pair.drivingTimeTo
-              : format(parse(pair.drivingTimeTo, "hh:mm a", new Date()), "HH:mm");
-          } catch (e) {
-            console.warn('Time parsing error:', e);
-            startTime = pair.drivingTimeFrom;
-            endTime = pair.drivingTimeTo;
-          }
+          const startTime = convertTo24Hour(pair.drivingTimeFrom);
+          const endTime = convertTo24Hour(pair.drivingTimeTo);
 
           return {
             student1_id: pair.driver,

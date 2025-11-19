@@ -101,7 +101,7 @@ const UpdateStudent = () => {
       phone: "",
       date_of_birth: "",
       certificate_number: "",
-      status: "ACTIVE",
+      status: "Active",
     },
   });
 
@@ -129,7 +129,7 @@ const UpdateStudent = () => {
             phone: studentData.phone || "",
             date_of_birth: studentData.date_of_birth || "",
             certificate_number: studentData.certificate_number || "",
-            status: studentData.status || "ACTIVE",
+            status: studentData.status || "Active",
           });
           
           // Handle packages from Django API structure

@@ -221,6 +221,10 @@ function App() {
               element={<InstructorDashboard />}
             />
             <Route
+              path="/instructor/calendar"
+              element={<InstructorCalendar />}
+            />
+            <Route
               path="/instructor/driving-sessions"
               element={<InstructorDrivingSessions />}
             />

@@ -1,10 +1,6 @@
-import React, { useEffect, useState } from "react";
-import {
-  listEvents,
-  createEvent,
-  updateEvent,
-  deleteEvent,
-} from "@/services/admin/googleService";
+import { useEffect, useState, useRef } from "react";
+import Topbar from "@/components/custom/instructor/Topbar";
+import Sidebar from "@/components/custom/instructor/Sidebar";
 import {
   Card,
   CardContent,
@@ -13,268 +9,198 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
-import CalendarErrorAlert from "@/components/ui/calendar-error-alert";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/components/ui/use-toast";
+import { useNavigate } from "react-router-dom";
 import {
+  Plus,
+  Mail,
   Calendar as CalendarIcon,
-  RefreshCw,
-  AlertCircle,
-  Copy,
-  Check,
+  Clock,
+  MapPin,
+  User,
 } from "lucide-react";
-import { EventsProvider, useEvents } from "@/context/events-context";
-import CalendarNew from "@/components/ui/calendar-new";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import useUserStore from "@/services/stores/userStore";
-import Topbar from "@/components/custom/instructor/Topbar";
-import Sidebar from "@/components/custom/instructor/Sidebar";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import listPlugin from "@fullcalendar/list";
+import { format } from "date-fns";
+import {
+  fetchCalendarEvents,
+  sendScheduleEmail,
+} from "@/services/instructor/calendarService";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 
-// Google Calendar color mapping
-const GOOGLE_EVENT_COLORS = {
-  1: "#a4bdfc", // Lavender
-  2: "#7ae7bf", // Sage
-  3: "#dbadff", // Grape
-  4: "#ff887c", // Flamingo
-  5: "#fbd75b", // Banana
-  6: "#ffb878", // Tangerine
-  7: "#46d6db", // Peacock
-  8: "#e1e1e1", // Graphite
-  9: "#5484ed", // Blueberry
-  10: "#51b749", // Basil
-  11: "#dc2127", // Tomato
-};
-
-const getGoogleColorHex = (colorId) => {
-  return GOOGLE_EVENT_COLORS[colorId] || "#AEC6E4";
-};
-
-// Transform Google Calendar events to the format expected by the calendar component
-const transformGoogleEvents = (googleEvents) => {
-  if (!googleEvents || !Array.isArray(googleEvents)) return [];
-
-  return googleEvents.map((event) => ({
-    id: event.id,
-    title: event.summary || "Untitled Event",
-    start: event.start?.dateTime || event.start?.date,
-    end: event.end?.dateTime || event.end?.date,
-    backgroundColor:
-      event.backgroundColor || event.colorId
-        ? getGoogleColorHex(event.colorId)
-        : "#AEC6E4",
-    description: event.description || "",
-    location: event.location || "",
-    status: event.status || "confirmed",
-    htmlLink: event.htmlLink || "",
-    hangoutLink: event.hangoutLink || "",
-  }));
-};
-
-// Google Calendar View Component
-const GoogleCalendarView = ({ calendarId, calendarName, onRefreshEvents }) => {
-  const { setEvents } = useEvents();
-
-  // Transform Google Calendar events and update the context
-  React.useEffect(() => {
-    const fetchAndTransformEvents = async () => {
-      try {
-        const eventsData = await listEvents(calendarId);
-        const transformedEvents = transformGoogleEvents(eventsData.items || []);
-        setEvents(transformedEvents);
-      } catch (error) {
-        console.error("Failed to fetch instructor events:", error);
-        // The error will be handled by the parent component
-      }
-    };
-
-    if (calendarId) {
-      fetchAndTransformEvents();
-    }
-  }, [calendarId, setEvents]);
-
-  const handleEventUpdate = async () => {
-    // This will be called when events are added/edited/deleted
-    // Call the parent component's refresh function
-    if (onRefreshEvents) {
-      await onRefreshEvents();
-    }
-  };
-
-  return (
-    <CalendarNew
-      googleCalendarId={calendarId}
-      googleCalendarName={calendarName}
-      onEventUpdate={handleEventUpdate}
-      guest={false}
-    />
-  );
-};
-
-export default function Calendar() {
-  const { user } = useUserStore();
-  const [calendar, setCalendar] = useState(null);
+const Calendar = () => {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const calendarRef = useRef(null);
+  
   const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [copied, setCopied] = useState(false);
-  const isMobile = useMediaQuery("(max-width: 768px)");
+  const [loading, setLoading] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [currentDateRange, setCurrentDateRange] = useState(null);
 
-  useEffect(() => {
-    const fetchCalendarData = async () => {
-      if (!user?.calendar_id) {
-        setLoading(false);
+  // Track if we're already loading to prevent duplicate calls
+  const loadingRef = useRef(false);
+  const isInitialMount = useRef(true);
+
+  const loadCalendarEvents = async (startDate, endDate) => {
+    // Prevent duplicate calls
+    if (loadingRef.current) {
+      console.log("⏸️ Skipping duplicate calendar load request");
+      return;
+    }
+
+    // Check if we're loading the same date range
+    const dateRangeKey = `${startDate}-${endDate}`;
+    if (currentDateRange === dateRangeKey) {
+      console.log("⏸️ Same date range, skipping reload");
+      return;
+    }
+
+    try {
+      loadingRef.current = true;
+      setLoading(true);
+      setCurrentDateRange(dateRangeKey);
+      
+      const data = await fetchCalendarEvents({
+        start_date: startDate,
+        end_date: endDate,
+        source: "all", // Show both new and legacy events
+      });
+      
+      // Handle case where events might be undefined
+      if (!data || !data.events) {
+        console.warn("No events data received");
+        setEvents([]);
         return;
       }
-
-      try {
-        setLoading(true);
-        setError(null);
-
-        // For now, we'll just use the calendar_id as the calendar info
-        // In the future, you might want to add a getCalendar API
-        setCalendar({
-          id: user.calendar_id,
-          summary: "Your Calendar",
-          description: "Personal calendar for driving lessons",
-        });
-
-        // Fetch events using the existing listEvents API
-        const eventsData = await listEvents(user.calendar_id);
-        setEvents(eventsData.items || []);
-      } catch (err) {
-        console.error("Failed to fetch calendar data:", err);
-        setError(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchCalendarData();
-  }, [user?.calendar_id]);
-
-  const handleRefreshEvents = async () => {
-    if (!user?.calendar_id) return;
-
-    try {
-      const eventsData = await listEvents(user.calendar_id);
-      setEvents(eventsData.items || []);
-    } catch (err) {
-      console.error("Failed to refresh events:", err);
-      setError(err);
+      
+      // Transform events for FullCalendar
+      const transformedEvents = data.events.map((event) => ({
+        id: event.id,
+        title: event.title,
+        start: event.start,
+        end: event.end,
+        backgroundColor: event.color,
+        borderColor: event.color,
+        extendedProps: {
+          ...event.extended_props,
+          student_name: event.student_name,
+          instructor_name: event.instructor_name,
+          location: event.location,
+          status: event.status,
+          notes: event.notes,
+          type: event.type,
+          url: event.url,
+        },
+      }));
+      
+      setEvents(transformedEvents);
+    } catch (error) {
+      console.error("Error loading calendar events:", error);
+      console.error("Error details:", error.response?.data || error.message);
+      
+      // Show more specific error message
+      const errorMessage = error.response?.status === 404 
+        ? "Calendar endpoint not found. Please check if the backend is running."
+        : error.response?.data?.detail || error.message || "Failed to load calendar events";
+      
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+      
+      // Set empty events to prevent UI issues
+      setEvents([]);
+    } finally {
+      setLoading(false);
+      loadingRef.current = false;
     }
   };
 
-  const handleCopyPublicUrl = async () => {
-    if (!user?.id) return;
+  const handleEventClick = (info) => {
+    setSelectedEvent({
+      id: info.event.id,
+      title: info.event.title,
+      start: info.event.start,
+      end: info.event.end,
+      ...info.event.extendedProps,
+    });
+    setDialogOpen(true);
+  };
 
-    const publicUrl = `${window.location.origin}/view-schedule/${user.id}`;
+  const handleDateSet = (dateInfo) => {
+    // Only load events when user navigates to different dates
+    const startDate = format(dateInfo.start, "yyyy-MM-dd");
+    const endDate = format(dateInfo.end, "yyyy-MM-dd");
+    
+    console.log("📆 Date range changed:", startDate, "to", endDate);
+    
+    // Allow first load, then use the duplicate prevention logic
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+    }
+    
+    loadCalendarEvents(startDate, endDate);
+  };
 
+  const handleSendEmail = async (scheduleId) => {
     try {
-      await navigator.clipboard.writeText(publicUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error("Failed to copy URL:", err);
+      await sendScheduleEmail(scheduleId);
+      toast({
+        title: "Success",
+        description: "Schedule email sent successfully",
+      });
+      setDialogOpen(false);
+    } catch (error) {
+      console.error("Error sending email:", error);
+      toast({
+        title: "Error",
+        description: "Failed to send schedule email",
+        variant: "destructive",
+      });
     }
   };
 
-  // If user doesn't have a calendar_id, show message
-  if (!user?.calendar_id) {
-    return (
-      <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
-        <Sidebar />
-        <div className="flex flex-col">
-          <Topbar />
-          <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-            <div className="w-full">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CalendarIcon className="h-5 w-5" />
-                    Calendar
-                  </CardTitle>
-                  <CardDescription>
-                    Your personal calendar for managing driving lessons and
-                    appointments
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Alert>
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                      You don't have a calendar assigned to your account. Please
-                      contact an administrator to assign a calendar.
-                    </AlertDescription>
-                  </Alert>
-                </CardContent>
-              </Card>
-            </div>
-          </main>
-        </div>
-      </div>
-    );
-  }
+  const getStatusBadgeVariant = (status) => {
+    switch (status) {
+      case "Scheduled":
+        return "default";
+      case "Completed":
+        return "secondary";
+      case "Canceled":
+        return "destructive";
+      case "NoShow":
+        return "outline";
+      default:
+        return "default";
+    }
+  };
 
-  // Show loading state
   if (loading) {
     return (
       <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
         <Sidebar />
         <div className="flex flex-col">
           <Topbar />
-          <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-            <div className="w-full">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CalendarIcon className="h-5 w-5" />
-                    <Skeleton className="h-6 w-48" />
-                  </CardTitle>
-                  <Skeleton className="h-4 w-64" />
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {[1, 2, 3].map((i) => (
-                      <Skeleton key={i} className="h-10 w-full" />
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+          <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-8 w-48" />
+              <Skeleton className="h-10 w-40" />
             </div>
-          </main>
-        </div>
-      </div>
-    );
-  }
-
-  // Show error state
-  if (error) {
-    return (
-      <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
-        <Sidebar />
-        <div className="flex flex-col">
-          <Topbar />
-          <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-            <div className="w-full">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CalendarIcon className="h-5 w-5" />
-                    Calendar Error
-                  </CardTitle>
-                  <CardDescription>
-                    There was an issue loading your calendar
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <CalendarErrorAlert
-                    error={error}
-                    onRetry={() => window.location.reload()}
-                    isInstructor={true}
-                  />
-                </CardContent>
-              </Card>
-            </div>
+            <Skeleton className="w-full h-[600px]" />
           </main>
         </div>
       </div>
@@ -282,80 +208,155 @@ export default function Calendar() {
   }
 
   return (
-    <EventsProvider>
-      <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
-        <Sidebar />
-        <div className="flex flex-col">
-          <Topbar />
-          <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-            <div className="w-full">
-              <Card className="xl:col-span-2">
-                <CardHeader className="flex flex-row items-center">
-                  <div className="grid gap-2">
-                    <CardTitle className="flex items-center gap-2">
-                      <CalendarIcon className="h-5 w-5" />
-                      {calendar?.summary || "Your Calendar"}
-                    </CardTitle>
-                    <CardDescription>
-                      Manage your driving lessons and appointments
-                    </CardDescription>
-                  </div>
-                  <div className="flex gap-2 ml-auto">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleCopyPublicUrl}
-                      disabled={!user?.id}
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="mr-2 h-4 w-4" />
-                          Copied!
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="mr-2 h-4 w-4" />
-                          Copy Public URL
-                        </>
-                      )}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleRefreshEvents}
-                      disabled={loading}
-                    >
-                      <RefreshCw
-                        className={`mr-2 h-4 w-4 ${
-                          loading ? "animate-spin" : ""
-                        }`}
-                      />
-                      Refresh
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {error && (
-                    <div className="mb-6">
-                      <CalendarErrorAlert
-                        error={error}
-                        onRetry={handleRefreshEvents}
-                        isInstructor={true}
-                      />
-                    </div>
-                  )}
-
-                  <GoogleCalendarView
-                    calendarId={user.calendar_id}
-                    calendarName={calendar?.summary || "Your Calendar"}
-                    onRefreshEvents={handleRefreshEvents}
-                  />
-                </CardContent>
-              </Card>
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+      <Sidebar />
+      <div className="flex flex-col">
+        <Topbar />
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold">Calendar & Schedules</h1>
+              <p className="text-muted-foreground">
+                View and manage your lesson schedules
+              </p>
             </div>
-          </main>
-        </div>
+            <Button onClick={() => navigate("/instructor/calendar/create")}>
+              <Plus className="h-4 w-4 mr-2" />
+              Create Schedule
+            </Button>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Lesson Calendar</CardTitle>
+              <CardDescription>
+                Click on any event to view details or send schedule emails
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FullCalendar
+                ref={calendarRef}
+                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
+                initialView="timeGridWeek"
+                headerToolbar={{
+                  left: "prev,next today",
+                  center: "title",
+                  right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek",
+                }}
+                events={events}
+                eventClick={handleEventClick}
+                datesSet={handleDateSet}
+                height="auto"
+                slotMinTime="06:00:00"
+                slotMaxTime="22:00:00"
+                allDaySlot={false}
+                nowIndicator={true}
+                editable={false}
+                selectable={true}
+                selectMirror={true}
+                dayMaxEvents={true}
+              />
+            </CardContent>
+          </Card>
+        </main>
       </div>
-    </EventsProvider>
+
+      {/* Event Details Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Lesson Details</DialogTitle>
+            <DialogDescription>
+              {selectedEvent?.type === "session" ? "New Schedule System" : "Legacy Schedule"}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedEvent && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-semibold text-lg">{selectedEvent.title}</h3>
+                <Badge variant={getStatusBadgeVariant(selectedEvent.status)} className="mt-2">
+                  {selectedEvent.status}
+                </Badge>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-start gap-2">
+                  <User className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Student</p>
+                    <p className="text-sm text-muted-foreground">{selectedEvent.student_name}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <Clock className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Time</p>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedEvent.start && format(new Date(selectedEvent.start), "PPp")}
+                      {selectedEvent.end && ` - ${format(new Date(selectedEvent.end), "p")}`}
+                    </p>
+                  </div>
+                </div>
+
+                {selectedEvent.location && (
+                  <div className="flex items-start gap-2">
+                    <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                    <div>
+                      <p className="text-sm font-medium">Location</p>
+                      <p className="text-sm text-muted-foreground">{selectedEvent.location}</p>
+                    </div>
+                  </div>
+                )}
+
+                {selectedEvent.notes && (
+                  <div className="flex items-start gap-2">
+                    <CalendarIcon className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                    <div>
+                      <p className="text-sm font-medium">Notes</p>
+                      <p className="text-sm text-muted-foreground">{selectedEvent.notes}</p>
+                    </div>
+                  </div>
+                )}
+
+                {selectedEvent.schedule_type && (
+                  <div>
+                    <p className="text-sm font-medium">Package Type</p>
+                    <p className="text-sm text-muted-foreground">{selectedEvent.schedule_type}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-2 pt-4">
+                {selectedEvent.schedule_id && (
+                  <>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        navigate(`/instructor/calendar/schedules/${selectedEvent.schedule_id}`);
+                        setDialogOpen(false);
+                      }}
+                    >
+                      View Schedule
+                    </Button>
+                    <Button
+                      className="flex-1"
+                      onClick={() => handleSendEmail(selectedEvent.schedule_id)}
+                    >
+                      <Mail className="h-4 w-4 mr-2" />
+                      Send Email
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
-}
+};
+
+export default Calendar;

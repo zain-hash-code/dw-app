@@ -12,7 +12,7 @@ export function fetchPendingStudents(params = {}) {
   // Add status filter for pending students
   const queryParams = {
     ...params,
-    status: 'PENDING',
+    status: 'Pending',
   };
   
   return axios
@@ -53,7 +53,7 @@ export function fetchPendingStudent(id) {
 
 /**
  * Transfer a pending student to active status
- * In Django, this updates the student status from PENDING to ACTIVE
+ * In Django, this updates the student status from Pending to Active
  * @param {string} id - Student ID
  * @returns {Promise} - Promise with updated student data
  */
@@ -61,7 +61,7 @@ export function transferPendingStudent(id) {
   console.log('📝 Transferring pending student to active:', id);
   return axios
     .patch(`/instructor/students/${id}`, {
-      status: 'ACTIVE',
+      status: 'Active',
     })
     .then((response) => {
       console.log('✅ Student transferred to active:', response.data);
