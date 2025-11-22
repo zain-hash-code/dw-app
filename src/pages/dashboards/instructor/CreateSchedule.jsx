@@ -123,6 +123,31 @@ const CreateSchedule = () => {
   const handleSessionChange = (index, field, value) => {
     const newSessions = [...formData.sessions];
     newSessions[index][field] = value;
+    
+    // If start_time is changed, automatically set end_time to 1 hour later
+    if (field === "start_time" && value) {
+      // Parse the datetime-local string (YYYY-MM-DDTHH:mm) as local time
+      const [datePart, timePart] = value.split('T');
+      const [year, month, day] = datePart.split('-').map(Number);
+      const [hours, minutes] = timePart.split(':').map(Number);
+      
+      // Create a Date object in local time
+      const startDate = new Date(year, month - 1, day, hours, minutes);
+      
+      // Add 1 hour
+      const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+      
+      // Format end date back to datetime-local format (YYYY-MM-DDTHH:mm) in local time
+      const endYear = endDate.getFullYear();
+      const endMonth = String(endDate.getMonth() + 1).padStart(2, '0');
+      const endDay = String(endDate.getDate()).padStart(2, '0');
+      const endHours = String(endDate.getHours()).padStart(2, '0');
+      const endMinutes = String(endDate.getMinutes()).padStart(2, '0');
+      
+      const endTimeString = `${endYear}-${endMonth}-${endDay}T${endHours}:${endMinutes}`;
+      newSessions[index]["end_time"] = endTimeString;
+    }
+    
     setFormData({ ...formData, sessions: newSessions });
   };
 
