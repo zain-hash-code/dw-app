@@ -83,6 +83,7 @@ const UpdateStudent = () => {
     date_of_birth: z.string().optional(),
     certificate_number: z.string().optional(),
     status: z.string().optional(),
+    hasPaid: z.boolean().optional(),
   });
 
   const {
@@ -162,6 +163,17 @@ const UpdateStudent = () => {
   };
 
   const onSubmit = async (data) => {
+    // Validate payment checkbox if it's shown
+    if (showPaymentCheckbox && !hasPaid) {
+      toast({
+        title: "Validation Error",
+        description: "Please confirm that payment has been received through Zelle, Venmo, or Square.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       // Prepare packages data for Django API
@@ -174,6 +186,11 @@ const UpdateStudent = () => {
       });
       
       data.packages = packagesData;
+      
+      // Add hasPaid to data if checkbox is shown
+      if (showPaymentCheckbox) {
+        data.hasPaid = hasPaid;
+      }
       
       // Remove empty fields
       Object.keys(data).forEach(key => {
@@ -431,22 +448,6 @@ const UpdateStudent = () => {
                         defaultValue={selectedPackages}
                       />
                     </div>
-
-                    {/* Payment Checkbox */}
-                    {showPaymentCheckbox && (
-                      <div className="col-span-2 flex items-center gap-2">
-                        <Checkbox
-                          id="hasPaid"
-                          checked={hasPaid}
-                          onCheckedChange={(checked) => setHasPaid(checked)}
-                        />
-                        <Label htmlFor="hasPaid">
-                          Payment received through Zelle, Venmo, or Square
-                          (Note: This action will not generate a new Revenue
-                          entry).{" "}
-                        </Label>
-                      </div>
-                    )}
                   </div>
 
                   {/* Add payment methods */}
@@ -468,6 +469,34 @@ const UpdateStudent = () => {
                         defaultValue={selectedPaymentMethods}
                       />
                     </div>
+                    
+                    {/* Payment Checkbox */}
+                    {showPaymentCheckbox && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="hasPaid"
+                            checked={hasPaid}
+                            onCheckedChange={(checked) => {
+                              setHasPaid(checked);
+                              setValue("hasPaid", checked);
+                            }}
+                            required
+                          />
+                          <Label htmlFor="hasPaid" className="font-medium">
+                            Payment received through Zelle, Venmo, or Square
+                            (Note: This action will not generate a new Revenue
+                            entry).{" "}
+                            <span className="text-red-500">*</span>
+                          </Label>
+                        </div>
+                        {errors.hasPaid && (
+                          <p className="text-sm text-red-500">
+                            {errors.hasPaid.message}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {errors.exampleRequired && (

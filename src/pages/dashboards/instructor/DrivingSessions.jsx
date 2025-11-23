@@ -42,12 +42,18 @@ export function DrivingSessions() {
     getDrivingSessions();
   }, [toast]);
 
-  const getDrivingSessions = async () => {
+  const getDrivingSessions = async (filters = {}) => {
     try {
       setLoading(true);
       
-      // Fetch driving sessions
-      const result = await fetchDrivingSessions();
+      // Add ordering parameter for descending order
+      const params = {
+        ordering: '-session_date,-created',
+        ...filters,
+      };
+      
+      // Fetch driving sessions with ordering
+      const result = await fetchDrivingSessions(params);
       console.log('Driving sessions result:', result);
 
       const drivingSessionsData = result.drivingSessions.map((item) => ({
@@ -57,6 +63,14 @@ export function DrivingSessions() {
         instructor: item.instructor_email || item.instructor?.email || 'N/A',
         pairs: item.pairs || [],
       }));
+      
+      // Sort in descending order by session_date (newest first)
+      drivingSessionsData.sort((a, b) => {
+        const dateA = new Date(a.session_date);
+        const dateB = new Date(b.session_date);
+        return dateB - dateA;
+      });
+      
       setData(drivingSessionsData);
 
       // Fetch prerequisites to get students list
@@ -66,7 +80,14 @@ export function DrivingSessions() {
         console.log('Prerequisites:', prerequisites);
         
         if (prerequisites.students) {
-          const studentsData = prerequisites.students.map((student) => ({
+          // Sort students in descending order by name (Z to A)
+          const sortedStudents = [...prerequisites.students].sort((a, b) => {
+            const nameA = `${a.first_name} ${a.last_name}`.toLowerCase();
+            const nameB = `${b.first_name} ${b.last_name}`.toLowerCase();
+            return nameB.localeCompare(nameA);
+          });
+          
+          const studentsData = sortedStudents.map((student) => ({
             value: student.id,
             label: `${student.first_name} ${student.last_name}`,
           }));
@@ -206,17 +227,52 @@ export function DrivingSessions() {
     );
   };
 
-  const handleStudentFilterChange = (selectedValues) => {
+  const handleStudentFilterChange = async (selectedValues) => {
     setSelectedStudents(selectedValues);
     if (selectedValues.length > 0) {
-      const filteredData = data.filter((session) =>
-        session.pairs.some(
-          (pair) =>
-            selectedValues.includes(pair.student.id) ||
-            selectedValues.includes(pair.observing_student.id)
-        )
-      );
-      setData(filteredData);
+      // Fetch sessions with student filter
+      try {
+        setLoading(true);
+        const params = {
+          ordering: '-session_date,-created',
+        };
+        const result = await fetchDrivingSessions(params);
+        
+        const allSessions = result.drivingSessions.map((item) => ({
+          id: item.id,
+          session_date: item.session_date,
+          session_start_time: item.session_start_time || 'N/A',
+          instructor: item.instructor_email || item.instructor?.email || 'N/A',
+          pairs: item.pairs || [],
+        }));
+        
+        // Filter by selected students
+        const filteredData = allSessions.filter((session) =>
+          session.pairs.some((pair) => {
+            const student1Id = pair.student1?.id || pair.student?.id;
+            const student2Id = pair.student2?.id || pair.observing_student?.id;
+            return selectedValues.includes(student1Id) || selectedValues.includes(student2Id);
+          })
+        );
+        
+        // Sort in descending order
+        filteredData.sort((a, b) => {
+          const dateA = new Date(a.session_date);
+          const dateB = new Date(b.session_date);
+          return dateB - dateA;
+        });
+        
+        setData(filteredData);
+        setLoading(false);
+      } catch (error) {
+        console.error("Failed to filter driving sessions", error);
+        toast({
+          title: "Error",
+          description: "Failed to filter driving sessions",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
     } else {
       // Fetch all sessions again if no students are selected
       getDrivingSessions();

@@ -158,12 +158,35 @@ export async function sendContractEmail(studentId, email, contractUrl) {
  * @returns {Promise} - Promise with schedule sending confirmation
  */
 export function sendStudentScheduleAsIcs(studentId, role = "instructor") {
+  console.log('📧 Sending student schedule email:', { studentId, role });
+  console.log('📍 Request URL:', axios.defaults.baseURL + `/instructor/students/${studentId}/send-schedule`);
+  
   const base = role === "instructor" ? "/instructor" : "/admin";
+  const url = `${base}/students/${encodeURIComponent(studentId)}/send-schedule`;
+  
   return axios
-    .post(`${base}/students/${encodeURIComponent(studentId)}/send-schedule`)
-    .then((r) => r.data)
+    .post(url)
+    .then((response) => {
+      console.log('✅ Schedule email sent successfully:', response.data);
+      console.log('📊 Events count:', response.data.events_count || 'N/A');
+      return response.data;
+    })
     .catch((error) => {
-      console.error("Error sending student schedule:", error);
+      console.error("❌ Error sending student schedule:", error);
+      console.error("❌ Error response:", error.response?.data);
+      console.error("❌ Error status:", error.response?.status);
+      console.error("❌ Request URL:", error.config?.url);
+      console.error("❌ Request method:", error.config?.method);
+      
+      // Extract detailed error message
+      const errorMessage = error.response?.data?.detail || 
+                          error.response?.data?.message || 
+                          error.response?.data?.email?.[0] ||
+                          error.response?.data?.schedules?.[0] ||
+                          error.message || 
+                          "Failed to send schedule email";
+      
+      console.error("❌ Error message:", errorMessage);
       throw error;
     });
 }

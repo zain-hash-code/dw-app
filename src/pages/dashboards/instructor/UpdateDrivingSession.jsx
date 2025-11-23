@@ -113,7 +113,15 @@ const UpdateDrivingSession = () => {
         
         setSelectedInstructor(instructor.id);
         setValue("instructor_id", instructor.id);
-        setStudents(students);
+        
+        // Sort students in descending order by name (Z to A)
+        const sortedStudents = [...students].sort((a, b) => {
+          const nameA = `${a.first_name} ${a.last_name}`.toLowerCase();
+          const nameB = `${b.first_name} ${b.last_name}`.toLowerCase();
+          return nameB.localeCompare(nameA);
+        });
+        
+        setStudents(sortedStudents);
         setInstructors([instructor]);
 
         if (isEdit) {
@@ -206,43 +214,139 @@ const UpdateDrivingSession = () => {
     try {
       // Helper function to convert 12-hour time to 24-hour format
       const convertTo24Hour = (time12h) => {
+        if (!time12h) {
+          throw new Error('Time value is missing');
+        }
+        
         try {
           // If already in 24-hour format (HH:MM or HH:MM:SS), return as is
           if (!time12h.includes('AM') && !time12h.includes('PM') && !time12h.includes('am') && !time12h.includes('pm')) {
             // Add seconds if not present
-            return time12h.includes(':') && time12h.split(':').length === 2 ? `${time12h}:00` : time12h;
+            if (time12h.includes(':') && time12h.split(':').length === 2) {
+              return `${time12h}:00`;
+            }
+            // If already has seconds, return as is
+            if (time12h.includes(':') && time12h.split(':').length === 3) {
+              return time12h;
+            }
+            // Invalid format
+            throw new Error(`Invalid time format: ${time12h}`);
           }
           
           // Parse 12-hour format (e.g., "06:11 AM")
           const parsedTime = parse(time12h, "hh:mm a", new Date());
+          if (isNaN(parsedTime.getTime())) {
+            throw new Error(`Failed to parse time: ${time12h}`);
+          }
           // Convert to 24-hour format with seconds (e.g., "06:11:00" or "18:11:00")
           return format(parsedTime, "HH:mm:ss");
         } catch (e) {
           console.error('Time conversion error:', e, 'for time:', time12h);
           // Fallback: try to extract time and assume it's already in 24-hour format
-          return time12h.replace(/\s*(AM|PM|am|pm)\s*/g, '') + ':00';
+          const cleanedTime = time12h.replace(/\s*(AM|PM|am|pm)\s*/gi, '');
+          if (cleanedTime.includes(':') && cleanedTime.split(':').length === 2) {
+            return `${cleanedTime}:00`;
+          }
+          throw new Error(`Unable to convert time format: ${time12h}`);
         }
       };
 
+      // Validate pairs have required fields
+      for (let i = 0; i < pairs.length; i++) {
+        const pair = pairs[i];
+        if (!pair.driver || !pair.observer) {
+          toast({
+            title: "Error",
+            description: `Pair ${i + 1}: Please ensure both driver and observer are selected.`,
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
+        if (!pair.drivingTimeFrom || !pair.drivingTimeTo) {
+          toast({
+            title: "Error",
+            description: `Pair ${i + 1}: Please ensure both start and end times are set. You may need to regenerate pairs.`,
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
+      }
+
+      // Debug: Log pairs before conversion
+      console.log('🔍 Pairs before conversion:', pairs);
+      
       // Convert to Django API format
       const sessionData = {
         session_date: format(selectedDate, "yyyy-MM-dd"),
         notes: "",
-        pairs: pairs.map((pair) => {
-          const startTime = convertTo24Hour(pair.drivingTimeFrom);
-          const endTime = convertTo24Hour(pair.drivingTimeTo);
+        pairs: pairs.map((pair, index) => {
+          // Debug: Log each pair
+          console.log(`🔍 Processing pair ${index + 1}:`, pair);
+          
+          // Check if pair has required fields
+          if (!pair.driver || !pair.observer) {
+            throw new Error(`Pair ${index + 1}: Missing driver or observer`);
+          }
+          
+          if (!pair.drivingTimeFrom || !pair.drivingTimeTo) {
+            throw new Error(`Pair ${index + 1}: Missing drivingTimeFrom or drivingTimeTo. Pair data: ${JSON.stringify(pair)}`);
+          }
+          
+          try {
+            const startTime = convertTo24Hour(pair.drivingTimeFrom);
+            const endTime = convertTo24Hour(pair.drivingTimeTo);
 
-          return {
-            student1_id: pair.driver,
-            student2_id: pair.observer,
-            start_time: startTime,
-            end_time: endTime,
-            notes: pair.notes || "",
-          };
+            console.log(`✅ Pair ${index + 1} converted: ${startTime} - ${endTime}`);
+
+            // Validate converted times
+            if (!startTime || !endTime) {
+              throw new Error(`Failed to convert time format. Start: ${startTime}, End: ${endTime}`);
+            }
+
+            // Validate start_time < end_time
+            // Handle midnight crossover: if end time is earlier in the day than start time,
+            // it means the end time is on the next day, which is valid for sessions crossing midnight
+            const [startHours, startMinutes, startSeconds] = startTime.split(':').map(Number);
+            const [endHours, endMinutes, endSeconds] = endTime.split(':').map(Number);
+            
+            // Calculate total minutes for comparison
+            const startTotalMinutes = startHours * 60 + startMinutes + (startSeconds || 0) / 60;
+            const endTotalMinutes = endHours * 60 + endMinutes + (endSeconds || 0) / 60;
+            
+            // If end time is earlier in the day than start time, it means it crosses midnight
+            // This is valid (e.g., 23:36:00 to 00:26:00 means 11:36 PM to 12:26 AM next day)
+            // Only invalid if end time is on same day and is before or equal to start time
+            // We consider it invalid only if:
+            // 1. End time is on same day (endTotalMinutes > startTotalMinutes) but end <= start (shouldn't happen)
+            // 2. Or if both are 0 (edge case)
+            // Actually, if endTotalMinutes < startTotalMinutes, it's a midnight crossover - allow it
+            // If endTotalMinutes === startTotalMinutes, they're equal - invalid
+            // If endTotalMinutes > startTotalMinutes, it's normal same-day - valid
+            if (endTotalMinutes === startTotalMinutes) {
+              throw new Error(`End time (${endTime}) must be after start time (${startTime})`);
+            }
+            // If endTotalMinutes < startTotalMinutes, it's a midnight crossover - this is valid, allow it
+
+            const pairData = {
+              student1_id: pair.driver,
+              student2_id: pair.observer,
+              start_time: startTime,
+              end_time: endTime,
+              notes: pair.notes || "",
+            };
+            
+            console.log(`✅ Pair ${index + 1} final data:`, pairData);
+            return pairData;
+          } catch (error) {
+            console.error(`❌ Error processing pair ${index + 1}:`, error);
+            throw new Error(`Pair ${index + 1}: ${error.message}`);
+          }
         }),
       };
 
-      console.log('📤 Submitting session data:', sessionData);
+      console.log('📤 Submitting session data:', JSON.stringify(sessionData, null, 2));
 
       let response;
       if (isEdit) {
@@ -487,11 +591,13 @@ const UpdateDrivingSession = () => {
                                 value={student.first_name}
                                 onSelect={() => {
                                   setPairs((prev) =>
-                                    prev.map((p, i) =>
-                                      i === index
-                                        ? { ...p, driver: studentId }
-                                        : p
-                                    )
+                                    prev.map((p, i) => {
+                                      if (i === index) {
+                                        // Preserve all fields including time fields
+                                        return { ...p, driver: studentId };
+                                      }
+                                      return p;
+                                    })
                                   );
                                   setOpenDriver((prev) =>
                                     prev.map((open, i) =>
@@ -571,11 +677,13 @@ const UpdateDrivingSession = () => {
                                 value={student.first_name}
                                 onSelect={() => {
                                   setPairs((prev) =>
-                                    prev.map((p, i) =>
-                                      i === index
-                                        ? { ...p, observer: studentId }
-                                        : p
-                                    )
+                                    prev.map((p, i) => {
+                                      if (i === index) {
+                                        // Preserve all fields including time fields
+                                        return { ...p, observer: studentId };
+                                      }
+                                      return p;
+                                    })
                                   );
                                   setOpenObserver((prev) =>
                                     prev.map((open, i) =>

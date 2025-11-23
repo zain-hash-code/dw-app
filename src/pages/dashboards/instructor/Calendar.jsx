@@ -21,6 +21,8 @@ import {
   User,
   ChevronLeft,
   ChevronRight,
+  Edit,
+  Trash2,
 } from "lucide-react";
 import { Calendar as BigCalendar, momentLocalizer } from "react-big-calendar";
 import moment from "moment";
@@ -30,6 +32,8 @@ import "react-big-calendar/lib/css/react-big-calendar.css";
 import {
   fetchCalendarEvents,
   sendScheduleEmail,
+  updateSession,
+  deleteSchedule,
 } from "@/services/instructor/calendarService";
 import {
   Dialog,
@@ -38,6 +42,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -192,6 +206,8 @@ const Calendar = () => {
   const [loading, setLoading] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentView, setCurrentView] = useState(window.innerWidth < 768 ? "week" : "week");
@@ -413,6 +429,36 @@ const Calendar = () => {
     }
   };
 
+  const handleDeleteSchedule = async (scheduleId) => {
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteSchedule = async () => {
+    if (!selectedEvent?.schedule_id) return;
+
+    setDeleting(true);
+    try {
+      await deleteSchedule(selectedEvent.schedule_id);
+      toast({
+        title: "Success",
+        description: "Schedule deleted successfully",
+      });
+      setDialogOpen(false);
+      setDeleteDialogOpen(false);
+      // Reload calendar events
+      loadCalendarEvents(currentDate, currentView);
+    } catch (error) {
+      console.error("Error deleting schedule:", error);
+      toast({
+        title: "Error",
+        description: error.response?.data?.detail || "Failed to delete schedule",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const getStatusBadgeVariant = (status) => {
     switch (status) {
       case "Scheduled":
@@ -629,26 +675,49 @@ const Calendar = () => {
                 )}
               </div>
 
-              <div className="flex gap-2 pt-4">
+              <div className="flex flex-col gap-2 pt-4">
                 {selectedEvent.schedule_id && (
                   <>
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => {
-                        navigate(`/instructor/calendar/schedules/${selectedEvent.schedule_id}`);
-                        setDialogOpen(false);
-                      }}
-                    >
-                      View Schedule
-                    </Button>
-                    <Button
-                      className="flex-1"
-                      onClick={() => handleSendEmail(selectedEvent.schedule_id)}
-                    >
-                      <Mail className="h-4 w-4 mr-2" />
-                      Send Email
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => {
+                          navigate(`/instructor/calendar/schedules/${selectedEvent.schedule_id}`);
+                          setDialogOpen(false);
+                        }}
+                      >
+                        View Schedule
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => {
+                          navigate(`/instructor/calendar/schedules/${selectedEvent.schedule_id}`);
+                          setDialogOpen(false);
+                        }}
+                      >
+                        <Edit className="h-4 w-4 mr-2" />
+                        Edit
+                      </Button>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        className="flex-1"
+                        onClick={() => handleSendEmail(selectedEvent.schedule_id)}
+                      >
+                        <Mail className="h-4 w-4 mr-2" />
+                        Send Email
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        className="flex-1"
+                        onClick={() => handleDeleteSchedule(selectedEvent.schedule_id)}
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </Button>
+                    </div>
                   </>
                 )}
               </div>
@@ -656,6 +725,28 @@ const Calendar = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Schedule</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this schedule? This action cannot be undone and will delete all sessions in this schedule.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteSchedule}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

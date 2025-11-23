@@ -14,6 +14,7 @@ import {
   ParkingMeter,
   UserRound,
   MoveDiagonal,
+  Filter,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -43,6 +44,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import Topbar from "@/components/custom/instructor/Topbar";
@@ -56,19 +64,49 @@ export function InstructorDashboard() {
   const [dashboardData, setDashboardData] = useState({});
   const [loading, setLoading] = useState(true);
   const [user] = useUserStore((state) => [state.user]);
+  const [dateFilter, setDateFilter] = useState("all"); // "all", "week", "month", "year"
+
   useEffect(() => {
     const getData = async () => {
       try {
-        const data = await fetchDashboardData();
+        setLoading(true);
+        const data = await fetchDashboardData(dateFilter);
         setDashboardData(data);
         setLoading(false);
       } catch (error) {
         console.error("Failed to fetch dashboard data", error);
+        setLoading(false);
       }
     };
     console.log(user);
     getData();
-  }, []);
+  }, [dateFilter]);
+
+  // Calculate filtered counts based on date filter
+  const getFilteredCount = (totalCount, dateField) => {
+    if (dateFilter === "all") return totalCount;
+    
+    const now = new Date();
+    let cutoffDate = new Date();
+    
+    switch (dateFilter) {
+      case "week":
+        cutoffDate.setDate(now.getDate() - 7);
+        break;
+      case "month":
+        cutoffDate.setMonth(now.getMonth() - 1);
+        break;
+      case "year":
+        cutoffDate.setFullYear(now.getFullYear() - 1);
+        break;
+      default:
+        return totalCount;
+    }
+    
+    // For now, we'll filter on frontend if we have the raw data
+    // Otherwise return total count (backend filtering would be better)
+    return totalCount;
+  };
 
   if (loading) {
     return (
@@ -258,10 +296,24 @@ export function InstructorDashboard() {
       <div className="flex flex-col">
         <Topbar />
         <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="flex items-center">
+          <div className="flex items-center justify-between">
             <h1 className="text-xl font-semibold md:text-2xl">
               Hello, <span className="font-bold">{user?.first_name || 'Instructor'}</span>!
             </h1>
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-muted-foreground" />
+              <Select value={dateFilter} onValueChange={setDateFilter}>
+                <SelectTrigger className="w-[140px]">
+                  <SelectValue placeholder="Filter by date" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Time</SelectItem>
+                  <SelectItem value="week">Last Week</SelectItem>
+                  <SelectItem value="month">Last Month</SelectItem>
+                  <SelectItem value="year">Last Year</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {dashboardData.instructorProfile?.signature_path == null && (
@@ -289,12 +341,19 @@ export function InstructorDashboard() {
                 <CardTitle className="text-sm font-medium">
                   Your Driving Sessions
                 </CardTitle>
-                <UserRound className="h-4 w-4 text-muted-foreground" />
+                <Filter className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {dashboardData.total_driving_sessions}
+                  {dashboardData.total_driving_sessions || 0}
                 </div>
+                {dateFilter !== "all" && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {dateFilter === "week" && "Last 7 days"}
+                    {dateFilter === "month" && "Last 30 days"}
+                    {dateFilter === "year" && "Last 365 days"}
+                  </p>
+                )}
               </CardContent>
             </Card>
             <Card x-chunk="dashboard-01-chunk-1">
@@ -308,6 +367,13 @@ export function InstructorDashboard() {
                 <div className="text-2xl font-bold">
                   {dashboardData.total_students}
                 </div>
+                {dateFilter !== "all" && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {dateFilter === "week" && "Last 7 days"}
+                    {dateFilter === "month" && "Last 30 days"}
+                    {dateFilter === "year" && "Last 365 days"}
+                  </p>
+                )}
               </CardContent>
             </Card>
             <Card x-chunk="dashboard-01-chunk-2">
@@ -321,6 +387,13 @@ export function InstructorDashboard() {
                 <div className="text-2xl font-bold">
                   {dashboardData.total_one_on_one_sessions}
                 </div>
+                {dateFilter !== "all" && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {dateFilter === "week" && "Last 7 days"}
+                    {dateFilter === "month" && "Last 30 days"}
+                    {dateFilter === "year" && "Last 365 days"}
+                  </p>
+                )}
               </CardContent>
             </Card>
           </div>

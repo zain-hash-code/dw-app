@@ -117,7 +117,15 @@ const UpdateOneOnOneSession = () => {
         
         setSelectedInstructor(instructor.id);
         setValue("instructor_id", instructor.id);
-        setStudents(students);
+        
+        // Sort students in descending order by name (Z to A)
+        const sortedStudents = [...students].sort((a, b) => {
+          const nameA = `${a.first_name} ${a.last_name}`.toLowerCase();
+          const nameB = `${b.first_name} ${b.last_name}`.toLowerCase();
+          return nameB.localeCompare(nameA);
+        });
+        
+        setStudents(sortedStudents);
         setInstructors([instructor]);
 
         if (isEdit) {

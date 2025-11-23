@@ -415,9 +415,31 @@ const SessionCard = ({ session, index, onUpdate, getStatusBadgeVariant }) => {
             <Input
               type="datetime-local"
               value={formData.start_time}
-              onChange={(e) =>
-                setFormData({ ...formData, start_time: e.target.value })
-              }
+              onChange={(e) => {
+                const newStartTime = e.target.value;
+                // If start_time is changed, automatically set end_time to 1 hour later
+                if (newStartTime) {
+                  // Parse the datetime-local string as local time
+                  const [datePart, timePart] = newStartTime.split('T');
+                  const [year, month, day] = datePart.split('-').map(Number);
+                  const [hours, minutes] = timePart.split(':').map(Number);
+
+                  const startDate = new Date(year, month - 1, day, hours, minutes);
+                  const endDate = new Date(startDate.getTime() + 60 * 60 * 1000); // Add 1 hour
+
+                  // Format end date back to datetime-local format (YYYY-MM-DDTHH:mm) in local time
+                  const yearEnd = endDate.getFullYear();
+                  const monthEnd = (endDate.getMonth() + 1).toString().padStart(2, '0');
+                  const dayEnd = endDate.getDate().toString().padStart(2, '0');
+                  const hoursEnd = endDate.getHours().toString().padStart(2, '0');
+                  const minutesEnd = endDate.getMinutes().toString().padStart(2, '0');
+
+                  const endTimeString = `${yearEnd}-${monthEnd}-${dayEnd}T${hoursEnd}:${minutesEnd}`;
+                  setFormData({ ...formData, start_time: newStartTime, end_time: endTimeString });
+                } else {
+                  setFormData({ ...formData, start_time: newStartTime });
+                }
+              }}
             />
           </div>
 
