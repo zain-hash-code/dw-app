@@ -18,39 +18,82 @@ function SendScheduleButton({ studentId, role = "admin", variant = "button" }) {
 
     try {
       setLoading(true);
+      console.log('🔄 Starting to send schedule for student:', studentId);
+      console.log('👤 Role:', role);
+      
       const sendFunction =
         role === "instructor" ? instructorSendSchedule : adminSendSchedule;
       const response = await sendFunction(studentId, role);
+
+      console.log('✅ Send schedule response:', response);
 
       // Check if the response indicates no events
       if (
         response &&
         ((response.message &&
-          response.message.includes("No upcoming events found")) ||
+          (response.message.includes("No upcoming events found") ||
+           response.message.includes("No upcoming schedules found"))) ||
           (response.data &&
             response.data.message &&
-            response.data.message.includes("No upcoming events found")))
+            (response.data.message.includes("No upcoming events found") ||
+             response.data.message.includes("No upcoming schedules found"))))
       ) {
+        console.warn('⚠️ No upcoming schedules found for student');
         toast({
           title: "No Events Found",
-          description: "Student has no upcoming events to send",
+          description: "Student has no upcoming schedules to send",
           variant: "destructive",
         });
       } else {
+        const eventsCount = response?.events_count || 0;
+        console.log('✅ Schedule email sent successfully with', eventsCount, 'events');
         toast({
           title: "Schedule sent",
-          description: "Email with .ics sent to student",
+          description: `Email with .ics file sent to student${eventsCount > 0 ? ` (${eventsCount} event${eventsCount > 1 ? 's' : ''})` : ''}`,
         });
       }
     } catch (err) {
-      const msg = err?.message || "Failed to send schedule";
+      console.error('❌ Failed to send schedule:', err);
+      console.error('❌ Error details:', {
+        message: err?.message,
+        response: err?.response?.data,
+        status: err?.response?.status,
+      });
+      
+      // Extract detailed error message from response
+      let errorMessage = "Failed to send schedule email";
+      
+      if (err?.response?.data) {
+        const errorData = err.response.data;
+        
+        // Check for specific error fields
+        if (errorData.email) {
+          errorMessage = Array.isArray(errorData.email) 
+            ? errorData.email[0] 
+            : errorData.email;
+        } else if (errorData.schedules) {
+          errorMessage = Array.isArray(errorData.schedules) 
+            ? errorData.schedules[0] 
+            : errorData.schedules;
+        } else if (errorData.detail) {
+          errorMessage = errorData.detail;
+        } else if (errorData.message) {
+          errorMessage = errorData.message;
+        }
+      } else if (err?.message) {
+        errorMessage = err.message;
+      }
+      
+      console.error('❌ Final error message:', errorMessage);
+      
       toast({
         title: "Error",
-        description: msg,
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
       setLoading(false);
+      console.log('🏁 Send schedule process completed');
     }
   };
 

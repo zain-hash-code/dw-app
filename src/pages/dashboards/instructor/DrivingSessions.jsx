@@ -42,34 +42,71 @@ export function DrivingSessions() {
     getDrivingSessions();
   }, [toast]);
 
-  const getDrivingSessions = async () => {
+  const getDrivingSessions = async (filters = {}) => {
     try {
       setLoading(true);
-      const result = await fetchDrivingSessions();
-      console.log(result);
+      
+      // Add ordering parameter for descending order
+      const params = {
+        ordering: '-session_date,-created',
+        ...filters,
+      };
+      
+      // Fetch driving sessions with ordering
+      const result = await fetchDrivingSessions(params);
+      console.log('Driving sessions result:', result);
 
       const drivingSessionsData = result.drivingSessions.map((item) => ({
         id: item.id,
         session_date: item.session_date,
-        session_start_time: item.session_start_time,
-        instructor: item.instructor,
-        pairs: item.pairs,
+        session_start_time: item.session_start_time || 'N/A',
+        instructor: item.instructor_email || item.instructor?.email || 'N/A',
+        pairs: item.pairs || [],
       }));
+      
+      // Sort in descending order by session_date (newest first)
+      drivingSessionsData.sort((a, b) => {
+        const dateA = new Date(a.session_date);
+        const dateB = new Date(b.session_date);
+        return dateB - dateA;
+      });
+      
       setData(drivingSessionsData);
 
-      const studentsData = result.students.map((student) => ({
-        value: student.id,
-        label: `${student.first_name} ${student.last_name}`,
-      }));
-      setStudents(studentsData);
+      // Fetch prerequisites to get students list
+      try {
+        const { fetchPrerequisites } = await import('@/services/instructor/drivingSessionService');
+        const prerequisites = await fetchPrerequisites();
+        console.log('Prerequisites:', prerequisites);
+        
+        if (prerequisites.students) {
+          // Sort students in descending order by name (Z to A)
+          const sortedStudents = [...prerequisites.students].sort((a, b) => {
+            const nameA = `${a.first_name} ${a.last_name}`.toLowerCase();
+            const nameB = `${b.first_name} ${b.last_name}`.toLowerCase();
+            return nameB.localeCompare(nameA);
+          });
+          
+          const studentsData = sortedStudents.map((student) => ({
+            value: student.id,
+            label: `${student.first_name} ${student.last_name}`,
+          }));
+          setStudents(studentsData);
+        }
+      } catch (prereqError) {
+        console.warn('Could not fetch prerequisites:', prereqError);
+        setStudents([]);
+      }
 
       setLoading(false);
     } catch (error) {
       console.error("Failed to fetch driving sessions", error);
       toast({
         title: "Failed to fetch driving sessions",
-        status: "error",
+        description: error.response?.data?.detail || error.message,
+        variant: "destructive",
       });
+      setLoading(false);
     }
   };
 
@@ -139,10 +176,18 @@ export function DrivingSessions() {
   ];
 
   const renderSelectedAvatars = (pairs) => {
+    if (!pairs || pairs.length === 0) {
+      return <span className="text-sm text-gray-500">No students</span>;
+    }
+
     const maxVisible = 6;
     const students = pairs.flatMap((pair) => {
       try {
         const result = [];
+        // Django API structure: student1 and student2
+        if (pair.student1) result.push(pair.student1);
+        if (pair.student2) result.push(pair.student2);
+        // Legacy structure support
         if (pair.student) result.push(pair.student);
         if (pair?.observing_student) result.push(pair.observing_student);
         return result;
@@ -151,6 +196,7 @@ export function DrivingSessions() {
         return [];
       }
     });
+    
     const uniqueStudents = [
       ...new Map(students.map((student) => [student.id, student])).values(),
     ];
@@ -163,16 +209,17 @@ export function DrivingSessions() {
           <div
             key={student.id}
             className="h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white flex items-center justify-center"
+            title={`${student.first_name} ${student.last_name}`}
           >
             <span className="text-sm font-semibold text-gray-900">
-              {student.first_name.charAt(0)}
+              {student.first_name?.charAt(0) || '?'}
             </span>
           </div>
         ))}
         {extraCount > 0 && (
           <div className="h-8 w-8 rounded-full bg-gray-200 ring-2 ring-white flex items-center justify-center">
             <span className="text-sm font-semibold text-gray-900">
-              +{extraCount} more
+              +{extraCount}
             </span>
           </div>
         )}
@@ -180,17 +227,52 @@ export function DrivingSessions() {
     );
   };
 
-  const handleStudentFilterChange = (selectedValues) => {
+  const handleStudentFilterChange = async (selectedValues) => {
     setSelectedStudents(selectedValues);
     if (selectedValues.length > 0) {
-      const filteredData = data.filter((session) =>
-        session.pairs.some(
-          (pair) =>
-            selectedValues.includes(pair.student.id) ||
-            selectedValues.includes(pair.observing_student.id)
-        )
-      );
-      setData(filteredData);
+      // Fetch sessions with student filter
+      try {
+        setLoading(true);
+        const params = {
+          ordering: '-session_date,-created',
+        };
+        const result = await fetchDrivingSessions(params);
+        
+        const allSessions = result.drivingSessions.map((item) => ({
+          id: item.id,
+          session_date: item.session_date,
+          session_start_time: item.session_start_time || 'N/A',
+          instructor: item.instructor_email || item.instructor?.email || 'N/A',
+          pairs: item.pairs || [],
+        }));
+        
+        // Filter by selected students
+        const filteredData = allSessions.filter((session) =>
+          session.pairs.some((pair) => {
+            const student1Id = pair.student1?.id || pair.student?.id;
+            const student2Id = pair.student2?.id || pair.observing_student?.id;
+            return selectedValues.includes(student1Id) || selectedValues.includes(student2Id);
+          })
+        );
+        
+        // Sort in descending order
+        filteredData.sort((a, b) => {
+          const dateA = new Date(a.session_date);
+          const dateB = new Date(b.session_date);
+          return dateB - dateA;
+        });
+        
+        setData(filteredData);
+        setLoading(false);
+      } catch (error) {
+        console.error("Failed to filter driving sessions", error);
+        toast({
+          title: "Error",
+          description: "Failed to filter driving sessions",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
     } else {
       // Fetch all sessions again if no students are selected
       getDrivingSessions();

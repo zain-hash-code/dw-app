@@ -38,6 +38,8 @@ import InstructorOneOnOneSessions from "./pages/dashboards/instructor/OneOnOneSe
 import InstructorUpdateOneOnOneSession from "./pages/dashboards/instructor/UpdateOneOnOneSession";
 import InstructorPendingStudents from "./pages/dashboards/instructor/PendingStudents";
 import InstructorCalendar from "./pages/dashboards/instructor/Calendar";
+import InstructorCreateSchedule from "./pages/dashboards/instructor/CreateSchedule";
+import InstructorScheduleDetail from "./pages/dashboards/instructor/ScheduleDetail";
 
 // import ContractorDashboard from "./pages/dashboards/contractor/ContractorDashboard";
 
@@ -219,6 +221,18 @@ function App() {
             <Route
               path="/instructor/dashboard"
               element={<InstructorDashboard />}
+            />
+            <Route
+              path="/instructor/calendar"
+              element={<InstructorCalendar />}
+            />
+            <Route
+              path="/instructor/calendar/create"
+              element={<InstructorCreateSchedule />}
+            />
+            <Route
+              path="/instructor/calendar/schedules/:id"
+              element={<InstructorScheduleDetail />}
             />
             <Route
               path="/instructor/driving-sessions"

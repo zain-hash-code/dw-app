@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, Download, Eye } from "lucide-react";
+import { AlertCircle, Download, Eye, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import Topbar from "@/components/custom/instructor/Topbar";
 import Sidebar from "@/components/custom/instructor/Sidebar";
@@ -20,7 +20,9 @@ import {
   downloadStudentDocument,
   generateMonthlyReport,
   fetchDocumentUrl,
+  uploadDocument,
 } from "@/services/instructor/documentService";
+import { fetchStudents } from "@/services/instructor/studentService";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton"; // Import Skeleton
 import Spinner from "@/components/ui/spinner";
@@ -59,6 +61,16 @@ export function Documents() {
   const [openDialogId, setOpenDialogId] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedInstructor, setSelectedInstructor] = useState(null);
+  
+  // Upload states
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [students, setStudents] = useState([]);
+  const [uploadForm, setUploadForm] = useState({
+    student_id: "",
+    doc_type: "",
+    file: null,
+  });
+  const [uploading, setUploading] = useState(false);
 
   const documentTypeMapping = {
     1: "DTS-14",
@@ -72,18 +84,18 @@ export function Documents() {
       try {
         setLoading(true);
         const result = await fetchStudentDocuments();
-        setInstructors(result.instructors);
+        setInstructors(result.instructors || []);
+        
+        // Django API structure
         const documentsData = result.documents.map((item) => ({
           id: item.id,
-          document_name: item.document_name,
-          document_type: documentTypeMapping[item.document_type] || "Unknown",
-          student_name: `${
-            item.student
-              ? item.student.first_name + " " + item.student.last_name
-              : "N/A"
-          }`,
-          file_path: item.unsigned_document_path,
-          generated_at: format(new Date(item.created_at), "PPPpp"), // Format date
+          document_name: item.doc_type_display || item.doc_type || "Document",
+          document_type: item.doc_type_display || item.doc_type || "Unknown",
+          student_name: item.student_name || 
+            (item.student ? `${item.student.first_name} ${item.student.last_name}` : "N/A"),
+          student_id: item.student_id || item.student?.id,
+          file_path: item.file_path,
+          generated_at: item.created ? format(new Date(item.created), "PPPpp") : "N/A",
         }));
         setData(documentsData);
         setLoading(false);
@@ -91,7 +103,8 @@ export function Documents() {
         console.error("Failed to fetch documents", error);
         toast({
           title: "Failed to fetch documents",
-          status: "error",
+          description: error.response?.data?.detail || error.message,
+          variant: "destructive",
         });
         setLoading(false);
       }
@@ -99,8 +112,71 @@ export function Documents() {
 
     getDocuments();
 
-    setPreparerName(currentInstructor.id);
-  }, [toast]);
+    if (currentInstructor?.id) {
+      setPreparerName(currentInstructor.id);
+    }
+  }, [toast, currentInstructor]);
+
+  const loadStudents = async () => {
+    try {
+      const response = await fetchStudents({ page_size: 1000 });
+      setStudents(response.data || []);
+    } catch (error) {
+      console.error("Error loading students:", error);
+    }
+  };
+
+  const handleUploadDocument = async () => {
+    if (!uploadForm.student_id || !uploadForm.doc_type || !uploadForm.file) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill all fields and select a file",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setUploading(true);
+      await uploadDocument(
+        uploadForm.student_id,
+        uploadForm.doc_type,
+        uploadForm.file
+      );
+      
+      toast({
+        title: "Success",
+        description: "Document uploaded successfully",
+      });
+      
+      // Reset form and close dialog
+      setUploadForm({ student_id: "", doc_type: "", file: null });
+      setUploadDialogOpen(false);
+      
+      // Reload documents
+      const result = await fetchStudentDocuments();
+      const documentsData = result.documents.map((item) => ({
+        id: item.id,
+        document_name: item.doc_type_display || item.doc_type || "Document",
+        document_type: item.doc_type_display || item.doc_type || "Unknown",
+        student_name: item.student_name || 
+          (item.student ? `${item.student.first_name} ${item.student.last_name}` : "N/A"),
+        student_id: item.student_id || item.student?.id,
+        file_path: item.file_path,
+        generated_at: item.created ? format(new Date(item.created), "PPPpp") : "N/A",
+      }));
+      setData(documentsData);
+    } catch (error) {
+      console.error("Error uploading document:", error);
+      toast({
+        title: "Error",
+        description: error.response?.data?.detail || "Failed to upload document",
+        variant: "destructive",
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const columns = [
     {
@@ -127,13 +203,13 @@ export function Documents() {
         const handleDownload = async () => {
           try {
             setDownloadLoading(row.original.id);
-            await downloadStudentDocument(row.original.file_path);
+            await downloadStudentDocument(row.original.id);
             setDownloadLoading(null);
           } catch (error) {
             toast({
               title: "Error",
               description: "Failed to download document.",
-              status: "error",
+              variant: "destructive",
             });
             setDownloadLoading(null);
           }
@@ -176,36 +252,51 @@ export function Documents() {
   };
 
   const handleGenerateReport = async () => {
+    if (!selectedDate) {
+      toast({
+        title: "Error",
+        description: "Please select a month and year.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const [year, month] = selectedDate.split("-");
+    
     if (
       window.confirm(
-        "Are you sure you want to generate report for this student?"
+        "Are you sure you want to generate the monthly report?"
       )
     ) {
       try {
-        // setLoadingPDFId(studentId); // Start loading
+        setDownloadLoading(1);
         const response = await generateMonthlyReport(
           month,
           year,
           preparerName,
           selectedInstructor
         );
-        console.log("PDF Response", response);
+        console.log("Report Response", response);
         toast({
-          title: "PDF generated successfully",
-          description: "PDF generated successfully.",
+          title: "Success",
+          description: response.message || "Monthly report generated successfully.",
         });
-        const blob = new Blob([response], { type: "application/pdf" });
-        saveAs(blob, `monthly-report-${month}_${year}.pdf`);
+        
+        // Django API opens the report in a new tab automatically
+        // No need to download as blob
       } catch (error) {
-        console.error("Failed to generate PDF", error);
+        console.error("Failed to generate report", error);
+        const errorMessage = error.response?.data?.error || 
+                            error.response?.data?.detail || 
+                            error.message || 
+                            "Failed to generate report.";
         toast({
-          title: "Failed to generate PDF",
-          description: "Failed to generate PDF.",
-          variant: "error",
+          title: "Error",
+          description: errorMessage,
+          variant: "destructive",
         });
       } finally {
-        // setLoadingPDFId(null);
+        setDownloadLoading(null);
         setOpenDialog(false);
       }
     }
@@ -245,7 +336,103 @@ export function Documents() {
                     Manage and download student documents
                   </CardDescription>
                 </div>
-                <div>
+                <div className="flex gap-2">
+                  <Dialog open={uploadDialogOpen} onOpenChange={(open) => {
+                    setUploadDialogOpen(open);
+                    if (open) loadStudents();
+                  }}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline">
+                        <Upload className="h-4 w-4 mr-2" />
+                        Upload Document
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px]">
+                      <DialogHeader>
+                        <DialogTitle>Upload Document</DialogTitle>
+                        <DialogDescription>
+                          Upload a document for a student
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                          <Label htmlFor="student">Student</Label>
+                          <Select
+                            value={uploadForm.student_id}
+                            onValueChange={(value) =>
+                              setUploadForm({ ...uploadForm, student_id: value })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a student" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {students.map((student) => (
+                                <SelectItem key={student.id} value={student.id}>
+                                  {student.first_name} {student.last_name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid gap-2">
+                          <Label htmlFor="docType">Document Type</Label>
+                          <Select
+                            value={uploadForm.doc_type}
+                            onValueChange={(value) =>
+                              setUploadForm({ ...uploadForm, doc_type: value })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select document type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Permit">Permit</SelectItem>
+                              <SelectItem value="License">License</SelectItem>
+                              <SelectItem value="Insurance">Insurance</SelectItem>
+                              <SelectItem value="Registration">Registration</SelectItem>
+                              <SelectItem value="Other">Other</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid gap-2">
+                          <Label htmlFor="file">File (PDF only)</Label>
+                          <Input
+                            id="file"
+                            type="file"
+                            accept=".pdf,application/pdf"
+                            onChange={(e) =>
+                              setUploadForm({
+                                ...uploadForm,
+                                file: e.target.files[0],
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button
+                          type="button"
+                          onClick={handleUploadDocument}
+                          disabled={uploading}
+                        >
+                          {uploading ? (
+                            <>
+                              <Spinner size={16} className="mr-2" />
+                              Uploading...
+                            </>
+                          ) : (
+                            "Upload"
+                          )}
+                        </Button>
+                        <DialogClose asChild>
+                          <Button type="button" variant="secondary">
+                            Cancel
+                          </Button>
+                        </DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                   <Dialog>
                     <DialogTrigger asChild>
                       <Button>Generate Monthly Report</Button>

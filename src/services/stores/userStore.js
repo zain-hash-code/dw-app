@@ -24,7 +24,7 @@ const useUserStore = create((set, get) => ({
       const token = localStorage.getItem('access_token');
       const userRole = tokenUtils.getUserRole();
       
-      const { data } = await axiosInstance.get(`${backendUrl}/api/v0/user`);
+      const { data } = await axiosInstance.get('/user');
       set({ user: data, sessionVerified: true, userRole });
       return data;
     } catch (e) {
@@ -38,11 +38,11 @@ const useUserStore = create((set, get) => ({
     const body = { email, password };
     try {
       const response = await axiosInstance.post(
-        `${backendUrl}/${url}`,
+        `/${url}`,
         JSON.stringify(body)
       );
       // Fetch user data after successful login
-      const { data } = await axiosInstance.get(`${backendUrl}/api/v0/user`);
+      const { data } = await axiosInstance.get('/user');
       set({ user: data, sessionVerified: true });
       await get().getUser();
 
@@ -67,7 +67,7 @@ const useUserStore = create((set, get) => ({
       const response = await apiInstructorLogin(email, password);
       
       // Fetch user data after successful login
-      const { data } = await axiosInstance.get(`${backendUrl}/api/v0/user`);
+      const { data } = await axiosInstance.get('/user');
       set({ user: data, sessionVerified: true, userRole: 'instructor' });
       
       if (onSuccess) {
@@ -96,7 +96,7 @@ const useUserStore = create((set, get) => ({
       await new Promise(resolve => setTimeout(resolve, 100));
       
       // Fetch user data after successful login
-      const { data } = await axiosInstance.get(`${backendUrl}/api/v0/user`);
+      const { data } = await axiosInstance.get('/user');
       set({ user: data, sessionVerified: true, userRole: 'admin' });
       
       if (onSuccess) {

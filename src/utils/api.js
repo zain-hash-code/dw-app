@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const BASE_URL = 'http://127.0.0.1:8000/api/v0';
+const BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000/api/v0';
 
 // Create axios instance for Django API calls
 const apiClient = axios.create({

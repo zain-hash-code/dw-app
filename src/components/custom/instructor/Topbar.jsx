@@ -83,6 +83,19 @@ const Topbar = () => {
                     : "text-muted-foreground"
                 }`}
               >
+
+                <Calendar className="h-5 w-5" />
+                Calendar
+              </Link>
+              <Link
+                to="/instructor/pending-students"
+                className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
+                  location.pathname.startsWith("/instructor/pending-students")
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground"
+                }`}
+              >
+                
                 <GraduationCap className="h-5 w-5" />
                 Students
               </Link>
@@ -121,27 +134,15 @@ const Topbar = () => {
                 <FileStack className="h-5 w-5" />
                 Documents
               </Link>
-              {user?.calendar_id && (
-                <Link
-                  to="/instructor/calendar"
-                  className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
-                    location.pathname === "/instructor/calendar"
-                      ? "bg-muted text-foreground"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  <Calendar className="h-5 w-5" />
-                  Calendar
-                </Link>
-              )}
               <Link
-                to="/instructor/pending-students"
+                to="/instructor/calendar"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
-                  location.pathname.startsWith("/instructor/pending-students")
+                  location.pathname.startsWith("/instructor/calendar")
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground"
                 }`}
               >
+                
                 <UserCog className="h-5 w-5" /> Pending Students
               </Link>
               <Link

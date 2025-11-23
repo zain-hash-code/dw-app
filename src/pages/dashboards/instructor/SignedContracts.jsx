@@ -35,21 +35,25 @@ export function SignedContracts() {
       try {
         setLoading(true);
         const result = await fetchSignedContracts();
-        setFullData(result);
-        setData(result);
+        
+        // Django API returns array of contracts
+        const contractsData = Array.isArray(result) ? result : [];
+        setFullData(contractsData);
+        setData(contractsData);
         setLoading(false);
       } catch (error) {
         console.error("Failed to fetch contracts", error);
         toast({
           title: "Failed to fetch contracts",
-          description: error.message,
+          description: error.response?.data?.detail || error.message,
           variant: "destructive",
         });
+        setLoading(false);
       }
     };
 
     getSignedContracts();
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     if (search) {
@@ -88,30 +92,32 @@ export function SignedContracts() {
       setDownloadingId(contractId);
       const response = await downloadContract(contractId);
 
-      // If we get a URL back from the API, open in new tab
+      // Django returns a presigned URL
+      if (response.download_url) {
+        window.open(response.download_url, "_blank");
+        toast({
+          title: "Success",
+          description: "Contract opened in new tab.",
+        });
+        return;
+      }
+
+      // Fallback: if we get a URL property
       if (response.url) {
         window.open(response.url, "_blank");
         return;
       }
 
-      // Otherwise handle as blob download
-      const blob = new Blob([response], { type: response.type });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `contract_${contractId}.pdf`);
-      link.setAttribute("target", "_blank");
-
-      document.body.appendChild(link);
-      link.click();
-
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      toast({
+        title: "Error",
+        description: "No download URL available.",
+        variant: "destructive",
+      });
     } catch (error) {
       console.error("Error downloading contract:", error);
       toast({
         title: "Error",
-        description: "Failed to download contract. Please try again.",
+        description: error.response?.data?.error || error.message || "Failed to download contract.",
         variant: "destructive",
       });
     } finally {
@@ -146,7 +152,10 @@ export function SignedContracts() {
       accessorKey: "signed_date",
       header: "Signed Date",
       cell: ({ row }) => {
-        return new Date(row.original.created_at).toLocaleString("en-US", {
+        const signedAt = row.original.signed_at || row.original.created_at || row.original.created;
+        if (!signedAt) return "N/A";
+        
+        return new Date(signedAt).toLocaleString("en-US", {
           month: "2-digit",
           day: "2-digit",
           year: "numeric",

@@ -39,7 +39,8 @@ export function LicenseStatusModal({
     try {
       setLoading(true);
 
-      await updateLicenseStatus(license.id, parseInt(status));
+      // Django expects string status values
+      await updateLicenseStatus(license.id, status);
       toast({
         title: "Success",
         description: "License status updated successfully",
@@ -49,9 +50,10 @@ export function LicenseStatusModal({
       onClose();
     } catch (error) {
       console.error("Error updating license status:", error);
+      console.error("Error response:", error.response?.data);
       toast({
         title: "Error",
-        description: "Failed to update license status",
+        description: error.response?.data?.status?.[0] || error.response?.data?.detail || "Failed to update license status",
         variant: "destructive",
       });
     } finally {
@@ -77,9 +79,10 @@ export function LicenseStatusModal({
                     <SelectValue placeholder="Select status" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1">Active</SelectItem>
-                    <SelectItem value="2">Assigned</SelectItem>
-                    <SelectItem value="3">Voided</SelectItem>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Assigned">Assigned</SelectItem>
+                    <SelectItem value="Voided">Voided</SelectItem>
+                    <SelectItem value="Expired">Expired</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

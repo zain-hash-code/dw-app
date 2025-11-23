@@ -42,19 +42,17 @@ const Sidebar = () => {
                 Dashboard
               </Link>
 
-              {user?.calendar_id && (
-                <Link
-                  to="/instructor/calendar"
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
-                    location.pathname === "/instructor/calendar"
-                      ? "bg-muted text-primary"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  <Calendar className="h-4 w-4" />
-                  Calendar
-                </Link>
-              )}
+              <Link
+                to="/instructor/calendar"
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                  location.pathname.startsWith("/instructor/calendar")
+                    ? "bg-muted text-primary"
+                    : "text-muted-foreground"
+                }`}
+              >
+                <Calendar className="h-4 w-4" />
+                Calendar
+              </Link>
 
               <Link
                 to="/instructor/students"

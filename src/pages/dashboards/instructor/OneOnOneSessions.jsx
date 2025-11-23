@@ -41,34 +41,82 @@ export function OneOnOneSessions() {
     getOneOnOneSessions();
   }, [toast]);
 
-  const getOneOnOneSessions = async () => {
+  const getOneOnOneSessions = async (filters = {}) => {
     try {
       setLoading(true);
-      const result = await fetchOneOnOneSessions();
-      console.log(result);
+      
+      // Add ordering parameter for descending order
+      const params = {
+        ordering: '-session_date,-session_start_time',
+        ...filters,
+      };
+      
+      // Fetch one-on-one sessions with ordering
+      const result = await fetchOneOnOneSessions(params);
+      console.log('One-on-one sessions result:', result);
 
       const oneOnOneSessionsData = result.oneOnOneSessions.map((item) => ({
         id: item.id,
         session_date: item.session_date,
-        session_start_time: item.session_start_time,
-        instructor: item.instructor,
-        student: item.student,
+        session_start_time: item.session_start_time || 'N/A',
+        session_end_time: item.session_end_time || 'N/A',
+        instructor: item.instructor_email || item.instructor?.email || 'N/A',
+        student: item.student || { 
+          id: item.student_id, 
+          first_name: 'Unknown', 
+          last_name: 'Student' 
+        },
       }));
+      
+      // Sort in descending order by session_date and start_time (newest first)
+      oneOnOneSessionsData.sort((a, b) => {
+        const dateA = new Date(a.session_date);
+        const dateB = new Date(b.session_date);
+        if (dateB.getTime() !== dateA.getTime()) {
+          return dateB - dateA;
+        }
+        // If same date, sort by start time
+        const timeA = a.session_start_time === 'N/A' ? '' : a.session_start_time;
+        const timeB = b.session_start_time === 'N/A' ? '' : b.session_start_time;
+        return timeB.localeCompare(timeA);
+      });
+      
       setData(oneOnOneSessionsData);
 
-      const studentsData = result.students.map((student) => ({
-        value: student.id,
-        label: `${student.first_name} ${student.last_name}`,
-      }));
-      setStudents(studentsData);
+      // Fetch prerequisites to get students list
+      try {
+        const { fetchPrerequisites } = await import('@/services/instructor/OneOnOneSessionService');
+        const prerequisites = await fetchPrerequisites();
+        console.log('Prerequisites:', prerequisites);
+        
+        if (prerequisites.students) {
+          // Sort students in descending order by name (Z to A)
+          const sortedStudents = [...prerequisites.students].sort((a, b) => {
+            const nameA = `${a.first_name} ${a.last_name}`.toLowerCase();
+            const nameB = `${b.first_name} ${b.last_name}`.toLowerCase();
+            return nameB.localeCompare(nameA);
+          });
+          
+          const studentsData = sortedStudents.map((student) => ({
+            value: student.id,
+            label: `${student.first_name} ${student.last_name}`,
+          }));
+          setStudents(studentsData);
+        }
+      } catch (prereqError) {
+        console.warn('Could not fetch prerequisites:', prereqError);
+        setStudents([]);
+      }
 
       setLoading(false);
     } catch (error) {
       console.error("Failed to fetch one-on-one sessions", error);
       toast({
         title: "Failed to fetch one-on-one sessions",
-        status: "error",
+        description: error.response?.data?.detail || error.message,
+        variant: "destructive",
       });
+      setLoading(false);
     }
   };
 
@@ -104,17 +152,22 @@ export function OneOnOneSessions() {
     {
       accessorKey: "student",
       header: "Student",
-      cell: ({ row }) => (
-        <div className="flex items-center space-x-2">
-          <Avatar>
-            <AvatarFallback>
-              {row.original.student.first_name.charAt(0)}
-            </AvatarFallback>
-            <AvatarImage src={row.original.student.avatar} />
-          </Avatar>
-          <span>{`${row.original.student.first_name} ${row.original.student.last_name}`}</span>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const student = row.original.student;
+        if (!student) return <span className="text-gray-500">N/A</span>;
+        
+        return (
+          <div className="flex items-center space-x-2">
+            <Avatar>
+              <AvatarFallback>
+                {student.first_name?.charAt(0) || '?'}
+              </AvatarFallback>
+              <AvatarImage src={student.avatar} />
+            </Avatar>
+            <span>{`${student.first_name || ''} ${student.last_name || ''}`}</span>
+          </div>
+        );
+      },
     },
     {
       id: "actions",
@@ -143,13 +196,61 @@ export function OneOnOneSessions() {
     },
   ];
 
-  const handleStudentFilterChange = (selectedValues) => {
+  const handleStudentFilterChange = async (selectedValues) => {
     setSelectedStudents(selectedValues);
     if (selectedValues.length > 0) {
-      const filteredData = data.filter((session) =>
-        selectedValues.includes(session.student.id)
-      );
-      setData(filteredData);
+      // Fetch all sessions first, then filter client-side
+      // (Backend filter might only support single student, so we filter client-side)
+      try {
+        setLoading(true);
+        const params = {
+          ordering: '-session_date,-session_start_time',
+        };
+        const result = await fetchOneOnOneSessions(params);
+        
+        const allSessions = result.oneOnOneSessions.map((item) => ({
+          id: item.id,
+          session_date: item.session_date,
+          session_start_time: item.session_start_time || 'N/A',
+          session_end_time: item.session_end_time || 'N/A',
+          instructor: item.instructor_email || item.instructor?.email || 'N/A',
+          student: item.student || { 
+            id: item.student_id, 
+            first_name: 'Unknown', 
+            last_name: 'Student' 
+          },
+        }));
+        
+        // Filter by selected students
+        const filteredData = allSessions.filter((session) => {
+          const studentId = session.student?.id;
+          return studentId && selectedValues.includes(studentId);
+        });
+        
+        // Sort in descending order
+        filteredData.sort((a, b) => {
+          const dateA = new Date(a.session_date);
+          const dateB = new Date(b.session_date);
+          if (dateB.getTime() !== dateA.getTime()) {
+            return dateB - dateA;
+          }
+          // If same date, sort by start time
+          const timeA = a.session_start_time === 'N/A' ? '' : a.session_start_time;
+          const timeB = b.session_start_time === 'N/A' ? '' : b.session_start_time;
+          return timeB.localeCompare(timeA);
+        });
+        
+        setData(filteredData);
+        setLoading(false);
+      } catch (error) {
+        console.error("Failed to filter one-on-one sessions", error);
+        toast({
+          title: "Error",
+          description: "Failed to filter one-on-one sessions",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
     } else {
       // Fetch all sessions again if no students are selected
       getOneOnOneSessions();

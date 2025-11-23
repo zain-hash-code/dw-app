@@ -78,18 +78,12 @@ const UpdateStudent = () => {
     last_name: z
       .string()
       .min(2, { message: "Last name must be at least 2 characters." }),
-    email: z.string().email({ message: "Invalid email address." }),
+    email: z.string().email({ message: "Invalid email address." }).optional(),
     phone: z.string().optional(),
     date_of_birth: z.string().optional(),
-    learner_permit_number: z.string(),
     certificate_number: z.string().optional(),
-    guardian_name: z.string().optional(),
-    middle_name: z.string().optional(),
-    issue_date: z.string().optional(),
-    permit_expiration_date: z.string().optional(),
-    city: z.string().optional(),
-    zip_code: z.string().optional(),
-    payment_method: z.array(z.string()).optional(),
+    status: z.string().optional(),
+    hasPaid: z.boolean().optional(),
   });
 
   const {
@@ -107,64 +101,54 @@ const UpdateStudent = () => {
       email: "",
       phone: "",
       date_of_birth: "",
-      learner_permit_number: "",
-      guardian_name: "",
-      middle_name: "",
-      issue_date: "",
-      permit_expiration_date: "",
-      city: "",
-      zip_code: "",
+      certificate_number: "",
+      status: "Active",
     },
   });
+
+  // Hardcoded package types from backend PackageTypeChoices
+  const PACKAGE_TYPES = [
+    { id: "TeenBTW", name: "Teen Behind the Wheel", price: "500.00" },
+    { id: "AdultBTW", name: "Adult Behind the Wheel", price: "500.00" },
+    { id: "ReExamLessons", name: "Re-Exam Lessons", price: "100.00" },
+    { id: "Refresher", name: "Refresher Course", price: "300.00" },
+    { id: "OneOnOne", name: "One-on-One Lessons", price: "300.00" },
+  ];
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const packagesData = await fetchPackages();
-        setPackages(packagesData);
+        // Set hardcoded packages
+        setPackages(PACKAGE_TYPES);
 
         if (isEdit) {
+          console.log("Fetching student with ID:", id);
           const studentData = await fetchStudent(id);
+          console.log("Student data received:", studentData);
+          
           reset({
-            first_name: studentData.first_name,
-            last_name: studentData.last_name,
-            email: studentData.email,
-            phone: studentData.phone,
-            date_of_birth: studentData.date_of_birth
-              ? format(new Date(studentData.date_of_birth), "yyyy-MM-dd")
-              : "",
-            learner_permit_number: studentData.learner_permit_number,
-            guardian_name: studentData.guardian_name,
-            middle_name: studentData.middle_name,
-            issue_date: studentData.issue_date
-              ? format(new Date(studentData.issue_date), "yyyy-MM-dd")
-              : "",
-            certificate_number: studentData.certificate_number,
-            permit_expiration_date: studentData.permit_expiration_date
-              ? format(
-                  new Date(studentData.permit_expiration_date),
-                  "yyyy-MM-dd"
-                )
-              : "",
-            city: studentData.city,
-            zip_code: studentData.zip_code,
+            first_name: studentData.first_name || "",
+            last_name: studentData.last_name || "",
+            email: studentData.email || "",
+            phone: studentData.phone || "",
+            date_of_birth: studentData.date_of_birth || "",
+            certificate_number: studentData.certificate_number || "",
+            status: studentData.status || "Active",
           });
-          setSelectedPackages(studentData.packages.map((pkg) => pkg.id));
-          setInitialPackages(studentData.packages.map((pkg) => pkg.id));
-
-          if (studentData.payment_method) {
-            const selectedPaymentMethods = studentData.payment_method.map(
-              (method) => method
-            );
-            setSelectedPaymentMethods(selectedPaymentMethods);
+          
+          // Handle packages from Django API structure
+          if (studentData.packages && studentData.packages.length > 0) {
+            setSelectedPackages(studentData.packages.map((pkg) => pkg.id));
+            setInitialPackages(studentData.packages.map((pkg) => pkg.id));
           }
         }
       } catch (error) {
         console.error("Error fetching data:", error);
+        console.error("Error details:", error.response?.data || error.message);
         toast({
           title: "Error",
-          description: "Failed to fetch data. Please try again.",
-          status: "error",
+          description: error.response?.data?.detail || error.message || "Failed to fetch data. Please try again.",
+          variant: "destructive",
         });
       } finally {
         setIsLoadingData(false);
@@ -179,11 +163,41 @@ const UpdateStudent = () => {
   };
 
   const onSubmit = async (data) => {
+    // Validate payment checkbox if it's shown
+    if (showPaymentCheckbox && !hasPaid) {
+      toast({
+        title: "Validation Error",
+        description: "Please confirm that payment has been received through Zelle, Venmo, or Square.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
-      data.packages = selectedPackages;
-      data.has_paid = hasPaid;
-      data.payment_method = selectedPaymentMethods;
+      // Prepare packages data for Django API
+      const packagesData = selectedPackages.map(pkgId => {
+        const pkg = packages.find(p => p.id === pkgId);
+        return {
+          package_type: pkgId, // Use the ID which is the package_type value
+          price: pkg?.price || "0.00"
+        };
+      });
+      
+      data.packages = packagesData;
+      
+      // Add hasPaid to data if checkbox is shown
+      if (showPaymentCheckbox) {
+        data.hasPaid = hasPaid;
+      }
+      
+      // Remove empty fields
+      Object.keys(data).forEach(key => {
+        if (data[key] === "" || data[key] === null) {
+          delete data[key];
+        }
+      });
 
       let response;
       if (isEdit) {
@@ -206,7 +220,7 @@ const UpdateStudent = () => {
         description: `Failed to ${
           isEdit ? "update" : "create"
         } student. Please try again.`,
-        status: "error",
+        variant: "destructive",
       });
     } finally {
       setLoading(false);
@@ -434,22 +448,6 @@ const UpdateStudent = () => {
                         defaultValue={selectedPackages}
                       />
                     </div>
-
-                    {/* Payment Checkbox */}
-                    {showPaymentCheckbox && (
-                      <div className="col-span-2 flex items-center gap-2">
-                        <Checkbox
-                          id="hasPaid"
-                          checked={hasPaid}
-                          onCheckedChange={(checked) => setHasPaid(checked)}
-                        />
-                        <Label htmlFor="hasPaid">
-                          Payment received through Zelle, Venmo, or Square
-                          (Note: This action will not generate a new Revenue
-                          entry).{" "}
-                        </Label>
-                      </div>
-                    )}
                   </div>
 
                   {/* Add payment methods */}
@@ -471,6 +469,34 @@ const UpdateStudent = () => {
                         defaultValue={selectedPaymentMethods}
                       />
                     </div>
+                    
+                    {/* Payment Checkbox */}
+                    {showPaymentCheckbox && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="hasPaid"
+                            checked={hasPaid}
+                            onCheckedChange={(checked) => {
+                              setHasPaid(checked);
+                              setValue("hasPaid", checked);
+                            }}
+                            required
+                          />
+                          <Label htmlFor="hasPaid" className="font-medium">
+                            Payment received through Zelle, Venmo, or Square
+                            (Note: This action will not generate a new Revenue
+                            entry).{" "}
+                            <span className="text-red-500">*</span>
+                          </Label>
+                        </div>
+                        {errors.hasPaid && (
+                          <p className="text-sm text-red-500">
+                            {errors.hasPaid.message}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {errors.exampleRequired && (
