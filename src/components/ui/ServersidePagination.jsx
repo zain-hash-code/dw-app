@@ -53,7 +53,7 @@ export function ServerSidePagination({
           <p className="text-sm font-medium whitespace-nowrap">Rows per page</p>
           <Select value={`${pageSize}`} onValueChange={handlePageSizeChange}>
             <SelectTrigger className="h-8 w-[70px]">
-              <SelectValue placeholder={pageSize} />
+              <SelectValue />
             </SelectTrigger>
             <SelectContent side="top">
               {[2, 10, 20, 30, 40, 50].map((size) => (
