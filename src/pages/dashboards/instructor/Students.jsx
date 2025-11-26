@@ -483,17 +483,23 @@ export function Students() {
 
         return (
           <>
-            <div className="flex space-x-2">
+            <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
               {canSeeDocumentsButton(row.original) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="secondary" disabled={downloadLoading}>
+                    <Button 
+                      variant="secondary" 
+                      disabled={downloadLoading}
+                      title="Student Documents"
+                      className="h-8 px-2 text-xs md:h-auto md:px-4 md:py-2 md:text-sm"
+                    >
                       {downloadLoading === row.original.id ? ( // Check specific row
-                        <Spinner size={24} className="mx-auto" />
+                        <Spinner size={16} className="mx-auto md:size-6" />
                       ) : (
                         <>
-                          <ChevronDown className="w-4 h-4 mr-2" />
-                          Documents
+                          <ChevronDown className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
+                          <span className="hidden sm:inline">Documents</span>
+                          <span className="sm:hidden">Docs</span>
                         </>
                       )}
                     </Button>
@@ -565,25 +571,39 @@ export function Students() {
                 onClick={() =>
                   handleSignContract(row.original.id, row.original.email)
                 }
+                className="h-8 w-8 md:h-10 md:w-10"
               >
-                <FileSignature className="h-4 w-4 text-white" />
+                <FileSignature className="h-3 w-3 md:h-4 md:w-4 text-white" />
               </Button>
               <SendScheduleButton
                 studentId={row.original.id}
                 role="instructor"
               />
-              <Button size="icon" onClick={handleView}>
-                <Eye className="h-4 w-4" />
+              <Button 
+                size="icon" 
+                onClick={handleView}
+                title="View Student"
+                className="h-8 w-8 md:h-10 md:w-10"
+              >
+                <Eye className="h-3 w-3 md:h-4 md:w-4" />
               </Button>
-              <Button size="icon" variant="secondary" onClick={handleEdit}>
-                <Pencil className="h-4 w-4" />
+              <Button 
+                size="icon" 
+                variant="secondary" 
+                onClick={handleEdit}
+                title="Edit Student"
+                className="h-8 w-8 md:h-10 md:w-10"
+              >
+                <Pencil className="h-3 w-3 md:h-4 md:w-4" />
               </Button>
               <Button
                 size="icon"
                 variant="destructive"
                 onClick={handleDeleteClick}
+                title="Delete Student"
+                className="h-8 w-8 md:h-10 md:w-10"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-3 w-3 md:h-4 md:w-4" />
               </Button>
             </div>
             {/* One on One PDF */}
@@ -967,28 +987,28 @@ export function Students() {
   ];
 
   return (
-    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr] overflow-hidden">
       <Sidebar />
-      <div className="flex flex-col">
+      <div className="flex flex-col min-w-0">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="w-full">
-            <Card className="xl:col-span-2">
-              <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 md:gap-0">
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-2 md:p-4 lg:gap-6 lg:p-6">
+          <div className="w-full max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 w-full">
+              <CardHeader className="flex flex-col gap-4">
                 <div className="grid gap-2">
                   <CardTitle>Students</CardTitle>
                   <CardDescription className="hidden md:block">
                     Manage students & their details
                   </CardDescription>
                 </div>
-                <div className="flex gap-x-4">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
                   <Input
                     placeholder="Search by name or permit number"
                     value={search}
                     onChange={handleSearchChange}
-                    className="w-72"
+                    className="w-full md:w-72"
                   />
-                  <Button asChild size="sm" className="ml-auto gap-1">
+                  <Button asChild size="sm" className="w-full md:w-auto md:ml-auto gap-1">
                     <Link to="/instructor/students/create">
                       <BadgePlus className="h-4 w-4 mr-1" />
                       Create Student
@@ -996,18 +1016,20 @@ export function Students() {
                   </Button>
                 </div>
               </CardHeader>
-              <CardContent>
-                <ServerSideDataTable
-                  link={`/verifications/`}
-                  data={data}
-                  columns={columns}
-                  loading={loading}
-                  totalPages={totalPages}
-                  currentPage={currentPage}
-                  onPageChange={handlePageChange}
-                  onPageSizeChange={handlePageSizeChange}
-                  pageSize={pageSize}
-                />
+              <CardContent className="p-3 md:p-6 overflow-hidden">
+                <div className="w-full overflow-x-auto">
+                  <ServerSideDataTable
+                    link={`/verifications/`}
+                    data={data}
+                    columns={columns}
+                    loading={loading}
+                    totalPages={totalPages}
+                    currentPage={currentPage}
+                    onPageChange={handlePageChange}
+                    onPageSizeChange={handlePageSizeChange}
+                    pageSize={pageSize}
+                  />
+                </div>
               </CardContent>
             </Card>
           </div>

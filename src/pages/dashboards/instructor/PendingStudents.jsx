@@ -194,22 +194,24 @@ export function PendingStudents() {
       header: "Actions",
       cell: ({ row }) => {
         return (
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
             <Button
               variant="secondary"
               onClick={() => handleTransfer(row.original.id)}
+              title="Transfer to My Students"
+              className="h-8 px-2 text-xs md:h-auto md:px-4 md:py-2 md:text-sm"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width={24}
-                height={24}
+                width={16}
+                height={16}
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="lucide lucide-circle-fading-arrow-up w-4 h-4 mr-2"
+                className="lucide lucide-circle-fading-arrow-up w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2"
               >
                 <path d="M12 2a10 10 0 0 1 7.38 16.75" />
                 <path d="m16 12-4-4-4 4" />
@@ -219,12 +221,14 @@ export function PendingStudents() {
                 <path d="M4.636 5.235a10 10 0 0 1 .891-.857" />
                 <path d="M8.644 21.42a10 10 0 0 0 7.631-.38" />
               </svg>
-              Transfer to My Students
+              <span className="hidden sm:inline">Transfer to My Students</span>
+              <span className="sm:hidden">Transfer</span>
             </Button>
             <Button
               variant="danger"
-              className="bg-destructive text-white"
+              className="bg-destructive text-white h-8 px-2 text-xs md:h-auto md:px-4 md:py-2 md:text-sm"
               onClick={() => handleArchive(row.original.id)}
+              title="Delete Student"
             >
               Delete
             </Button>
