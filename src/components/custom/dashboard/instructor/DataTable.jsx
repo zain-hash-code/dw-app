@@ -248,8 +248,10 @@ const DataTable = ({ link, columns, data, loading }) => {
             )}
           </div>
 
-          <div className="flex justify-center pt-4">
-            <DataTablePagination table={table} />
+          <div className="flex justify-center pt-4 overflow-x-auto">
+            <div className="w-full max-w-full">
+              <DataTablePagination table={table} />
+            </div>
           </div>
         </>
       )}
