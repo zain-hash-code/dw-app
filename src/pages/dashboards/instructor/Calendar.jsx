@@ -68,7 +68,7 @@ const localizer = momentLocalizer(moment);
 const calendarStyles = `
   .rbc-calendar {
     font-family: inherit;
-    min-height: 600px;
+    min-height: 750px;
   }
   
   .rbc-header {
@@ -153,11 +153,11 @@ const calendarStyles = `
   }
   
   .rbc-day-slot {
-    min-height: 60px;
+    min-height: 80px;
   }
   
   .rbc-time-slot {
-    height: 60px;
+    height: 80px;
   }
   
   /* Ensure day view displays properly */
@@ -169,10 +169,22 @@ const calendarStyles = `
     min-width: 80px;
   }
   
+  /* Make calendar fill container */
+  .calendar-container {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .calendar-container .rbc-calendar {
+    flex: 1;
+    height: 100% !important;
+  }
+  
   /* Mobile responsive */
   @media (max-width: 768px) {
     .rbc-calendar {
-      min-height: 500px;
+      min-height: 600px;
     }
     
     .rbc-header {
@@ -543,7 +555,7 @@ const Calendar = () => {
       <Sidebar />
       <div className="flex flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 min-h-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold">Calendar & Schedules</h1>
@@ -560,21 +572,24 @@ const Calendar = () => {
             </Button>
           </div>
 
-          <Card className="overflow-hidden">
-            <CardHeader className="pb-4">
+          <Card className="overflow-hidden flex-1 flex flex-col">
+            <CardHeader className="pb-4 flex-shrink-0">
               <CardTitle className="text-lg sm:text-xl">Lesson Calendar</CardTitle>
               <CardDescription className="text-sm">
                 Click on any event to view details or send schedule emails
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-2 sm:p-6">
-              <div className="calendar-container">
+            <CardContent className="p-2 sm:p-6 flex-1 flex flex-col">
+              <div className="calendar-container flex-1">
                 <BigCalendar
                   localizer={localizer}
                   events={events}
                   startAccessor="start"
                   endAccessor="end"
-                  style={{ height: isMobile ? 500 : currentView === "day" ? 700 : 600 }}
+                  style={{ 
+                    height: isMobile ? 600 : currentView === "day" ? 800 : 750,
+                    minHeight: isMobile ? 600 : 750
+                  }}
                   view={currentView}
                   onView={handleViewChange}
                   date={currentDate}

@@ -210,11 +210,13 @@ export function Licenses() {
         const license = row.original;
         console.log(license);
         return (
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
             <Button
               variant="secondary"
               size="sm"
               onClick={() => openStatusModal(license)}
+              title="View Status"
+              className="h-8 px-2 text-xs md:h-auto md:px-3 md:py-2 md:text-sm"
             >
               Status
             </Button>
@@ -226,8 +228,11 @@ export function Licenses() {
                   setSelectedStudent(license.student);
                   setIsStudentModalOpen(true);
                 }}
+                title="View Student Details"
+                className="h-8 px-2 text-xs md:h-auto md:px-3 md:py-2 md:text-sm"
               >
-                View Student
+                <span className="hidden sm:inline">View Student</span>
+                <span className="sm:hidden">Student</span>
               </Button>
             )}
             <Button
@@ -237,6 +242,8 @@ export function Licenses() {
                 setNotesToShow(license.notes || "");
                 setIsNotesDialogOpen(true);
               }}
+              title="View Notes"
+              className="h-8 px-2 text-xs md:h-auto md:px-3 md:py-2 md:text-sm"
             >
               Notes
             </Button>

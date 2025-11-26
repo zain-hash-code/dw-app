@@ -1,7 +1,27 @@
 import axios from "axios";
 
+// Ensure baseURL includes /api/v0 and uses HTTP for local development
+const getBaseURL = () => {
+  let backendUrl = import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
+  
+  // Remove trailing slash
+  backendUrl = backendUrl.replace(/\/$/, '');
+  
+  // Force HTTP for localhost (fix HTTPS/HTTP mismatch)
+  if (backendUrl.includes('localhost') || backendUrl.includes('127.0.0.1')) {
+    backendUrl = backendUrl.replace(/^https:/, 'http:');
+  }
+  
+  // Add /api/v0 if not already present
+  if (!backendUrl.endsWith('/api/v0')) {
+    backendUrl = `${backendUrl}/api/v0`;
+  }
+  
+  return backendUrl;
+};
+
 const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000", // Fallback base URL
+  baseURL: getBaseURL(),
   withCredentials: true,
   headers: {
     Accept: "application/json",

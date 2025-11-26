@@ -179,16 +179,24 @@ export function OneOnOneSessions() {
         const handleDeleteClick = () => handleDelete(row.original.id);
 
         return (
-          <div className="flex space-x-2">
-            <Button size="icon" variant="secondary" onClick={handleEdit}>
-              <Pencil className="h-4 w-4" />
+          <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
+            <Button 
+              size="icon" 
+              variant="secondary" 
+              onClick={handleEdit}
+              title="Edit Session"
+              className="h-8 w-8 md:h-10 md:w-10"
+            >
+              <Pencil className="h-3 w-3 md:h-4 md:w-4" />
             </Button>
             <Button
               size="icon"
               variant="destructive"
               onClick={handleDeleteClick}
+              title="Delete Session"
+              className="h-8 w-8 md:h-10 md:w-10"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-3 w-3 md:h-4 md:w-4" />
             </Button>
           </div>
         );
@@ -258,29 +266,29 @@ export function OneOnOneSessions() {
   };
 
   return (
-    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr] overflow-hidden">
       <Sidebar />
-      <div className="flex flex-col">
+      <div className="flex flex-col min-w-0">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="w-full">
-            <Card className="xl:col-span-2">
-              <CardHeader className="flex flex-col lg:flex-row lg:justify-between items-center">
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-2 md:p-4 lg:gap-6 lg:p-6">
+          <div className="w-full max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 w-full">
+              <CardHeader className="flex flex-col gap-4">
                 <div className="grid gap-2">
                   <CardTitle>Your One on One Sessions</CardTitle>
-                  <CardDescription className="hidden lg:block">
+                  <CardDescription className="hidden md:block">
                     Manage your one on one sessions & their details
                   </CardDescription>
                 </div>
-                <div className="flex items-center space-x-4 pt-4 lg:pt-0">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
                   <MultiSelect
                     options={students}
                     onValueChange={handleStudentFilterChange}
                     placeholder="Select students to filter"
                     defaultValue={selectedStudents}
-                    className="w-[300px]"
+                    className="w-full md:w-[300px]"
                   />
-                  <Button asChild size="sm" className="gap-1">
+                  <Button asChild size="sm" className="w-full md:w-auto md:ml-auto gap-1">
                     <Link to="/instructor/one-on-one-sessions/create">
                       <BadgePlus className="h-4 w-4 mr-1" />
                       Create Session
@@ -288,15 +296,17 @@ export function OneOnOneSessions() {
                   </Button>
                 </div>
               </CardHeader>
-              <CardContent>
-                <DataTable
-                  link={`/verifications/`}
-                  columns={columns}
-                  data={data}
-                  loading={loading}
-                  filterColumn="session_date"
-                  showFilter={true}
-                />
+              <CardContent className="p-3 md:p-6 overflow-hidden">
+                <div className="w-full overflow-x-auto">
+                  <DataTable
+                    link={`/verifications/`}
+                    columns={columns}
+                    data={data}
+                    loading={loading}
+                    filterColumn="session_date"
+                    showFilter={true}
+                  />
+                </div>
               </CardContent>
             </Card>
           </div>

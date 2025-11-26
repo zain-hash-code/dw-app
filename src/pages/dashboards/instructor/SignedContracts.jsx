@@ -183,13 +183,16 @@ export function SignedContracts() {
           size="sm"
           onClick={() => handleDownload(row.original.id)}
           disabled={downloadingId === row.original.id}
+          title="Download Contract"
+          className="h-8 px-2 text-xs md:h-auto md:px-3 md:py-2 md:text-sm"
         >
           {downloadingId === row.original.id ? (
-            <Spinner className="mr-2 h-4 w-4" />
+            <Spinner className="mr-1 md:mr-2 h-3 w-3 md:h-4 md:w-4" />
           ) : (
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
           )}
-          Download
+          <span className="hidden sm:inline">Download</span>
+          <span className="sm:hidden">DL</span>
         </Button>
       ),
     },

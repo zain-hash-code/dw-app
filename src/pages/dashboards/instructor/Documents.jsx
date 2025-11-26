@@ -216,18 +216,25 @@ export function Documents() {
         };
 
         return (
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
             <Button
               size="icon"
               onClick={() => handleViewDocument(row.original.id)}
+              title="View Document"
+              className="h-8 w-8 md:h-10 md:w-10"
             >
-              <Eye className="h-4 w-4" />
+              <Eye className="h-3 w-3 md:h-4 md:w-4" />
             </Button>
-            <Button size="icon" onClick={handleDownload}>
+            <Button 
+              size="icon" 
+              onClick={handleDownload}
+              title="Download Document"
+              className="h-8 w-8 md:h-10 md:w-10"
+            >
               {downloadLoading === row.original.id ? (
-                <Spinner size={24} className="mx-auto" />
+                <Spinner size={16} className="mx-auto md:size-6" />
               ) : (
-                <Download className="h-4 w-4" />
+                <Download className="h-3 w-3 md:h-4 md:w-4" />
               )}
             </Button>
           </div>

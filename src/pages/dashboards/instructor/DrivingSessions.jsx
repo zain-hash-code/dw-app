@@ -56,13 +56,28 @@ export function DrivingSessions() {
       const result = await fetchDrivingSessions(params);
       console.log('Driving sessions result:', result);
 
-      const drivingSessionsData = result.drivingSessions.map((item) => ({
-        id: item.id,
-        session_date: item.session_date,
-        session_start_time: item.session_start_time || 'N/A',
-        instructor: item.instructor_email || item.instructor?.email || 'N/A',
-        pairs: item.pairs || [],
-      }));
+      const drivingSessionsData = result.drivingSessions.map((item) => {
+        // Get the earliest start time from pairs
+        let sessionStartTime = 'N/A';
+        if (item.pairs && item.pairs.length > 0) {
+          const startTimes = item.pairs
+            .map(pair => pair.start_time)
+            .filter(time => time) // Remove null/undefined times
+            .sort(); // Sort to get earliest time
+          
+          if (startTimes.length > 0) {
+            sessionStartTime = startTimes[0];
+          }
+        }
+
+        return {
+          id: item.id,
+          session_date: item.session_date,
+          session_start_time: sessionStartTime,
+          instructor: item.instructor_email || item.instructor?.email || 'N/A',
+          pairs: item.pairs || [],
+        };
+      });
       
       // Sort in descending order by session_date (newest first)
       drivingSessionsData.sort((a, b) => {
@@ -158,16 +173,24 @@ export function DrivingSessions() {
         const handleDeleteClick = () => handleDelete(row.original.id);
 
         return (
-          <div className="flex space-x-2">
-            <Button size="icon" variant="secondary" onClick={handleEdit}>
-              <Pencil className="h-4 w-4" />
+          <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
+            <Button 
+              size="icon" 
+              variant="secondary" 
+              onClick={handleEdit}
+              title="Edit Session"
+              className="h-8 w-8 md:h-10 md:w-10"
+            >
+              <Pencil className="h-3 w-3 md:h-4 md:w-4" />
             </Button>
             <Button
               size="icon"
               variant="destructive"
               onClick={handleDeleteClick}
+              title="Delete Session"
+              className="h-8 w-8 md:h-10 md:w-10"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-3 w-3 md:h-4 md:w-4" />
             </Button>
           </div>
         );
@@ -238,13 +261,28 @@ export function DrivingSessions() {
         };
         const result = await fetchDrivingSessions(params);
         
-        const allSessions = result.drivingSessions.map((item) => ({
-          id: item.id,
-          session_date: item.session_date,
-          session_start_time: item.session_start_time || 'N/A',
-          instructor: item.instructor_email || item.instructor?.email || 'N/A',
-          pairs: item.pairs || [],
-        }));
+        const allSessions = result.drivingSessions.map((item) => {
+          // Get the earliest start time from pairs
+          let sessionStartTime = 'N/A';
+          if (item.pairs && item.pairs.length > 0) {
+            const startTimes = item.pairs
+              .map(pair => pair.start_time)
+              .filter(time => time) // Remove null/undefined times
+              .sort(); // Sort to get earliest time
+            
+            if (startTimes.length > 0) {
+              sessionStartTime = startTimes[0];
+            }
+          }
+
+          return {
+            id: item.id,
+            session_date: item.session_date,
+            session_start_time: sessionStartTime,
+            instructor: item.instructor_email || item.instructor?.email || 'N/A',
+            pairs: item.pairs || [],
+          };
+        });
         
         // Filter by selected students
         const filteredData = allSessions.filter((session) =>
@@ -284,25 +322,31 @@ export function DrivingSessions() {
       <Sidebar />
       <div className="flex flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="w-full">
-            <Card className="xl:col-span-2">
-              <CardHeader className="flex flex-col lg:flex-row lg:justify-between items-center">
-                <div className="grid gap-2">
-                  <CardTitle>Your Driving Sessions</CardTitle>
-                  <CardDescription className="hidden lg:block">
-                    Manage your driving sessions & their details
-                  </CardDescription>
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-2 sm:p-4 lg:gap-6 lg:p-6">
+          <div className="w-full max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 overflow-hidden">
+              <CardHeader className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+                  <div className="grid gap-2">
+                    <CardTitle className="text-lg sm:text-xl">Your Driving Sessions</CardTitle>
+                    <CardDescription className="text-sm">
+                      Manage your driving sessions & their details
+                    </CardDescription>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-4 pt-4 lg:pt-0">
-                  <MultiSelect
-                    options={students}
-                    onValueChange={handleStudentFilterChange}
-                    placeholder="Select students to filter"
-                    defaultValue={selectedStudents}
-                    className="w-[300px]"
-                  />
-                  <Button asChild size="sm" className="gap-1">
+                
+                {/* Mobile: Stack filter and button vertically */}
+                <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+                  <div className="flex-1">
+                    <MultiSelect
+                      options={students}
+                      onValueChange={handleStudentFilterChange}
+                      placeholder="Select students to filter"
+                      defaultValue={selectedStudents}
+                      className="w-full sm:w-[280px]"
+                    />
+                  </div>
+                  <Button asChild size="sm" className="gap-1 w-full sm:w-auto">
                     <Link to="/instructor/driving-sessions/create">
                       <BadgePlus className="h-4 w-4 mr-1" />
                       Create Session
@@ -310,15 +354,17 @@ export function DrivingSessions() {
                   </Button>
                 </div>
               </CardHeader>
-              <CardContent>
-                <DataTable
-                  link={`/verifications/`}
-                  columns={columns}
-                  data={data}
-                  loading={loading}
-                  filterColumn="session_date"
-                  showFilter={true}
-                />
+              <CardContent className="p-2 sm:p-6 overflow-x-auto">
+                <div className="min-w-full">
+                  <DataTable
+                    link={`/verifications/`}
+                    columns={columns}
+                    data={data}
+                    loading={loading}
+                    filterColumn="session_date"
+                    showFilter={true}
+                  />
+                </div>
               </CardContent>
             </Card>
           </div>
