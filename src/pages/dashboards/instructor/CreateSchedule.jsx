@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import Topbar from "@/components/custom/instructor/Topbar";
 import Sidebar from "@/components/custom/instructor/Sidebar";
@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Calendar, Clock, MapPin, Plus, Trash2, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
-import { createSchedule, sendScheduleEmail } from "@/services/instructor/calendarService";
+import { createSchedule, sendScheduleEmail, fetchCalendarEvents } from "@/services/instructor/calendarService";
 import { fetchStudents } from "@/services/instructor/studentService";
 import { fetchPrerequisites } from "@/services/instructor/OneOnOneSessionService";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -47,11 +47,13 @@ const SESSION_STATUS = [
 const CreateSchedule = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [instructorId, setInstructorId] = useState(null);
   const [sendEmail, setSendEmail] = useState(true);
+  const [existingEvents, setExistingEvents] = useState([]);
 
   const [formData, setFormData] = useState({
     student_id: "",
@@ -70,7 +72,24 @@ const CreateSchedule = () => {
 
   useEffect(() => {
     loadData();
-  }, []);
+    
+    // Check for URL parameters and pre-fill the first session
+    const startParam = searchParams.get("start");
+    const endParam = searchParams.get("end");
+    
+    if (startParam && endParam) {
+      setFormData((prev) => ({
+        ...prev,
+        sessions: [
+          {
+            ...prev.sessions[0],
+            start_time: startParam,
+            end_time: endParam,
+          },
+        ],
+      }));
+    }
+  }, [searchParams]);
 
   const loadData = async () => {
     try {
@@ -79,6 +98,22 @@ const CreateSchedule = () => {
       const { instructor, students } = await fetchPrerequisites();
       setInstructorId(instructor.id);
       setStudents(students || []);
+      
+      // Fetch existing calendar events for conflict checking
+      // Get events for the next 6 months
+      const today = new Date();
+      const sixMonthsLater = new Date();
+      sixMonthsLater.setMonth(today.getMonth() + 6);
+      
+      const eventsData = await fetchCalendarEvents({
+        start_date: format(today, "yyyy-MM-dd"),
+        end_date: format(sixMonthsLater, "yyyy-MM-dd"),
+        source: "all",
+      });
+      
+      if (eventsData && eventsData.events) {
+        setExistingEvents(eventsData.events);
+      }
     } catch (error) {
       console.error("Error loading data:", error);
       toast({
@@ -89,6 +124,26 @@ const CreateSchedule = () => {
     } finally {
       setLoadingStudents(false);
     }
+  };
+
+  // Check if a time slot conflicts with existing events
+  const checkTimeConflict = (startTime, endTime) => {
+    if (!startTime || !endTime) return false;
+    
+    const newStart = new Date(startTime);
+    const newEnd = new Date(endTime);
+    
+    return existingEvents.some((event) => {
+      const eventStart = new Date(event.start);
+      const eventEnd = new Date(event.end);
+      
+      // Check for overlap
+      return (
+        (newStart >= eventStart && newStart < eventEnd) ||
+        (newEnd > eventStart && newEnd <= eventEnd) ||
+        (newStart <= eventStart && newEnd >= eventEnd)
+      );
+    });
   };
 
   const handleAddSession = () => {
@@ -122,6 +177,27 @@ const CreateSchedule = () => {
 
   const handleSessionChange = (index, field, value) => {
     const newSessions = [...formData.sessions];
+    
+    // If start_time or end_time is being changed, check for conflicts
+    if ((field === "start_time" || field === "end_time") && value) {
+      const startTime = field === "start_time" ? value : newSessions[index].start_time;
+      const endTime = field === "end_time" ? value : newSessions[index].end_time;
+      
+      // Only check if both times are set
+      if (startTime && endTime) {
+        const hasConflict = checkTimeConflict(startTime, endTime);
+        
+        if (hasConflict) {
+          toast({
+            title: "Time Slot Occupied",
+            description: "This time slot conflicts with an existing schedule. Please choose a different time.",
+            variant: "destructive",
+          });
+          return; // Don't update the field
+        }
+      }
+    }
+    
     newSessions[index][field] = value;
     
     // If start_time is changed, automatically set end_time to 1 hour later
@@ -145,6 +221,22 @@ const CreateSchedule = () => {
       const endMinutes = String(endDate.getMinutes()).padStart(2, '0');
       
       const endTimeString = `${endYear}-${endMonth}-${endDay}T${endHours}:${endMinutes}`;
+      
+      // Check if the auto-calculated end time conflicts
+      const hasConflict = checkTimeConflict(value, endTimeString);
+      
+      if (hasConflict) {
+        toast({
+          title: "Time Slot Occupied",
+          description: "The selected start time would create a conflict with existing schedules. Please choose a different time.",
+          variant: "destructive",
+        });
+        // Reset the start time
+        newSessions[index][field] = "";
+        setFormData({ ...formData, sessions: newSessions });
+        return;
+      }
+      
       newSessions[index]["end_time"] = endTimeString;
     }
     
@@ -189,6 +281,17 @@ const CreateSchedule = () => {
         toast({
           title: "Validation Error",
           description: `Session ${i + 1}: End time must be after start time`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Check for time conflicts with existing events
+      const hasConflict = checkTimeConflict(session.start_time, session.end_time);
+      if (hasConflict) {
+        toast({
+          title: "Time Conflict",
+          description: `Session ${i + 1}: This time slot conflicts with an existing schedule. Please choose a different time.`,
           variant: "destructive",
         });
         return;
@@ -250,8 +353,15 @@ const CreateSchedule = () => {
         });
       }
 
-      // Navigate to schedule detail or calendar
-      navigate(`/instructor/calendar`);
+      // Navigate back to calendar with return date parameters and force reload
+      const returnDate = searchParams.get("returnDate");
+      const returnView = searchParams.get("returnView");
+      
+      if (returnDate && returnView) {
+        navigate(`/instructor/calendar?returnDate=${returnDate}&returnView=${returnView}&reload=true`);
+      } else {
+        navigate(`/instructor/calendar?reload=true`);
+      }
     } catch (error) {
       console.error("Error creating schedule:", error);
       toast({
@@ -274,7 +384,16 @@ const CreateSchedule = () => {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate("/instructor/calendar")}
+              onClick={() => {
+                const returnDate = searchParams.get("returnDate");
+                const returnView = searchParams.get("returnView");
+                
+                if (returnDate && returnView) {
+                  navigate(`/instructor/calendar?returnDate=${returnDate}&returnView=${returnView}&reload=true`);
+                } else {
+                  navigate("/instructor/calendar?reload=true");
+                }
+              }}
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
@@ -362,7 +481,7 @@ const CreateSchedule = () => {
                     <div>
                       <CardTitle>Sessions</CardTitle>
                       <CardDescription>
-                        Add individual lesson sessions
+                        Add individual lesson sessions. The system will prevent you from selecting time slots that conflict with existing schedules.
                       </CardDescription>
                     </div>
                     <Button

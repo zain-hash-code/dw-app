@@ -59,6 +59,7 @@ import { useEffect, useState } from "react";
 import { fetchDashboardData } from "@/services/instructor/dashboardService";
 import { Skeleton } from "@/components/ui/skeleton";
 import SignatureAlert from "@/components/custom/dashboard/instructor/SignatureAlert";
+import CalendarWidget from "@/components/custom/dashboard/instructor/CalendarWidget";
 import useUserStore from "@/services/stores/userStore";
 export function InstructorDashboard() {
   const [dashboardData, setDashboardData] = useState({});
@@ -321,85 +322,89 @@ export function InstructorDashboard() {
           )}
 
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
-            <Card x-chunk="dashboard-01-chunk-3">
+            <Card x-chunk="dashboard-01-chunk-0" className="h-full">
               <CardHeader className="pb-3">
-                <CardTitle>Daily Logs</CardTitle>
-                <CardDescription className="max-w-lg text-balance leading-relaxed">
-                  You can now log daily driving session!
-                </CardDescription>
+                <CardTitle className="text-lg font-semibold">Total BTW Sessions</CardTitle>
+                <CardDescription>Behind the wheel driving sessions</CardDescription>
               </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Year</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_driving_sessions || 0}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Month</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_driving_sessions || 0}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Week</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_driving_sessions || 0}</span>
+                </div>
+              </CardContent>
               <CardFooter>
-                <Button>
-                  <Link to="/instructor/driving-sessions/create">
-                    Log a Driving Session
-                  </Link>
+                <Button className="w-full" asChild>
+                  <Link to="/instructor/driving-sessions/create">Create BTW Session</Link>
                 </Button>
               </CardFooter>
             </Card>
-            <Card x-chunk="dashboard-01-chunk-0">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                  Your Driving Sessions
-                </CardTitle>
-                <Filter className="h-4 w-4 text-muted-foreground" />
+            
+            <Card x-chunk="dashboard-01-chunk-1" className="h-full">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-semibold">Total Students</CardTitle>
+                <CardDescription>All registered students</CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {dashboardData.total_driving_sessions || 0}
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Year</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_students || 0}</span>
                 </div>
-                {dateFilter !== "all" && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {dateFilter === "week" && "Last 7 days"}
-                    {dateFilter === "month" && "Last 30 days"}
-                    {dateFilter === "year" && "Last 365 days"}
-                  </p>
-                )}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Month</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_students || 0}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Week</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_students || 0}</span>
+                </div>
               </CardContent>
+              <CardFooter>
+                <Button className="w-full" asChild>
+                  <Link to="/instructor/students">View Students</Link>
+                </Button>
+              </CardFooter>
             </Card>
-            <Card x-chunk="dashboard-01-chunk-1">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                  Your Students
-                </CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
+            
+            <Card x-chunk="dashboard-01-chunk-2" className="h-full">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-semibold">Total 1on1 Sessions</CardTitle>
+                <CardDescription>One-on-one training sessions</CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {dashboardData.total_students}
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Year</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_one_on_one_sessions || 0}</span>
                 </div>
-                {dateFilter !== "all" && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {dateFilter === "week" && "Last 7 days"}
-                    {dateFilter === "month" && "Last 30 days"}
-                    {dateFilter === "year" && "Last 365 days"}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-            <Card x-chunk="dashboard-01-chunk-2">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                  One on One Sessions
-                </CardTitle>
-                <ParkingMeter className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {dashboardData.total_one_on_one_sessions}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Month</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_one_on_one_sessions || 0}</span>
                 </div>
-                {dateFilter !== "all" && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {dateFilter === "week" && "Last 7 days"}
-                    {dateFilter === "month" && "Last 30 days"}
-                    {dateFilter === "year" && "Last 365 days"}
-                  </p>
-                )}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Week</span>
+                  <span className="text-2xl font-bold">{dashboardData.total_one_on_one_sessions || 0}</span>
+                </div>
               </CardContent>
+              <CardFooter>
+                <Button className="w-full" asChild>
+                  <Link to="/instructor/one-on-one-sessions/create">Create 1on1 Session</Link>
+                </Button>
+              </CardFooter>
             </Card>
+            
+            <CalendarWidget />
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
-            <div className="col-span-3">
+            <div className="col-span-4 lg:col-span-2">
               <Card>
                 <CardHeader className="px-7 pb-2">
                   <div className="flex justify-between">
@@ -450,7 +455,7 @@ export function InstructorDashboard() {
                 </CardContent>
               </Card>
             </div>
-            <div className="col-span-3 lg:col-span-1">
+            <div className="col-span-4 lg:col-span-1">
               <Card>
                 <CardHeader>
                   <CardTitle>Recent Students</CardTitle>
