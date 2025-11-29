@@ -40,6 +40,7 @@ import {
   updateSession,
   deleteSchedule,
   sendScheduleEmail,
+  fetchCalendarEvents,
 } from "@/services/instructor/calendarService";
 import {
   AlertDialog,
@@ -84,6 +85,7 @@ const ScheduleDetail = () => {
   const [schedule, setSchedule] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [existingEvents, setExistingEvents] = useState([]);
 
   useEffect(() => {
     loadSchedule();
@@ -95,6 +97,21 @@ const ScheduleDetail = () => {
       const data = await fetchSchedule(id);
       setSchedule(data);
       setSessions(data.sessions || []);
+      
+      // Fetch existing calendar events for conflict checking
+      const today = new Date();
+      const sixMonthsLater = new Date();
+      sixMonthsLater.setMonth(today.getMonth() + 6);
+      
+      const eventsData = await fetchCalendarEvents({
+        start_date: format(today, "yyyy-MM-dd"),
+        end_date: format(sixMonthsLater, "yyyy-MM-dd"),
+        source: "all",
+      });
+      
+      if (eventsData && eventsData.events) {
+        setExistingEvents(eventsData.events);
+      }
     } catch (error) {
       console.error("Error loading schedule:", error);
       toast({
@@ -106,6 +123,36 @@ const ScheduleDetail = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Check if a time slot conflicts with existing events (excluding current schedule's sessions)
+  const checkTimeConflict = (startTime, endTime, currentSessionId = null) => {
+    if (!startTime || !endTime) return false;
+    
+    const newStart = new Date(startTime);
+    const newEnd = new Date(endTime);
+    
+    return existingEvents.some((event) => {
+      // Skip events from the current schedule being edited
+      if (event.extended_props?.schedule_id === id) {
+        // But check if it's a different session within the same schedule
+        if (currentSessionId && event.id === currentSessionId) {
+          return false; // Don't conflict with itself
+        }
+        // Allow editing sessions within the same schedule
+        return false;
+      }
+      
+      const eventStart = new Date(event.start);
+      const eventEnd = new Date(event.end);
+      
+      // Check for overlap
+      return (
+        (newStart >= eventStart && newStart < eventEnd) ||
+        (newEnd > eventStart && newEnd <= eventEnd) ||
+        (newStart <= eventStart && newEnd >= eventEnd)
+      );
+    });
   };
 
   const handleScheduleUpdate = async () => {
@@ -134,6 +181,25 @@ const ScheduleDetail = () => {
 
   const handleSessionUpdate = async (sessionId, updates) => {
     try {
+      // Check for time conflicts if start_time or end_time is being updated
+      if (updates.start_time || updates.end_time) {
+        // Get the current session to check its times
+        const currentSession = sessions.find(s => s.id === sessionId);
+        const startTime = updates.start_time || currentSession?.start_time;
+        const endTime = updates.end_time || currentSession?.end_time;
+        
+        const hasConflict = checkTimeConflict(startTime, endTime, sessionId);
+        
+        if (hasConflict) {
+          toast({
+            title: "Time Conflict",
+            description: "This time slot conflicts with an existing schedule. Please choose a different time.",
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+      
       await updateSession(sessionId, updates);
       toast({
         title: "Success",

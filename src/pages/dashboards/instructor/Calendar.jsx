@@ -123,25 +123,13 @@ const calendarStyles = `
     background-color: hsl(var(--primary) / 0.1);
   }
   
-  /* Red border for today */
+  /* Highlight for today */
   .rbc-today {
-    border: 2px solid #ef4444 !important;
+    background-color: hsl(var(--accent) / 0.3) !important;
   }
   
   .rbc-header.rbc-today {
-    border-top: 3px solid #ef4444 !important;
-    border-left: 3px solid #ef4444 !important;
-    border-right: 3px solid #ef4444 !important;
     background-color: hsl(var(--accent) / 0.2) !important;
-  }
-  
-  .rbc-time-column.rbc-today {
-    border-left: 3px solid #ef4444 !important;
-  }
-  
-  .rbc-day-slot.rbc-today {
-    border-left: 3px solid #ef4444 !important;
-    border-right: 3px solid #ef4444 !important;
   }
   
   /* Day view specific styles */
@@ -570,7 +558,6 @@ const Calendar = () => {
         borderColor: color,
         color: "#fff",
         borderRadius: "0.25rem",
-        border: isToday(event.start) ? "2px solid #ef4444" : "none",
       },
     };
   };
@@ -580,9 +567,6 @@ const Calendar = () => {
     if (isToday(date)) {
       return {
         className: "rbc-today",
-        style: {
-          border: "2px solid #ef4444",
-        },
       };
     }
     return {};
