@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
   Mail,
@@ -223,6 +223,7 @@ const calendarStyles = `
 const Calendar = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -255,6 +256,8 @@ const Calendar = () => {
   const getDateRange = useCallback((date, view) => {
     let start, end;
 
+    console.log("📆 Calculating date range for:", date, "view:", view);
+
     switch (view) {
       case "month":
         start = startOfMonth(date);
@@ -273,19 +276,25 @@ const Calendar = () => {
         end = endOfWeek(date, { locale: enUS });
     }
 
-    return {
+    const result = {
       start: format(start, "yyyy-MM-dd"),
       end: format(end, "yyyy-MM-dd"),
     };
+    
+    console.log("📆 Date range result:", result);
+    return result;
   }, []);
 
   // Load calendar events
-  const loadCalendarEvents = useCallback(async (date, view) => {
+  const loadCalendarEvents = async (date, view) => {
     if (loadingRef.current) {
+      console.log("⏳ Already loading, skipping...");
       return;
     }
 
     const { start, end } = getDateRange(date, view);
+    
+    console.log("🔍 Fetching events from", start, "to", end, "for date:", date);
 
     try {
       loadingRef.current = true;
@@ -298,9 +307,14 @@ const Calendar = () => {
       });
 
       if (!data || !data.events) {
+        console.log("📭 No events found");
         setEvents([]);
+        loadingRef.current = false;
+        setLoading(false);
         return;
       }
+
+      console.log("📥 Received", data.events.length, "events from API");
 
       // Transform events for React Big Calendar
       // IMPORTANT: Filter out events that don't belong to the current day in day view
@@ -314,8 +328,11 @@ const Calendar = () => {
             const currentDayStart = startOfDay(date);
             const currentDayEnd = endOfDay(date);
             
+            console.log("🔍 Checking event:", event.title, "starts:", eventStart, "current day:", currentDayStart, "to", currentDayEnd);
+            
             // Skip events that don't start on the current day
             if (eventStart < currentDayStart || eventStart > currentDayEnd) {
+              console.log("⏭️ Skipping event (outside current day):", event.title);
               return null;
             }
             
@@ -367,9 +384,10 @@ const Calendar = () => {
         })
         .filter(event => event !== null); // Remove filtered out events
 
+      console.log("✅ Displaying", transformedEvents.length, "events on calendar for date:", date);
       setEvents(transformedEvents);
     } catch (error) {
-      console.error("Error loading calendar events:", error);
+      console.error("❌ Error loading calendar events:", error);
       toast({
         title: "Error",
         description: error.response?.data?.detail || error.message || "Failed to load calendar events",
@@ -380,13 +398,64 @@ const Calendar = () => {
       setLoading(false);
       loadingRef.current = false;
     }
-  }, [getDateRange, toast]);
+  };
 
-  // Load events on mount and when date/view changes
+  // Handle URL parameters on mount
   useEffect(() => {
-    console.log("📅 Calendar component mounted, loading events...");
+    const returnDate = searchParams.get("returnDate");
+    const returnView = searchParams.get("returnView");
+    const shouldReload = searchParams.get("reload");
+    
+    console.log("🔗 URL Parameters:", { returnDate, returnView, shouldReload });
+    
+    let dateToLoad = currentDate;
+    let viewToLoad = currentView;
+    
+    // If returnDate and returnView are provided, set them
+    if (returnDate) {
+      const parsedDate = new Date(returnDate);
+      console.log("📅 Parsing return date:", returnDate, "=>", parsedDate);
+      if (!isNaN(parsedDate.getTime())) {
+        dateToLoad = parsedDate;
+        setCurrentDate(parsedDate);
+      }
+    }
+    
+    if (returnView) {
+      console.log("👁️ Setting return view:", returnView);
+      viewToLoad = returnView;
+      setCurrentView(returnView);
+    }
+    
+    // Clear URL parameters after reading them
+    if (returnDate || returnView || shouldReload) {
+      console.log("🧹 Clearing URL parameters");
+      setSearchParams({});
+      
+      // Force reload events with the correct date/view immediately
+      console.log("🔄 Force reloading events with date:", dateToLoad, "view:", viewToLoad);
+      
+      // Clear the loading ref to allow immediate reload
+      loadingRef.current = false;
+      
+      // Call loadCalendarEvents directly with the parsed values
+      setTimeout(() => {
+        loadCalendarEvents(dateToLoad, viewToLoad);
+      }, 100);
+    }
+  }, [searchParams]);
+
+  // Load events when date or view changes (but not on initial mount if URL params exist)
+  useEffect(() => {
+    // Skip if URL params exist (they will handle the loading)
+    if (searchParams.get("returnDate") || searchParams.get("returnView") || searchParams.get("reload")) {
+      console.log("⏭️ Skipping normal load, URL params will handle it");
+      return;
+    }
+    
+    console.log("📅 Loading events for date:", currentDate, "view:", currentView);
     loadCalendarEvents(currentDate, currentView);
-  }, [currentDate, currentView, loadCalendarEvents]);
+  }, [currentDate, currentView, searchParams]);
 
   // Handle event click
   const handleSelectEvent = (event) => {
@@ -437,9 +506,13 @@ const Calendar = () => {
     // Format times for URL parameters
     const startTimeStr = format(startTime, "yyyy-MM-dd'T'HH:mm");
     const endTimeStr = format(endTime, "yyyy-MM-dd'T'HH:mm");
+    
+    // Pass current date and view for return navigation
+    const returnDate = format(currentDate, "yyyy-MM-dd");
+    const returnView = currentView;
 
-    // Navigate to create schedule page with pre-filled times
-    navigate(`/instructor/calendar/create?start=${encodeURIComponent(startTimeStr)}&end=${encodeURIComponent(endTimeStr)}`);
+    // Navigate to create schedule page with pre-filled times and return parameters
+    navigate(`/instructor/calendar/create?start=${encodeURIComponent(startTimeStr)}&end=${encodeURIComponent(endTimeStr)}&returnDate=${returnDate}&returnView=${returnView}`);
   };
 
   // Handle navigation
