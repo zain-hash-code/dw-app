@@ -457,10 +457,18 @@ const Calendar = () => {
     setDialogOpen(true);
   };
 
-  // Handle slot selection (clicking on empty time slot)
+  // Handle slot selection (clicking on empty time slot or date)
   const handleSelectSlot = (slotInfo) => {
-    const { start, end } = slotInfo;
+    const { start, end, action } = slotInfo;
 
+    // If in month view and user clicked on a date (not dragging), switch to day view for that date
+    if (currentView === "month" && action === "click") {
+      setCurrentDate(new Date(start));
+      setCurrentView("day");
+      return;
+    }
+
+    // For day/week view, handle time slot selection for creating schedules
     // Check if the slot is occupied by any event
     const isOccupied = events.some((event) => {
       const eventStart = new Date(event.start);
