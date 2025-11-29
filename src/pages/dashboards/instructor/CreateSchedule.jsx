@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import Topbar from "@/components/custom/instructor/Topbar";
 import Sidebar from "@/components/custom/instructor/Sidebar";
@@ -47,6 +47,7 @@ const SESSION_STATUS = [
 const CreateSchedule = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
@@ -70,7 +71,24 @@ const CreateSchedule = () => {
 
   useEffect(() => {
     loadData();
-  }, []);
+    
+    // Check for URL parameters and pre-fill the first session
+    const startParam = searchParams.get("start");
+    const endParam = searchParams.get("end");
+    
+    if (startParam && endParam) {
+      setFormData((prev) => ({
+        ...prev,
+        sessions: [
+          {
+            ...prev.sessions[0],
+            start_time: startParam,
+            end_time: endParam,
+          },
+        ],
+      }));
+    }
+  }, [searchParams]);
 
   const loadData = async () => {
     try {

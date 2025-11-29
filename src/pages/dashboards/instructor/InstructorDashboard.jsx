@@ -59,6 +59,7 @@ import { useEffect, useState } from "react";
 import { fetchDashboardData } from "@/services/instructor/dashboardService";
 import { Skeleton } from "@/components/ui/skeleton";
 import SignatureAlert from "@/components/custom/dashboard/instructor/SignatureAlert";
+import CalendarWidget from "@/components/custom/dashboard/instructor/CalendarWidget";
 import useUserStore from "@/services/stores/userStore";
 export function InstructorDashboard() {
   const [dashboardData, setDashboardData] = useState({});
@@ -405,7 +406,7 @@ export function InstructorDashboard() {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
-            <div className="col-span-3">
+            <div className="col-span-4 lg:col-span-2">
               <Card>
                 <CardHeader className="px-7 pb-2">
                   <div className="flex justify-between">
@@ -456,7 +457,7 @@ export function InstructorDashboard() {
                 </CardContent>
               </Card>
             </div>
-            <div className="col-span-3 lg:col-span-1">
+            <div className="col-span-4 lg:col-span-1">
               <Card>
                 <CardHeader>
                   <CardTitle>Recent Students</CardTitle>
@@ -483,6 +484,9 @@ export function InstructorDashboard() {
                   ))}
                 </CardContent>
               </Card>
+            </div>
+            <div className="col-span-4 lg:col-span-1">
+              <CalendarWidget />
             </div>
           </div>
         </main>

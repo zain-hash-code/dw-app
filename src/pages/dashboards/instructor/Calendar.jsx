@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { Calendar as BigCalendar, momentLocalizer } from "react-big-calendar";
 import moment from "moment";
-import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, addWeeks, subWeeks, addMonths, subMonths, addDays, subDays, isSameDay, isToday } from "date-fns";
+import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, addWeeks, subWeeks, addMonths, subMonths, addDays, subDays, isSameDay, isToday, isSameMonth, startOfDay, endOfDay } from "date-fns";
 import { enUS } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import {
@@ -112,6 +112,16 @@ const calendarStyles = `
   .rbc-day-slot .rbc-time-slot {
     border-top: 1px solid hsl(var(--border) / 0.5);
   }
+
+  .rbc-day-slot .rbc-time-slot:hover {
+    background-color: hsl(var(--primary) / 0.1);
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  
+  .rbc-time-slot.rbc-time-slot:hover {
+    background-color: hsl(var(--primary) / 0.1);
+  }
   
   /* Red border for today */
   .rbc-today {
@@ -141,7 +151,7 @@ const calendarStyles = `
   
   .rbc-time-content {
     border-top: 1px solid hsl(var(--border));
-    overflow-y: auto;
+    overflow-y: auto !important;
   }
   
   .rbc-time-header {
@@ -150,14 +160,6 @@ const calendarStyles = `
   
   .rbc-time-header-content {
     border-left: 1px solid hsl(var(--border));
-  }
-  
-  .rbc-day-slot {
-    min-height: 80px;
-  }
-  
-  .rbc-time-slot {
-    height: 80px;
   }
   
   /* Ensure day view displays properly */
@@ -178,7 +180,7 @@ const calendarStyles = `
   
   .calendar-container .rbc-calendar {
     flex: 1;
-    height: 100% !important;
+    height: auto !important; 
   }
   
   /* Mobile responsive */
@@ -207,13 +209,21 @@ const calendarStyles = `
       padding: 0.375rem 0.75rem;
       font-size: 0.75rem;
     }
+    
+    .rbc-time-view {
+      height: auto !important;
+    }
+
+    .rbc-time-content {
+      height: auto !important;
+    }
   }
 `;
 
 const Calendar = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  
+
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -222,7 +232,7 @@ const Calendar = () => {
   const [deleting, setDeleting] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-  const [currentView, setCurrentView] = useState(window.innerWidth < 768 ? "week" : "week");
+  const [currentView, setCurrentView] = useState("day");
 
   // Track loading state
   const loadingRef = useRef(false);
@@ -244,7 +254,7 @@ const Calendar = () => {
   // Calculate date range based on current view
   const getDateRange = useCallback((date, view) => {
     let start, end;
-    
+
     switch (view) {
       case "month":
         start = startOfMonth(date);
@@ -255,18 +265,14 @@ const Calendar = () => {
         end = endOfWeek(date, { locale: enUS });
         break;
       case "day":
-        // For day view, use the same date for start and end (full day)
-        const dayDate = new Date(date);
-        dayDate.setHours(0, 0, 0, 0);
-        start = dayDate;
-        end = new Date(dayDate);
-        end.setHours(23, 59, 59, 999);
+        start = subDays(startOfDay(date), 1);
+        end = addDays(endOfDay(date), 1);
         break;
       default:
         start = startOfWeek(date, { locale: enUS });
         end = endOfWeek(date, { locale: enUS });
     }
-    
+
     return {
       start: format(start, "yyyy-MM-dd"),
       end: format(end, "yyyy-MM-dd"),
@@ -280,43 +286,87 @@ const Calendar = () => {
     }
 
     const { start, end } = getDateRange(date, view);
-    
+
     try {
       loadingRef.current = true;
       setLoading(true);
-      
+
       const data = await fetchCalendarEvents({
         start_date: start,
         end_date: end,
         source: "all",
       });
-      
+
       if (!data || !data.events) {
         setEvents([]);
         return;
       }
-      
+
       // Transform events for React Big Calendar
-      const transformedEvents = data.events.map((event) => ({
-        id: event.id,
-        title: event.title,
-        start: new Date(event.start),
-        end: new Date(event.end),
-        resource: {
-          ...event.extended_props,
-          student_name: event.student_name,
-          instructor_name: event.instructor_name,
-          location: event.location,
-          status: event.status,
-          notes: event.notes,
-          type: event.type,
-          url: event.url,
-          schedule_id: event.extended_props?.schedule_id,
-          schedule_type: event.extended_props?.schedule_type,
-          color: event.color,
-        },
-      }));
-      
+      // IMPORTANT: Filter out events that don't belong to the current day in day view
+      const transformedEvents = data.events
+        .map((event) => {
+          const eventStart = moment(event.start).toDate();
+          const eventEnd = moment(event.end).toDate();
+          
+          // For day view, only show events that start on the current day
+          if (view === "day") {
+            const currentDayStart = startOfDay(date);
+            const currentDayEnd = endOfDay(date);
+            
+            // Skip events that don't start on the current day
+            if (eventStart < currentDayStart || eventStart > currentDayEnd) {
+              return null;
+            }
+            
+            // If event ends after 11:59 PM, cap it at 11:59 PM
+            if (eventEnd > currentDayEnd) {
+              return {
+                id: event.id,
+                title: event.title,
+                start: eventStart,
+                end: currentDayEnd, // Cap at 11:59:59 PM
+                allDay: false,
+                resource: {
+                  ...event.extended_props,
+                  student_name: event.student_name,
+                  instructor_name: event.instructor_name,
+                  location: event.location,
+                  status: event.status,
+                  notes: event.notes,
+                  type: event.type,
+                  url: event.url,
+                  schedule_id: event.extended_props?.schedule_id,
+                  schedule_type: event.extended_props?.schedule_type,
+                  color: event.color,
+                },
+              };
+            }
+          }
+          
+          return {
+            id: event.id,
+            title: event.title,
+            start: eventStart,
+            end: eventEnd,
+            allDay: false,
+            resource: {
+              ...event.extended_props,
+              student_name: event.student_name,
+              instructor_name: event.instructor_name,
+              location: event.location,
+              status: event.status,
+              notes: event.notes,
+              type: event.type,
+              url: event.url,
+              schedule_id: event.extended_props?.schedule_id,
+              schedule_type: event.extended_props?.schedule_type,
+              color: event.color,
+            },
+          };
+        })
+        .filter(event => event !== null); // Remove filtered out events
+
       setEvents(transformedEvents);
     } catch (error) {
       console.error("Error loading calendar events:", error);
@@ -336,7 +386,7 @@ const Calendar = () => {
   useEffect(() => {
     console.log("📅 Calendar component mounted, loading events...");
     loadCalendarEvents(currentDate, currentView);
-  }, [currentDate, currentView]);
+  }, [currentDate, currentView, loadCalendarEvents]);
 
   // Handle event click
   const handleSelectEvent = (event) => {
@@ -350,6 +400,48 @@ const Calendar = () => {
     setDialogOpen(true);
   };
 
+  // Handle slot selection (clicking on empty time slot)
+  const handleSelectSlot = (slotInfo) => {
+    const { start, end } = slotInfo;
+
+    // Check if the slot is occupied by any event
+    const isOccupied = events.some((event) => {
+      const eventStart = new Date(event.start);
+      const eventEnd = new Date(event.end);
+      const slotStart = new Date(start);
+      const slotEnd = new Date(end);
+
+      // Check for overlap
+      return (
+        (slotStart >= eventStart && slotStart < eventEnd) ||
+        (slotEnd > eventStart && slotEnd <= eventEnd) ||
+        (slotStart <= eventStart && slotEnd >= eventEnd)
+      );
+    });
+
+    // If slot is occupied, show a toast and don't navigate
+    if (isOccupied) {
+      toast({
+        title: "Time Slot Occupied",
+        description: "This time slot is already booked. Please select a free slot.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Calculate end time as 1 hour after start time
+    const startTime = new Date(start);
+    const endTime = new Date(startTime);
+    endTime.setHours(endTime.getHours() + 1);
+
+    // Format times for URL parameters
+    const startTimeStr = format(startTime, "yyyy-MM-dd'T'HH:mm");
+    const endTimeStr = format(endTime, "yyyy-MM-dd'T'HH:mm");
+
+    // Navigate to create schedule page with pre-filled times
+    navigate(`/instructor/calendar/create?start=${encodeURIComponent(startTimeStr)}&end=${encodeURIComponent(endTimeStr)}`);
+  };
+
   // Handle navigation
   const handleNavigate = (action) => {
     // Handle Date objects from React Big Calendar internal navigation
@@ -357,9 +449,9 @@ const Calendar = () => {
       setCurrentDate(action);
       return;
     }
-    
+
     let newDate = currentDate;
-    
+
     // Handle action strings from custom toolbar buttons
     switch (action) {
       case "PREV":
@@ -387,7 +479,7 @@ const Calendar = () => {
         console.warn("Unknown navigation action:", action);
         break;
     }
-    
+
     setCurrentDate(newDate);
   };
 
@@ -489,6 +581,7 @@ const Calendar = () => {
   // Custom toolbar component
   const CustomToolbar = (toolbar) => {
     const { label, onNavigate, onView, view } = toolbar;
+
     return (
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
         <div className="flex items-center gap-2">
@@ -576,7 +669,7 @@ const Calendar = () => {
             <CardHeader className="pb-4 flex-shrink-0">
               <CardTitle className="text-lg sm:text-xl">Lesson Calendar</CardTitle>
               <CardDescription className="text-sm">
-                Click on any event to view details or send schedule emails
+                Click on any event to view details or click on a free time slot to create a new schedule
               </CardDescription>
             </CardHeader>
             <CardContent className="p-2 sm:p-6 flex-1 flex flex-col">
@@ -586,20 +679,20 @@ const Calendar = () => {
                   events={events}
                   startAccessor="start"
                   endAccessor="end"
-                  style={{ 
-                    height: isMobile ? 600 : currentView === "day" ? 800 : 750,
-                    minHeight: isMobile ? 600 : 750
+                  style={{
+                    height: isMobile ? 900 : currentView === "day" ? 1400 : 900,
+                    minHeight: isMobile ? 900 : 900
                   }}
                   view={currentView}
                   onView={handleViewChange}
                   date={currentDate}
                   onNavigate={handleNavigate}
                   onSelectEvent={handleSelectEvent}
+                  onSelectSlot={handleSelectSlot}
+                  selectable={true}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
-                  components={{
-                    toolbar: CustomToolbar,
-                  }}
+                  components={{ toolbar: CustomToolbar }}
                   formats={{
                     dayFormat: 'ddd',
                     dayHeaderFormat: 'dddd, MMMM D',
@@ -616,6 +709,27 @@ const Calendar = () => {
                   }}
                   step={60}
                   timeslots={1}
+                  min={new Date(
+                    currentDate.getFullYear(),
+                    currentDate.getMonth(),
+                    currentDate.getDate(),
+                    0,
+                    0
+                  )}
+                  max={new Date(
+                    currentDate.getFullYear(),
+                    currentDate.getMonth(),
+                    currentDate.getDate(),
+                    23,
+                    59
+                  )}
+                  scrollToTime={new Date(
+                    currentDate.getFullYear(),
+                    currentDate.getMonth(),
+                    currentDate.getDate(),
+                    8,
+                    0
+                  )}
                 />
               </div>
             </CardContent>
