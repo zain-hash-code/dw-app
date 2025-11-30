@@ -13,7 +13,8 @@ import {
   fetchProfile,
   updateProfile,
 } from "@/services/instructor/profileService";
-import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
+// TODO: API endpoint not available yet - commenting out until backend is ready
+// import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -47,14 +48,17 @@ const Profile = () => {
     const fetchData = async () => {
       try {
         setIsLoading(true);
-        const [profileData, citiesData] = await Promise.all([
-          fetchProfile(),
-          fetchCities(),
-        ]);
+        // TODO: API endpoint not available yet - commenting out until backend is ready
+        const profileData = await fetchProfile();
+        // const [profileData, citiesData] = await Promise.all([
+        //   fetchProfile(),
+        //   fetchCities(),
+        // ]);
         setProfileData(profileData);
-        setCities(
-          citiesData.map((city) => ({ value: city.id, label: city.name }))
-        ); // Map cities to MultiSelect format
+        setCities([]); // Set empty array for now
+        // setCities(
+        //   citiesData.map((city) => ({ value: city.id, label: city.name }))
+        // ); // Map cities to MultiSelect format
         setFormData({
           name: profileData.name || "",
           email: profileData.email || "",

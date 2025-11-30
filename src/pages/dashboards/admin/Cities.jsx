@@ -15,7 +15,8 @@ import DataTable from "@/components/custom/dashboard/admin/DataTable";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { Input } from "@/components/ui/input";
-import { fetchCities, deleteCity } from "@/services/admin/cityService";
+// TODO: API endpoint not available yet - commenting out until backend is ready
+// import { fetchCities, deleteCity } from "@/services/admin/cityService";
 import { Badge } from "@/components/ui/badge";
 import { CityModal } from "./CityModal"; // Import CityModal
 
@@ -29,28 +30,32 @@ export function Cities() {
   const [currentCity, setCurrentCity] = useState(null);
 
   useEffect(() => {
-    const getCities = async () => {
-      try {
-        setLoading(true);
-        const result = await fetchCities();
-        console.log(result);
-        setFullData(result);
-        const citiesData = result.map((item) => ({
-          id: item.id,
-          name: item.name,
-        }));
-        setData(citiesData);
-        setLoading(false);
-      } catch (error) {
-        console.error("Failed to fetch cities", error);
-        toast({
-          title: "Failed to fetch cities",
-          status: "error",
-        });
-      }
-    };
+    // TODO: API endpoint not available yet - commenting out until backend is ready
+    setLoading(false);
+    setData([]);
+    setFullData([]);
+    // const getCities = async () => {
+    //   try {
+    //     setLoading(true);
+    //     const result = await fetchCities();
+    //     console.log(result);
+    //     setFullData(result);
+    //     const citiesData = result.map((item) => ({
+    //       id: item.id,
+    //       name: item.name,
+    //     }));
+    //     setData(citiesData);
+    //     setLoading(false);
+    //   } catch (error) {
+    //     console.error("Failed to fetch cities", error);
+    //     toast({
+    //       title: "Failed to fetch cities",
+    //       status: "error",
+    //     });
+    //   }
+    // };
 
-    getCities();
+    // getCities();
   }, []);
 
   const handleSearchChange = (e) => {
@@ -63,27 +68,35 @@ export function Cities() {
   };
 
   const handleDelete = async (cityId) => {
-    if (window.confirm("Are you sure you want to delete this city?")) {
-      try {
-        await deleteCity(cityId);
-        window.alert("City deleted successfully");
-        const updatedData = data.filter((city) => city.id !== cityId);
-        setData(updatedData);
-        toast({
-          title: "City deleted successfully",
-          description: "City deleted successfully.",
-        });
-        window.location.reload();
-      } catch (error) {
-        console.error("Failed to delete city", error);
-        window.alert("Failed to delete city");
-      }
-    }
+    // TODO: API endpoint not available yet - commenting out until backend is ready
+    toast({
+      title: "City API not available",
+      description: "City API endpoint is not available yet.",
+      variant: "destructive",
+    });
+    // if (window.confirm("Are you sure you want to delete this city?")) {
+    //   try {
+    //     await deleteCity(cityId);
+    //     window.alert("City deleted successfully");
+    //     const updatedData = data.filter((city) => city.id !== cityId);
+    //     setData(updatedData);
+    //     toast({
+    //       title: "City deleted successfully",
+    //       description: "City deleted successfully.",
+    //     });
+    //     window.location.reload();
+    //   } catch (error) {
+    //     console.error("Failed to delete city", error);
+    //     window.alert("Failed to delete city");
+    //   }
+    // }
   };
 
   const refreshCities = async () => {
-    const result = await fetchCities();
-    setData(result);
+    // TODO: API endpoint not available yet - commenting out until backend is ready
+    // const result = await fetchCities();
+    // setData(result);
+    setData([]);
   };
 
   const openCreateModal = () => {

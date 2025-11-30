@@ -176,36 +176,49 @@ export function Students() {
     }
   };
   const handleSignContract = async (studentId, email) => {
-    console.log("studentId", studentId);
+    console.log("studentId", studentId, "email", email);
     try {
-      const response = await signContract(studentId);
+      // signContract now uses DocuSeal and sends email automatically
+      const response = await signContract(studentId, email);
       setSelectedStudent({ id: studentId, email: email });
-      setContractUrl(response.embed_src);
+      // DocuSeal returns signing_url, mapped to embed_src for compatibility
+      const signingUrl = response.signing_url || response.embed_src;
+      setContractUrl(signingUrl);
       setIsContractModalOpen(true);
-      window.open(response.embed_src, "_blank");
+      if (signingUrl) {
+        window.open(signingUrl, "_blank");
+      }
+      toast({
+        title: "Contract sent successfully",
+        description: "Contract has been sent via DocuSeal. The signer will receive an email.",
+      });
     } catch (error) {
       console.error("Failed to sign contract", error);
-      window.alert("Failed to sign contract");
+      toast({
+        title: "Failed to send contract",
+        description: error.response?.data?.message || error.message || "Failed to send contract. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
   const handleSendEmail = async () => {
     try {
       setIsSendingEmail(true);
+      // Use DocuSeal to send contract email
       await sendContractEmail(
         selectedStudent.id,
-        selectedStudent.email,
-        contractUrl
+        selectedStudent.email
       );
       toast({
         title: "Email sent successfully",
-        description: "Contract signing email has been sent successfully.",
+        description: "Contract signing email has been sent via DocuSeal.",
       });
     } catch (error) {
       console.error("Failed to send email", error);
       toast({
         title: "Error",
-        description: "Failed to send contract signing email. Please try again.",
+        description: error.response?.data?.message || error.message || "Failed to send contract signing email. Please try again.",
         variant: "destructive",
       });
     } finally {

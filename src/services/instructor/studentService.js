@@ -28,21 +28,37 @@ export function fetchStudents(params = {}) {
 }
 
 /**
- * Initiate contract signing for a student
+ * Initiate contract signing for a student via DocuSeal
  * @param {string} studentId - Student ID
- * @returns {Promise} - Promise with contract signing URL
+ * @param {string} signerEmail - Signer email address
+ * @param {Object} [options] - Additional options
+ * @param {string} [options.templateId] - Template ID (optional)
+ * @param {string} [options.signerName] - Signer name (optional)
+ * @param {string} [options.signerPhone] - Signer phone (optional)
+ * @param {string} [options.contractType] - Contract type (default: "standard")
+ * @returns {Promise} - Promise with contract submission data including signing_url
  */
-export function signContract(studentId) {
-  return axios
-    .post(`/instructor/students/${studentId}/sign-contract`, {
-      signer_email: "", // Will be filled by frontend
-      contract_type: "standard"
-    })
-    .then((response) => response.data)
-    .catch((error) => {
-      console.error("Error signing contract:", error);
-      throw error;
+export async function signContract(studentId, signerEmail, options = {}) {
+  try {
+    const { sendContractEmailToStudent } = await import('./docusealService');
+    const response = await sendContractEmailToStudent({
+      student_id: studentId,
+      signer_email: signerEmail,
+      contract_type: options.contractType || "standard",
+      template_id: options.templateId,
+      signer_name: options.signerName,
+      signer_phone: options.signerPhone,
     });
+    
+    // Return in format compatible with old code (embed_src -> signing_url)
+    return {
+      ...response,
+      embed_src: response.signing_url, // For backward compatibility
+    };
+  } catch (error) {
+    console.error("Error signing contract:", error);
+    throw error;
+  }
 }
 
 /**
@@ -128,23 +144,28 @@ export function downloadContract(id) {
 }
 
 /**
- * Send contract email to student
+ * Send contract email to student via DocuSeal
  * @param {string} studentId - Student ID
- * @param {string} email - Student email
- * @param {string} contractUrl - Contract URL
+ * @param {string} email - Student email (signer email)
+ * @param {string} [contractUrl] - Contract URL (deprecated, not used with DocuSeal)
+ * @param {Object} [options] - Additional options
+ * @param {string} [options.templateId] - Template ID (optional)
+ * @param {string} [options.signerName] - Signer name (optional)
+ * @param {string} [options.signerPhone] - Signer phone (optional)
+ * @param {string} [options.contractType] - Contract type (default: "standard")
  * @returns {Promise} - Promise with email sending confirmation
  */
-export async function sendContractEmail(studentId, email, contractUrl) {
+export async function sendContractEmail(studentId, email, contractUrl, options = {}) {
   try {
-    const response = await axios.post(
-      `/instructor/students/send-contract-email`,
-      { 
-        student_id: studentId, 
-        signer_email: email, 
-        contract_type: "standard" 
-      }
-    );
-    return response.data;
+    const { sendContractEmailToStudent } = await import('./docusealService');
+    return sendContractEmailToStudent({
+      student_id: studentId,
+      signer_email: email,
+      contract_type: options.contractType || "standard",
+      template_id: options.templateId,
+      signer_name: options.signerName,
+      signer_phone: options.signerPhone,
+    });
   } catch (error) {
     console.error("Error sending contract email:", error);
     throw error;

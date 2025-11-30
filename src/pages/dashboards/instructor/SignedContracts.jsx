@@ -8,7 +8,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight, Download, RefreshCw } from "lucide-react";
 
 import Topbar from "@/components/custom/instructor/Topbar";
 import Sidebar from "@/components/custom/instructor/Sidebar";
@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/use-toast";
 import {
   fetchSignedContracts,
   downloadContract,
+  syncContract,
 } from "@/services/instructor/signedContractsService";
 import Spinner from "@/components/ui/spinner";
 
@@ -29,6 +30,7 @@ export function SignedContracts() {
   const [fullData, setFullData] = useState([]);
   const navigate = useNavigate();
   const [downloadingId, setDownloadingId] = useState(null);
+  const [syncingId, setSyncingId] = useState(null);
 
   useEffect(() => {
     const getSignedContracts = async () => {
@@ -90,6 +92,7 @@ export function SignedContracts() {
   const handleDownload = async (contractId) => {
     try {
       setDownloadingId(contractId);
+      // downloadContract will auto-sync if file_path is empty
       const response = await downloadContract(contractId);
 
       // Django returns a presigned URL
@@ -105,6 +108,10 @@ export function SignedContracts() {
       // Fallback: if we get a URL property
       if (response.url) {
         window.open(response.url, "_blank");
+        toast({
+          title: "Success",
+          description: "Contract opened in new tab.",
+        });
         return;
       }
 
@@ -115,13 +122,58 @@ export function SignedContracts() {
       });
     } catch (error) {
       console.error("Error downloading contract:", error);
+      const errorMessage = error.message || 
+                          error.response?.data?.error || 
+                          error.response?.data?.detail ||
+                          "Failed to download contract.";
+      
       toast({
         title: "Error",
-        description: error.response?.data?.error || error.message || "Failed to download contract.",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handleSync = async (contractId) => {
+    try {
+      setSyncingId(contractId);
+      const response = await syncContract(contractId);
+      
+      toast({
+        title: "Success",
+        description: response.message || "Contract synced from DocuSeal successfully.",
+      });
+      
+      // Refresh the contracts list to show updated data
+      const result = await fetchSignedContracts();
+      const contractsData = Array.isArray(result) ? result : [];
+      setFullData(contractsData);
+      setData(contractsData);
+      
+      // If sync returned a download URL, offer to open it
+      // Response format: { message, contract_id, file_path, download_url }
+      if (response.download_url) {
+        if (window.confirm("Contract synced successfully. Would you like to open it now?")) {
+          window.open(response.download_url, "_blank");
+        }
+      }
+    } catch (error) {
+      console.error("Error syncing contract:", error);
+      const errorMessage = error.message || 
+                          error.response?.data?.error || 
+                          error.response?.data?.detail ||
+                          "Failed to sync contract from DocuSeal.";
+      
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setSyncingId(null);
     }
   };
 
@@ -178,22 +230,40 @@ export function SignedContracts() {
       id: "actions",
       header: "Actions",
       cell: ({ row }) => (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => handleDownload(row.original.id)}
-          disabled={downloadingId === row.original.id}
-          title="Download Contract"
-          className="h-8 px-2 text-xs md:h-auto md:px-3 md:py-2 md:text-sm"
-        >
-          {downloadingId === row.original.id ? (
-            <Spinner className="mr-1 md:mr-2 h-3 w-3 md:h-4 md:w-4" />
-          ) : (
-            <Download className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
-          )}
-          <span className="hidden sm:inline">Download</span>
-          <span className="sm:hidden">DL</span>
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleDownload(row.original.id)}
+            disabled={downloadingId === row.original.id || syncingId === row.original.id}
+            title="Download Contract"
+            className="h-8 px-2 text-xs md:h-auto md:px-3 md:py-2 md:text-sm"
+          >
+            {downloadingId === row.original.id ? (
+              <Spinner className="mr-1 md:mr-2 h-3 w-3 md:h-4 md:w-4" />
+            ) : (
+              <Download className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
+            )}
+            <span className="hidden sm:inline">Download</span>
+            <span className="sm:hidden">DL</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleSync(row.original.id)}
+            disabled={syncingId === row.original.id || downloadingId === row.original.id}
+            title="Sync from DocuSeal"
+            className="h-8 px-2 text-xs md:h-auto md:px-3 md:py-2 md:text-sm"
+          >
+            {syncingId === row.original.id ? (
+              <Spinner className="mr-1 md:mr-2 h-3 w-3 md:h-4 md:w-4" />
+            ) : (
+              <RefreshCw className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
+            )}
+            <span className="hidden sm:inline">Sync</span>
+            <span className="sm:hidden">S</span>
+          </Button>
+        </div>
       ),
     },
   ];
