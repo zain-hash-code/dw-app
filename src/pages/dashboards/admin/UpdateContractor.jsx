@@ -25,7 +25,8 @@ import {
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
 import { MultiSelect } from "@/components/ui/multi-select"; // Import MultiSelect
-import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
+// TODO: API endpoint not available yet - commenting out until backend is ready
+// import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
 
 const UpdateContractor = () => {
   const navigate = useNavigate();
@@ -68,10 +69,12 @@ const UpdateContractor = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const citiesData = await fetchCities();
-        setCities(
-          citiesData.map((city) => ({ value: city.id, label: city.name }))
-        ); // Map cities to MultiSelect format
+        // TODO: API endpoint not available yet - commenting out until backend is ready
+        // const citiesData = await fetchCities();
+        // setCities(
+        //   citiesData.map((city) => ({ value: city.id, label: city.name }))
+        // ); // Map cities to MultiSelect format
+        setCities([]); // Set empty array for now
         if (isEdit) {
           const result = await fetchContractor(id);
           console.log("res", result);

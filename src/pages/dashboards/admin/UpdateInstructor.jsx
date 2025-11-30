@@ -23,7 +23,8 @@ import {
   fetchInstructorForEdit,
   updateInstructor,
 } from "@/services/admin/instructorService";
-import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
+// TODO: API endpoint not available yet - commenting out until backend is ready
+// import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
 import { MultiSelect } from "@/components/ui/multi-select"; // Import MultiSelect
@@ -120,54 +121,132 @@ const UpdateInstructor = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const citiesData = await fetchCities();
-        setCities(
-          citiesData.map((city) => ({ value: city.id, label: city.name }))
-        ); // Map cities to MultiSelect format
+        // TODO: API endpoint not available yet - commenting out until backend is ready
+        // const citiesData = await fetchCities();
+        // setCities(
+        //   citiesData.map((city) => ({ value: city.id, label: city.name }))
+        // ); // Map cities to MultiSelect format
+        setCities([]); // Set empty array for now
 
         if (isEdit) {
           const result = await fetchInstructorForEdit(id);
-          console.log("fetched instructor for edit", result);
+          console.log("fetched instructor for edit - full result:", result);
+          
           if (result) {
             // Set available calendars if they exist in the response
             if (result.available_calendars) {
               setAvailableCalendars(result.available_calendars);
             }
 
-            reset({
-              name: result.instructorProfile.user.name,
-              email: result.instructorProfile.user.email,
-              google_address:
-                result.instructorProfile.user.google_address || "",
-              phone_number: result.instructorProfile.phone_number || "",
-              plate_number: result.instructorProfile.plate_number || "",
-              city: Array.isArray(result.instructorProfile.city)
-                ? result.instructorProfile.city.map((city) => city)
-                : [],
-              license_number: result.instructorProfile.license_number || "",
-              student_type: result.instructorProfile.student_type || [],
-              payment_type: result.instructorProfile.payment_type || "",
-              hourly_rate: result.instructorProfile.hourly_rate || 0.0,
-              payment_percentage:
-                result.instructorProfile.payment_percentage || 0.0,
-              calendar_id: result.calendar_id || "",
-            });
+            // Handle different possible response structures
+            // Structure 1: Direct response with user object
+            // Structure 2: Response wrapped in instructorProfile
+            const instructorData = result.instructorProfile || result;
+            
+            console.log("instructorData:", instructorData);
+            
+            // Get name - check multiple possible locations
+            let name = "";
+            if (instructorData.name) {
+              name = instructorData.name;
+            } else if (instructorData.user) {
+              if (instructorData.user.first_name || instructorData.user.last_name) {
+                name = `${instructorData.user.first_name || ""} ${instructorData.user.last_name || ""}`.trim();
+              }
+            } else if (instructorData.first_name || instructorData.last_name) {
+              name = `${instructorData.first_name || ""} ${instructorData.last_name || ""}`.trim();
+            }
+            
+            // Get email
+            const email = instructorData.email || instructorData.user?.email || "";
+            
+            // Get google_address
+            const google_address = instructorData.google_address || instructorData.user?.google_address || "";
+            
+            // Get phone_number
+            const phone_number = instructorData.phone || instructorData.phone_number || instructorData.user?.phone || "";
+            
+            // Get plate_number
+            const plate_number = instructorData.plate_number || "";
+            
+            // Get license_number
+            const license_number = instructorData.license_number || "";
+            
+            // Get city
+            const city = Array.isArray(instructorData.city) ? instructorData.city : [];
+            
+            // Get student_type
+            const student_type = Array.isArray(instructorData.student_type) ? instructorData.student_type : [];
+            
+            // Get payment_type
+            const payment_type = instructorData.payment_type || "";
+            
+            // Get hourly_rate (parse string to number)
+            let hourly_rate = 0.0;
+            if (instructorData.hourly_rate) {
+              hourly_rate = typeof instructorData.hourly_rate === 'string' 
+                ? parseFloat(instructorData.hourly_rate) 
+                : parseFloat(instructorData.hourly_rate);
+            }
+            
+            // Get payment_percentage (parse string to number)
+            let payment_percentage = 0.0;
+            if (instructorData.payment_percentage) {
+              payment_percentage = typeof instructorData.payment_percentage === 'string'
+                ? parseFloat(instructorData.payment_percentage)
+                : parseFloat(instructorData.payment_percentage);
+            }
+            
+            // Get calendar_id
+            const calendar_id = result.calendar_id || instructorData.calendar_id || "";
+
+            const formData = {
+              name: name || "",
+              email: email || "",
+              google_address: google_address || "",
+              phone_number: phone_number || "",
+              plate_number: plate_number || "",
+              city: city || [],
+              license_number: license_number || "",
+              student_type: student_type || [],
+              payment_type: payment_type || "",
+              hourly_rate: hourly_rate || 0.0,
+              payment_percentage: payment_percentage || 0.0,
+              calendar_id: calendar_id || "",
+            };
+            
+            console.log("Form data to reset:", formData);
+            console.log("Name value:", name);
+            console.log("Email value:", email);
+            
+            // Reset form with the data - use setTimeout to ensure form is ready
+            setTimeout(() => {
+              reset(formData, { keepDefaultValues: false });
+              
+              // Also set values individually to ensure they're applied
+              setValue("name", name || "", { shouldValidate: false });
+              setValue("email", email || "", { shouldValidate: false });
+              setValue("google_address", google_address || "", { shouldValidate: false });
+              setValue("phone_number", phone_number || "", { shouldValidate: false });
+              setValue("plate_number", plate_number || "", { shouldValidate: false });
+              setValue("city", city || [], { shouldValidate: false });
+              setValue("license_number", license_number || "", { shouldValidate: false });
+              setValue("student_type", student_type || [], { shouldValidate: false });
+              setValue("payment_type", payment_type || "", { shouldValidate: false });
+              setValue("hourly_rate", hourly_rate || 0.0, { shouldValidate: false });
+              setValue("payment_percentage", payment_percentage || 0.0, { shouldValidate: false });
+              setValue("calendar_id", calendar_id || "", { shouldValidate: false });
+            }, 100);
 
             // Set payment type state
-            if (result.instructorProfile.payment_type) {
-              setPaymentType(result.instructorProfile.payment_type);
+            if (payment_type) {
+              setPaymentType(payment_type);
             }
 
-            if (
-              result.instructorProfile.payment_type === "Hourly" &&
-              result.instructorProfile.hourly_rate
-            ) {
-              setHourlyRate(result.instructorProfile.hourly_rate);
-            } else if (
-              result.instructorProfile.payment_type === "Percentage" &&
-              result.instructorProfile.payment_percentage
-            ) {
-              setPaymentPercentage(result.instructorProfile.payment_percentage);
+            if (payment_type === "Hourly" && hourly_rate) {
+              setHourlyRate(hourly_rate);
+            } else if (payment_type === "Percentage" && payment_percentage) {
+              setPaymentPercentage(payment_percentage);
             }
           }
         }

@@ -2,7 +2,7 @@ import axios from "@/utils/axios";
 
 export function fetchProfile() {
   return axios
-    .get("/api/instructor/profile")
+    .get("/instructor/profile")
     .then((response) => response.data)
     .catch((error) => {
       throw error;
@@ -11,7 +11,7 @@ export function fetchProfile() {
 
 export function updateProfile(profileData) {
   return axios
-    .put("/api/instructor/profile", profileData)
+    .put("/instructor/profile", profileData)
     .then((response) => response.data)
     .catch((error) => {
       throw error;
