@@ -115,9 +115,9 @@ export function InstructorDashboard() {
         <Sidebar />
         <div className="flex flex-col">
           <Topbar />
-          <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
+          <main className="flex flex-1 flex-col bg-muted/40 dark:bg-gray-950 gap-4 p-4 lg:gap-6 lg:p-6 transition-colors duration-200">
             <div className="flex items-center">
-              <h1 className="text-xl font-semibold md:text-2xl">
+              <h1 className="text-xl font-semibold md:text-2xl text-gray-900 dark:text-white">
                 Hello, <span className="font-bold">{user?.first_name || 'Instructor'}</span>!
               </h1>
             </div>
@@ -296,22 +296,22 @@ export function InstructorDashboard() {
       <Sidebar />
       <div className="flex flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
+        <main className="flex flex-1 flex-col bg-muted/40 dark:bg-gray-950 gap-4 p-4 lg:gap-6 lg:p-6 transition-colors duration-200">
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-semibold md:text-2xl">
+            <h1 className="text-xl font-semibold md:text-2xl text-gray-900 dark:text-white">
               Hello, <span className="font-bold">{user?.first_name || 'Instructor'}</span>!
             </h1>
             <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-muted-foreground" />
+              <Filter className="h-4 w-4 text-muted-foreground dark:text-gray-400" />
               <Select value={dateFilter} onValueChange={setDateFilter}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[140px] dark:bg-gray-800 dark:border-gray-700 dark:text-white">
                   <SelectValue placeholder="Filter by date" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Time</SelectItem>
-                  <SelectItem value="week">Last Week</SelectItem>
-                  <SelectItem value="month">Last Month</SelectItem>
-                  <SelectItem value="year">Last Year</SelectItem>
+                <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
+                  <SelectItem value="all" className="dark:text-white dark:hover:bg-gray-700">All Time</SelectItem>
+                  <SelectItem value="week" className="dark:text-white dark:hover:bg-gray-700">Last Week</SelectItem>
+                  <SelectItem value="month" className="dark:text-white dark:hover:bg-gray-700">Last Month</SelectItem>
+                  <SelectItem value="year" className="dark:text-white dark:hover:bg-gray-700">Last Year</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -322,79 +322,79 @@ export function InstructorDashboard() {
           )}
 
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
-            <Card x-chunk="dashboard-01-chunk-0" className="h-full">
+            <Card x-chunk="dashboard-01-chunk-0" className="h-full dark:bg-gray-800 dark:border-gray-700">
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg font-semibold">Total BTW Sessions</CardTitle>
-                <CardDescription>Behind the wheel driving sessions</CardDescription>
+                <CardTitle className="text-lg font-semibold dark:text-white">Total BTW Sessions</CardTitle>
+                <CardDescription className="dark:text-gray-400">Behind the wheel driving sessions</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Year</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_driving_sessions || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Year</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_driving_sessions || 0}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Month</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_driving_sessions || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Month</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_driving_sessions || 0}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Week</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_driving_sessions || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Week</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_driving_sessions || 0}</span>
                 </div>
               </CardContent>
               <CardFooter>
-                <Button className="w-full" asChild>
+                <Button className="w-full dark:bg-blue-600 dark:hover:bg-blue-700" asChild>
                   <Link to="/instructor/driving-sessions/create">Create BTW Session</Link>
                 </Button>
               </CardFooter>
             </Card>
             
-            <Card x-chunk="dashboard-01-chunk-1" className="h-full">
+            <Card x-chunk="dashboard-01-chunk-1" className="h-full dark:bg-gray-800 dark:border-gray-700">
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg font-semibold">Total Students</CardTitle>
-                <CardDescription>All registered students</CardDescription>
+                <CardTitle className="text-lg font-semibold dark:text-white">Total Students</CardTitle>
+                <CardDescription className="dark:text-gray-400">All registered students</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Year</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_students || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Year</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_students || 0}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Month</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_students || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Month</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_students || 0}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Week</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_students || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Week</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_students || 0}</span>
                 </div>
               </CardContent>
               <CardFooter>
-                <Button className="w-full" asChild>
+                <Button className="w-full dark:bg-blue-600 dark:hover:bg-blue-700" asChild>
                   <Link to="/instructor/students">View Students</Link>
                 </Button>
               </CardFooter>
             </Card>
             
-            <Card x-chunk="dashboard-01-chunk-2" className="h-full">
+            <Card x-chunk="dashboard-01-chunk-2" className="h-full dark:bg-gray-800 dark:border-gray-700">
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg font-semibold">Total 1on1 Sessions</CardTitle>
-                <CardDescription>One-on-one training sessions</CardDescription>
+                <CardTitle className="text-lg font-semibold dark:text-white">Total 1on1 Sessions</CardTitle>
+                <CardDescription className="dark:text-gray-400">One-on-one training sessions</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Year</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_one_on_one_sessions || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Year</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_one_on_one_sessions || 0}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Month</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_one_on_one_sessions || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Month</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_one_on_one_sessions || 0}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Week</span>
-                  <span className="text-2xl font-bold">{dashboardData.total_one_on_one_sessions || 0}</span>
+                  <span className="text-sm text-muted-foreground dark:text-gray-400">Week</span>
+                  <span className="text-2xl font-bold dark:text-white">{dashboardData.total_one_on_one_sessions || 0}</span>
                 </div>
               </CardContent>
               <CardFooter>
-                <Button className="w-full" asChild>
+                <Button className="w-full dark:bg-blue-600 dark:hover:bg-blue-700" asChild>
                   <Link to="/instructor/one-on-one-sessions/create">Create 1on1 Session</Link>
                 </Button>
               </CardFooter>
@@ -405,17 +405,17 @@ export function InstructorDashboard() {
 
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
             <div className="col-span-4 lg:col-span-2">
-              <Card>
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
                 <CardHeader className="px-7 pb-2">
                   <div className="flex justify-between">
                     <div>
-                      <CardTitle>Your Driving Sessions </CardTitle>
-                      <CardDescription className="hidden lg:block">
+                      <CardTitle className="dark:text-white">Your Driving Sessions </CardTitle>
+                      <CardDescription className="hidden lg:block dark:text-gray-400">
                         Recent driving sessions under you for Drive Well.
                       </CardDescription>
                     </div>
                     <div>
-                      <Button variant="secondary">
+                      <Button variant="secondary" className="dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white">
                         <Link to="/instructor/driving-sessions">
                           <MoveDiagonal className="w-4 h-4" size="icon" />
                         </Link>
@@ -426,23 +426,23 @@ export function InstructorDashboard() {
                 <CardContent>
                   <Table>
                     <TableHeader>
-                      <TableRow>
-                        <TableHead className="hidden sm:table-cell">
+                      <TableRow className="dark:border-gray-700">
+                        <TableHead className="hidden sm:table-cell dark:text-gray-300">
                           Session Date
                         </TableHead>
-                        <TableHead className="hidden sm:table-cell">
+                        <TableHead className="hidden sm:table-cell dark:text-gray-300">
                           Session Time
                         </TableHead>
-                        <TableHead className="text-left">Students</TableHead>
+                        <TableHead className="text-left dark:text-gray-300">Students</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {dashboardData.last_4_driving_sessions.map((session) => (
-                        <TableRow key={session.id} className="bg-secondary/30">
-                          <TableCell className="hidden sm:table-cell">
+                        <TableRow key={session.id} className="bg-secondary/30 dark:bg-gray-700/50 dark:border-gray-700">
+                          <TableCell className="hidden sm:table-cell dark:text-gray-300">
                             {session.session_date}
                           </TableCell>
-                          <TableCell className="hidden sm:table-cell">
+                          <TableCell className="hidden sm:table-cell dark:text-gray-300">
                             {session.session_start_time}
                           </TableCell>
                           <TableCell className="text-center">
@@ -456,25 +456,25 @@ export function InstructorDashboard() {
               </Card>
             </div>
             <div className="col-span-4 lg:col-span-1">
-              <Card>
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
                 <CardHeader>
-                  <CardTitle>Recent Students</CardTitle>
+                  <CardTitle className="dark:text-white">Recent Students</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-8">
                   {dashboardData.recently_added_students.map((student) => (
                     <div key={student.id} className="flex items-center gap-4">
                       <Avatar className="hidden h-9 w-9 sm:flex">
                         <AvatarImage src="/avatars/01.png" alt="Avatar" />
-                        <AvatarFallback>
+                        <AvatarFallback className="dark:bg-gray-700 dark:text-white">
                           {student.first_name.charAt(0)}
                           {student.last_name.charAt(0)}
                         </AvatarFallback>
                       </Avatar>
                       <div className="grid gap-1">
-                        <p className="text-sm font-medium leading-none">
+                        <p className="text-sm font-medium leading-none dark:text-white">
                           {student.first_name} {student.last_name}
                         </p>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-muted-foreground dark:text-gray-400">
                           {student.email}
                         </p>
                       </div>

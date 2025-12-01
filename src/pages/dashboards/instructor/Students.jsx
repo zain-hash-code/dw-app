@@ -1004,13 +1004,13 @@ export function Students() {
       <Sidebar />
       <div className="flex flex-col min-w-0">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-2 md:p-4 lg:gap-6 lg:p-6">
+        <main className="flex flex-1 flex-col bg-muted/40 dark:bg-gray-950 gap-4 p-2 md:p-4 lg:gap-6 lg:p-6 transition-colors duration-200">
           <div className="w-full max-w-full overflow-hidden">
-            <Card className="xl:col-span-2 w-full">
+            <Card className="xl:col-span-2 w-full dark:bg-gray-800 dark:border-gray-700">
               <CardHeader className="flex flex-col gap-4">
                 <div className="grid gap-2">
-                  <CardTitle>Students</CardTitle>
-                  <CardDescription className="hidden md:block">
+                  <CardTitle className="dark:text-white">Students</CardTitle>
+                  <CardDescription className="hidden md:block dark:text-gray-400">
                     Manage students & their details
                   </CardDescription>
                 </div>
@@ -1019,9 +1019,9 @@ export function Students() {
                     placeholder="Search by name or permit number"
                     value={search}
                     onChange={handleSearchChange}
-                    className="w-full md:w-72"
+                    className="w-full md:w-72 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                   />
-                  <Button asChild size="sm" className="w-full md:w-auto md:ml-auto gap-1">
+                  <Button asChild size="sm" className="w-full md:w-auto md:ml-auto gap-1 dark:bg-blue-600 dark:hover:bg-blue-700">
                     <Link to="/instructor/students/create">
                       <BadgePlus className="h-4 w-4 mr-1" />
                       Create Student
