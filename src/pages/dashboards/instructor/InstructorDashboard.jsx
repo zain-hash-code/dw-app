@@ -57,6 +57,7 @@ import Topbar from "@/components/custom/instructor/Topbar";
 import Sidebar from "@/components/custom/instructor/Sidebar";
 import { useEffect, useState } from "react";
 import { fetchDashboardData } from "@/services/instructor/dashboardService";
+import { fetchProfile } from "@/services/instructor/profileService";
 import { Skeleton } from "@/components/ui/skeleton";
 import SignatureAlert from "@/components/custom/dashboard/instructor/SignatureAlert";
 import CalendarWidget from "@/components/custom/dashboard/instructor/CalendarWidget";
@@ -64,6 +65,8 @@ import useUserStore from "@/services/stores/userStore";
 export function InstructorDashboard() {
   const [dashboardData, setDashboardData] = useState({});
   const [loading, setLoading] = useState(true);
+  const [hasSignature, setHasSignature] = useState(false);
+  const [checkingSignature, setCheckingSignature] = useState(true);
   const [user] = useUserStore((state) => [state.user]);
   const [dateFilter, setDateFilter] = useState("all"); // "all", "week", "month", "year"
 
@@ -82,6 +85,25 @@ export function InstructorDashboard() {
     console.log(user);
     getData();
   }, [dateFilter]);
+
+  // Check if instructor has signature
+  useEffect(() => {
+    const checkSignature = async () => {
+      try {
+        setCheckingSignature(true);
+        const profile = await fetchProfile();
+        // Check if signature_path exists and is not empty
+        const signaturePath = profile.signature_path || "";
+        setHasSignature(signaturePath !== "" && signaturePath !== null && signaturePath !== undefined);
+        setCheckingSignature(false);
+      } catch (error) {
+        console.error("Failed to check signature", error);
+        setHasSignature(false);
+        setCheckingSignature(false);
+      }
+    };
+    checkSignature();
+  }, []);
 
   // Calculate filtered counts based on date filter
   const getFilteredCount = (totalCount, dateField) => {
@@ -317,7 +339,7 @@ export function InstructorDashboard() {
             </div>
           </div>
 
-          {dashboardData.instructorProfile?.signature_path == null && (
+          {!checkingSignature && !hasSignature && (
             <SignatureAlert />
           )}
 

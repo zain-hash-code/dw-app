@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Pencil, Trash2, BadgePlus } from "lucide-react";
+import { Pencil, Trash2, BadgePlus, Calendar, Clock, Users, Filter, Info } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ import {
   deleteDrivingSession,
 } from "@/services/instructor/drivingSessionService";
 import { MultiSelect } from "@/components/ui/multi-select";
+import { Separator } from "@/components/ui/separator";
+import { Label } from "@/components/ui/label";
 
 export function DrivingSessions() {
   const navigate = useNavigate();
@@ -322,48 +324,139 @@ export function DrivingSessions() {
       <Sidebar />
       <div className="flex flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-2 sm:p-4 lg:gap-6 lg:p-6">
-          <div className="w-full max-w-full overflow-hidden">
-            <Card className="xl:col-span-2 overflow-hidden">
-              <CardHeader className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-                  <div className="grid gap-2">
-                    <CardTitle className="text-lg sm:text-xl">Your Driving Sessions</CardTitle>
-                    <CardDescription className="text-sm">
-                      Manage your driving sessions & their details
-                    </CardDescription>
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
+          <div className="w-full space-y-6">
+            {/* Header Section */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Calendar className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Driving Sessions</h1>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Manage and track your behind-the-wheel instruction sessions
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Info Card */}
+            <Card className="border-primary/20 bg-primary/5">
+              <CardContent className="p-4">
+                <div className="flex items-start gap-3">
+                  <Info className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium">About Driving Sessions</p>
+                    <p className="text-xs text-muted-foreground">
+                      Driving sessions allow you to schedule behind-the-wheel instruction for multiple students. 
+                      Each session can include multiple student pairs, where one student drives while another observes. 
+                      This maximizes learning opportunities and efficient use of your time.
+                    </p>
                   </div>
                 </div>
-                
-                {/* Mobile: Stack filter and button vertically */}
-                <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-                  <div className="flex-1">
-                    <MultiSelect
-                      options={students}
-                      onValueChange={handleStudentFilterChange}
-                      placeholder="Select students to filter"
-                      defaultValue={selectedStudents}
-                      className="w-full sm:w-[280px]"
-                    />
+              </CardContent>
+            </Card>
+
+            {/* Main Content Card */}
+            <Card className="xl:col-span-2 overflow-hidden shadow-sm">
+              <CardHeader className="space-y-4 pb-4">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+                  <div className="space-y-1">
+                    <CardTitle className="text-xl flex items-center gap-2">
+                      <Users className="h-5 w-5 text-primary" />
+                      Session Overview
+                    </CardTitle>
+                    <CardDescription className="text-sm">
+                      View and manage all your scheduled driving sessions. Filter by students or search by date.
+                    </CardDescription>
                   </div>
-                  <Button asChild size="sm" className="gap-1 w-full sm:w-auto">
+                  <Button asChild size="lg" className="gap-2 w-full sm:w-auto">
                     <Link to="/instructor/driving-sessions/create">
-                      <BadgePlus className="h-4 w-4 mr-1" />
-                      Create Session
+                      <BadgePlus className="h-4 w-4" />
+                      Create New Session
                     </Link>
                   </Button>
                 </div>
+                
+                <Separator />
+                
+                {/* Filter Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Filter className="h-4 w-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">Filter Sessions</Label>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="flex-1">
+                      <MultiSelect
+                        options={students}
+                        onValueChange={handleStudentFilterChange}
+                        placeholder="Filter by students..."
+                        defaultValue={selectedStudents}
+                        className="w-full"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1.5">
+                        Select one or more students to view only sessions they're participating in
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </CardHeader>
-              <CardContent className="p-2 sm:p-6 overflow-x-auto">
-                <div className="min-w-full">
-                  <DataTable
-                    link={`/verifications/`}
-                    columns={columns}
-                    data={data}
-                    loading={loading}
-                    filterColumn="session_date"
-                    showFilter={true}
-                  />
+              
+              <CardContent className="p-4 sm:p-6">
+                <div className="space-y-4">
+                  {data.length === 0 && !loading && (
+                    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                      <div className="p-4 rounded-full bg-muted mb-4">
+                        <Calendar className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                      <h3 className="text-lg font-semibold mb-2">No sessions found</h3>
+                      <p className="text-sm text-muted-foreground max-w-md mb-4">
+                        {selectedStudents.length > 0 
+                          ? "No sessions match your selected filters. Try adjusting your student filter or create a new session."
+                          : "You haven't created any driving sessions yet. Create your first session to get started."}
+                      </p>
+                      {selectedStudents.length === 0 && (
+                        <Button asChild variant="outline" className="gap-2">
+                          <Link to="/instructor/driving-sessions/create">
+                            <BadgePlus className="h-4 w-4" />
+                            Create Your First Session
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  
+                  {data.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-sm text-muted-foreground mb-4">
+                        <span className="flex items-center gap-2">
+                          <Clock className="h-4 w-4" />
+                          Showing {data.length} session{data.length !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <DataTable
+                          link={`/verifications/`}
+                          columns={columns}
+                          data={data}
+                          loading={loading}
+                          filterColumn="session_date"
+                          showFilter={true}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  
+                  {loading && (
+                    <div className="flex items-center justify-center py-12">
+                      <div className="text-center space-y-2">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+                        <p className="text-sm text-muted-foreground">Loading sessions...</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
