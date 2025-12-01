@@ -1,5 +1,6 @@
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import useUserStore from "@/services/stores/userStore";
+import { useTheme, ThemeProvider } from "@/context/ThemeContext";
 
 import {
   CircleUser,
@@ -11,6 +12,8 @@ import {
   TrafficCone,
   UserCog,
   Calendar,
+  Moon,
+  Sun,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -25,10 +28,11 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import Logo from "@/assets/logo.png";
 
-const Topbar = () => {
+const TopbarContent = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useUserStore();
+  const { theme, toggleTheme } = useTheme();
   const logout = useUserStore((state) => state.logout);
   const handleLogout = async () => {
     await logout();
@@ -41,9 +45,9 @@ const Topbar = () => {
       console.error("Navigation error:", error);
     }
   };
+  
   return (
-    <>
-      <header className="flex h-14 items-center gap-4 border-b bg-white px-4 lg:h-[60px] lg:px-6">
+    <header className="flex h-14 items-center gap-4 border-b bg-white dark:bg-gray-900 dark:border-gray-800 px-4 lg:h-[60px] lg:px-6 transition-colors duration-200">
         <Sheet>
           <SheetTrigger asChild>
             <Button
@@ -55,11 +59,11 @@ const Topbar = () => {
               <span className="sr-only">Toggle navigation menu</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="flex flex-col">
+          <SheetContent side="left" className="flex flex-col bg-white dark:bg-gray-900 border-r dark:border-gray-800">
             <nav className="grid gap-2 text-lg font-medium overflow-y-auto max-h-[calc(100vh-4rem)] pr-2">
               <Link
                 to="/instructor/dashboard"
-                className="flex items-center gap-2 font-semibold"
+                className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white"
               >
                 <img src={Logo} className="h-8 w-8" />
                 <h2>Drive Well</h2>
@@ -68,8 +72,8 @@ const Topbar = () => {
                 to="/instructor/dashboard"
                 className={`mx-[-0.65rem] mt-4 flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname === "/instructor/dashboard"
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Home className="h-5 w-5" />
@@ -79,8 +83,8 @@ const Topbar = () => {
                 to="/instructor/students"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname.startsWith("/instructor/students")
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
 
@@ -91,8 +95,8 @@ const Topbar = () => {
                 to="/instructor/calendar"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname.startsWith("/instructor/calendar")
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Calendar className="h-5 w-5" />
@@ -102,8 +106,8 @@ const Topbar = () => {
                 to="/instructor/driving-sessions"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname.startsWith("/instructor/driving-sessions")
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <TrafficCone className="h-5 w-5" />
@@ -115,8 +119,8 @@ const Topbar = () => {
                   location.pathname.startsWith(
                     "/instructor/one-on-one-sessions"
                   )
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <TimerReset className="h-5 w-5" />1 on 1 Sessions
@@ -126,8 +130,8 @@ const Topbar = () => {
                 to="/instructor/documents"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname.startsWith("/instructor/documents")
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <FileStack className="h-5 w-5" />
@@ -137,8 +141,8 @@ const Topbar = () => {
                 to="/instructor/pending-students"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname.startsWith("/instructor/pending-students")
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <UserCog className="h-5 w-5" /> Pending Students
@@ -147,8 +151,8 @@ const Topbar = () => {
                 to="/instructor/signed-contracts"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname.startsWith("/instructor/signed-contracts")
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <FileStack className="h-5 w-5" /> Signed Contracts
@@ -157,8 +161,8 @@ const Topbar = () => {
                 to="/instructor/licenses"
                 className={`mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 transition-all hover:text-foreground ${
                   location.pathname.startsWith("/instructor/licenses")
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-foreground dark:text-white"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <FileStack className="h-5 w-5" /> Licenses
@@ -178,23 +182,45 @@ const Topbar = () => {
             </div>
           </form> */}
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="secondary" size="icon" className="rounded-full">
-              <CircleUser className="h-5 w-5" />
-              <span className="sr-only">Toggle user menu</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleProfile}>Profile</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            className="rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-5 w-5 text-yellow-500" />
+            ) : (
+              <Moon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
+            )}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="secondary" size="icon" className="rounded-full dark:bg-gray-800 dark:hover:bg-gray-700">
+                <CircleUser className="h-5 w-5" />
+                <span className="sr-only">Toggle user menu</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800">
+              <DropdownMenuLabel className="text-gray-900 dark:text-white">My Account</DropdownMenuLabel>
+              <DropdownMenuSeparator className="bg-gray-200 dark:bg-gray-800" />
+              <DropdownMenuItem onClick={handleProfile} className="text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800">Profile</DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-gray-200 dark:bg-gray-800" />
+              <DropdownMenuItem onClick={handleLogout} className="text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800">Logout</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </header>
-    </>
+  );
+};
+
+const Topbar = () => {
+  return (
+    <ThemeProvider>
+      <TopbarContent />
+    </ThemeProvider>
   );
 };
 

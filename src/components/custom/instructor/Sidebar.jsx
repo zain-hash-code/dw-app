@@ -20,10 +20,10 @@ const Sidebar = () => {
 
   return (
     <>
-      <div className="hidden border-r bg-white md:block sticky left-0 inset-y-0    h-screen">
+      <div className="hidden border-r bg-white dark:bg-gray-900 dark:border-gray-800 md:block sticky left-0 inset-y-0 h-screen transition-colors duration-200">
         <div className="flex h-full flex-col gap-2 sticky top-0">
-          <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-            <Link to="/" className="flex items-center gap-2 font-semibold">
+          <div className="flex h-14 items-center border-b dark:border-gray-800 px-4 lg:h-[60px] lg:px-6">
+            <Link to="/" className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
               <img src={Logo} className="h-8 w-8" />
               <h2>Drive Well</h2>
             </Link>
@@ -32,10 +32,10 @@ const Sidebar = () => {
             <nav className="grid items-start px-2 text-sm space-y-1 font-medium lg:px-4">
               <Link
                 to="/instructor/dashboard"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname === "/instructor/dashboard"
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Home className="h-4 w-4" />
@@ -44,10 +44,10 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/calendar"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith("/instructor/calendar")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Calendar className="h-4 w-4" />
@@ -56,10 +56,10 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/students"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith("/instructor/students")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <GraduationCap className="h-4 w-4" /> Students
@@ -67,10 +67,10 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/driving-sessions"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith("/instructor/driving-sessions")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <TrafficCone className="h-4 w-4" />
@@ -79,12 +79,12 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/one-on-one-sessions"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith(
                     "/instructor/one-on-one-sessions"
                   )
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <TimerReset className="h-4 w-4" /> 1 on 1 Sessions
@@ -92,10 +92,10 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/documents"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith("/instructor/documents")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <FileStack className="h-4 w-4" /> Documents
@@ -103,10 +103,10 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/pending-students"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith("/instructor/pending-students")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <UserCog className="h-4 w-4" /> Pending Students
@@ -114,10 +114,10 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/signed-contracts"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith("/instructor/signed-contracts")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <WalletCards className="h-4 w-4" />
@@ -126,10 +126,10 @@ const Sidebar = () => {
 
               <Link
                 to="/instructor/licenses"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary dark:hover:text-blue-400 ${
                   location.pathname.startsWith("/instructor/licenses")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <IdCard className="h-4 w-4" />
