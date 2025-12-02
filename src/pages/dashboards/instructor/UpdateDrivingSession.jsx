@@ -20,6 +20,12 @@ import {
   Workflow,
   Sparkles,
   SaveAll,
+  Calendar as CalendarIconSolid,
+  Clock,
+  Users,
+  UserCheck,
+  Info,
+  ArrowLeft,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -54,6 +60,7 @@ import { cn } from "@/lib/utils";
 import { addMinutes, format, parse } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
 
 const UpdateDrivingSession = () => {
   const navigate = useNavigate();
@@ -544,178 +551,196 @@ const UpdateDrivingSession = () => {
           return (
             <li
               key={index}
-              className="relative grid grid-cols-8 gap-6 items-center justify-center px-4 py-5 hover:bg-gray-50 sm:px-6"
+              className="relative p-4 sm:p-6 border-b last:border-b-0 hover:bg-muted/50 transition-colors"
             >
-              {/* Driver Combobox */}
-              <div className="col-span-4 lg:col-span-2">
-                <Label htmlFor={`driver-${index}`}>Driver</Label>
-                <Popover
-                  open={openDriver[index]}
-                  onOpenChange={(isOpen) =>
-                    setOpenDriver((prev) =>
-                      prev.map((open, i) => (i === index ? isOpen : open))
-                    )
-                  }
-                  className="w-full"
-                >
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={openDriver[index]}
-                      className="w-full justify-between"
-                    >
-                      {driver
-                        ? `${driver.first_name} ${driver.last_name}`
-                        : "Select driver..."}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    side="bottom"
-                    align="left"
-                    className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
-                  >
-                    <Command>
-                      <CommandInput placeholder="Search driver..." />
-                      <CommandEmpty>No driver found.</CommandEmpty>
-                      <CommandGroup>
-                        <CommandList>
-                          {selectedStudents.map((studentId) => {
-                            const student = students.find(
-                              (s) => s.id === studentId
-                            );
-                            return (
-                              <CommandItem
-                                key={studentId}
-                                value={student.first_name}
-                                onSelect={() => {
-                                  setPairs((prev) =>
-                                    prev.map((p, i) => {
-                                      if (i === index) {
-                                        // Preserve all fields including time fields
-                                        return { ...p, driver: studentId };
-                                      }
-                                      return p;
-                                    })
-                                  );
-                                  setOpenDriver((prev) =>
-                                    prev.map((open, i) =>
-                                      i === index ? false : open
-                                    )
-                                  );
-                                }}
-                              >
-                                <Check
-                                  className={cn(
-                                    "mr-2 h-4 w-4",
-                                    pair.driver === studentId
-                                      ? "opacity-100"
-                                      : "opacity-0"
-                                  )}
-                                />
-                                {student.first_name} {student.last_name}
-                              </CommandItem>
-                            );
-                          })}
-                        </CommandList>
-                      </CommandGroup>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
-
-              <div className="col-span-4 lg:col-span-2 justify-center items-center flex flex-col gap-y-2">
-                <Label htmlFor={`driver-${index}`}>Driver's Time</Label>
-                <Badge className="text-sm" variant="secondary">
-                  {pair.drivingTimeFrom} - {pair.drivingTimeTo}
+              <div className="flex items-center gap-2 mb-4">
+                <Badge variant="outline" className="gap-1">
+                  Pair {index + 1}
                 </Badge>
+                <Separator orientation="vertical" className="h-4" />
+                <span className="text-xs text-muted-foreground">
+                  50-minute time slot
+                </span>
               </div>
-
-              {/* Observes Combobox */}
-              <div className="col-span-4 lg:col-span-2">
-                <Label htmlFor={`observer-${index}`}>Observes</Label>
-                <Popover
-                  open={openObserver[index]}
-                  onOpenChange={(isOpen) =>
-                    setOpenObserver((prev) =>
-                      prev.map((open, i) => (i === index ? isOpen : open))
-                    )
-                  }
-                  className="w-full"
-                >
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={openObserver[index]}
-                      className="w-full justify-between"
-                    >
-                      {observer
-                        ? `${observer.first_name} ${observer.last_name}`
-                        : "Select observer..."}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    side="bottom"
-                    align="left"
-                    className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Driver Section */}
+                <div className="space-y-3 p-4 border rounded-lg bg-card">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded bg-primary/10">
+                      <UserCheck className="h-4 w-4 text-primary" />
+                    </div>
+                    <Label className="text-sm font-semibold">Driver</Label>
+                  </div>
+                  <Popover
+                    open={openDriver[index]}
+                    onOpenChange={(isOpen) =>
+                      setOpenDriver((prev) =>
+                        prev.map((open, i) => (i === index ? isOpen : open))
+                      )
+                    }
+                    className="w-full"
                   >
-                    <Command>
-                      <CommandInput placeholder="Search observer..." />
-                      <CommandEmpty>No observer found.</CommandEmpty>
-                      <CommandGroup>
-                        <CommandList>
-                          {selectedStudents.map((studentId) => {
-                            const student = students.find(
-                              (s) => s.id === studentId
-                            );
-                            return (
-                              <CommandItem
-                                key={studentId}
-                                value={student.first_name}
-                                onSelect={() => {
-                                  setPairs((prev) =>
-                                    prev.map((p, i) => {
-                                      if (i === index) {
-                                        // Preserve all fields including time fields
-                                        return { ...p, observer: studentId };
-                                      }
-                                      return p;
-                                    })
-                                  );
-                                  setOpenObserver((prev) =>
-                                    prev.map((open, i) =>
-                                      i === index ? false : open
-                                    )
-                                  );
-                                }}
-                              >
-                                <Check
-                                  className={cn(
-                                    "mr-2 h-4 w-4",
-                                    pair.observer === studentId
-                                      ? "opacity-100"
-                                      : "opacity-0"
-                                  )}
-                                />
-                                {student.first_name} {student.last_name}
-                              </CommandItem>
-                            );
-                          })}
-                        </CommandList>
-                      </CommandGroup>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={openDriver[index]}
+                        className="w-full justify-between h-10"
+                      >
+                        {driver
+                          ? `${driver.first_name} ${driver.last_name}`
+                          : "Select driver..."}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      side="bottom"
+                      align="left"
+                      className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                    >
+                      <Command>
+                        <CommandInput placeholder="Search driver..." />
+                        <CommandEmpty>No driver found.</CommandEmpty>
+                        <CommandGroup>
+                          <CommandList>
+                            {selectedStudents.map((studentId) => {
+                              const student = students.find(
+                                (s) => s.id === studentId
+                              );
+                              return (
+                                <CommandItem
+                                  key={studentId}
+                                  value={student.first_name}
+                                  onSelect={() => {
+                                    setPairs((prev) =>
+                                      prev.map((p, i) => {
+                                        if (i === index) {
+                                          return { ...p, driver: studentId };
+                                        }
+                                        return p;
+                                      })
+                                    );
+                                    setOpenDriver((prev) =>
+                                      prev.map((open, i) =>
+                                        i === index ? false : open
+                                      )
+                                    );
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      pair.driver === studentId
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  {student.first_name} {student.last_name}
+                                </CommandItem>
+                              );
+                            })}
+                          </CommandList>
+                        </CommandGroup>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                  <div className="flex items-center gap-2 pt-2 border-t">
+                    <Clock className="h-3 w-3 text-muted-foreground" />
+                    <Badge variant="secondary" className="text-xs">
+                      {pair.drivingTimeFrom} - {pair.drivingTimeTo}
+                    </Badge>
+                  </div>
+                </div>
 
-              <div className="col-span-4 lg:col-span-2 justify-center items-center flex flex-col gap-y-2">
-                <Label htmlFor={`driver-${index}`}>Observation Time</Label>
-                <Badge className="text-sm" variant="secondary">
-                  {pair.observingTimeFrom} - {pair.observingTimeTo}
-                </Badge>
+                {/* Observer Section */}
+                <div className="space-y-3 p-4 border rounded-lg bg-card">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded bg-secondary/10">
+                      <Users className="h-4 w-4 text-secondary-foreground" />
+                    </div>
+                    <Label className="text-sm font-semibold">Observer</Label>
+                  </div>
+                  <Popover
+                    open={openObserver[index]}
+                    onOpenChange={(isOpen) =>
+                      setOpenObserver((prev) =>
+                        prev.map((open, i) => (i === index ? isOpen : open))
+                      )
+                    }
+                    className="w-full"
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={openObserver[index]}
+                        className="w-full justify-between h-10"
+                      >
+                        {observer
+                          ? `${observer.first_name} ${observer.last_name}`
+                          : "Select observer..."}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      side="bottom"
+                      align="left"
+                      className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                    >
+                      <Command>
+                        <CommandInput placeholder="Search observer..." />
+                        <CommandEmpty>No observer found.</CommandEmpty>
+                        <CommandGroup>
+                          <CommandList>
+                            {selectedStudents.map((studentId) => {
+                              const student = students.find(
+                                (s) => s.id === studentId
+                              );
+                              return (
+                                <CommandItem
+                                  key={studentId}
+                                  value={student.first_name}
+                                  onSelect={() => {
+                                    setPairs((prev) =>
+                                      prev.map((p, i) => {
+                                        if (i === index) {
+                                          return { ...p, observer: studentId };
+                                        }
+                                        return p;
+                                      })
+                                    );
+                                    setOpenObserver((prev) =>
+                                      prev.map((open, i) =>
+                                        i === index ? false : open
+                                      )
+                                    );
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      pair.observer === studentId
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  {student.first_name} {student.last_name}
+                                </CommandItem>
+                              );
+                            })}
+                          </CommandList>
+                        </CommandGroup>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                  <div className="flex items-center gap-2 pt-2 border-t">
+                    <Clock className="h-3 w-3 text-muted-foreground" />
+                    <Badge variant="secondary" className="text-xs">
+                      {pair.observingTimeFrom} - {pair.observingTimeTo}
+                    </Badge>
+                  </div>
+                </div>
               </div>
             </li>
           );
@@ -796,6 +821,34 @@ const UpdateDrivingSession = () => {
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
           <form onSubmit={handleSubmit(onSubmit)} className="w-full space-y-6">
             <div className="w-full space-y-6">
+              {/* Header Section */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => navigate("/instructor/driving-sessions")}
+                    className="h-9 w-9"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <CalendarIconSolid className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                      {isEdit ? "Edit Driving Session" : "Create Driving Session"}
+                    </h1>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {isEdit 
+                        ? "Update session details and student pairings"
+                        : "Schedule a new behind-the-wheel instruction session with multiple students"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {/* Error Messages */}
               {newErrorMessages.length > 0 && (
                 <Alert variant="destructive">
@@ -809,202 +862,78 @@ const UpdateDrivingSession = () => {
                 </Alert>
               )}
 
+              {/* Students Selection Section */}
               <Card className="xl:col-span-2">
-                <CardHeader className="flex pb-2">
-                  <div className="flex items-center justify-between">
-                    <div className="grid gap-2">
-                      <div>
-                        <CardTitle>General Information</CardTitle>
-                      </div>
-                      <CardDescription className="hidden md:block">
-                        Fill in the form below to create a new driving session.
-                      </CardDescription>
-                    </div>
-
-                    <div>
-                      <Button type="submit">
-                        <SaveAll className="w-4 h-4 mr-2" />
-                        Save Session
-                      </Button>
-                    </div>
+                <CardHeader className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2">
+                    <Users className="h-5 w-5 text-primary" />
+                    <CardTitle className="text-lg">Select Students</CardTitle>
                   </div>
+                  <CardDescription>
+                    Choose the students who will participate in this driving session. You need at least 2 students to create pairs.
+                  </CardDescription>
+                  <Separator />
                 </CardHeader>
-                <CardContent>
-                  <div className="mb-4">
-                    {errorMessages.length > 0 && (
-                      <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertTitle>Error</AlertTitle>
-                        <AlertDescription>{errorMessages}</AlertDescription>
-                      </Alert>
-                    )}
-                  </div>
-
-                  <div className="grid md:grid-cols-6 grid-cols-2 gap-4">
-                    {/* Session Date */}
-                    <div className="col-span-2">
-                      <Label htmlFor="session_date">Session Date</Label>
-                      <div>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant={"outline"}
-                              className={cn(
-                                "w-full justify-start text-left font-normal",
-                                !selectedDate && "text-muted-foreground"
-                              )}
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {selectedDate ? (
-                                format(selectedDate, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0">
-                            <Calendar
-                              mode="single"
-                              selected={selectedDate}
-                              onSelect={handleDateChange}
-                              initialFocus
-                            />
-                          </PopoverContent>
-                        </Popover>
-                      </div>
+                <CardContent className="space-y-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="space-y-2 flex-1">
+                      <Label className="text-sm font-medium">Selected Students</Label>
+                      {selectedStudents.length > 0 ? (
+                        <div className="flex items-center gap-2">
+                          {renderSelectedAvatars()}
+                          <span className="text-sm text-muted-foreground">
+                            {selectedStudents.length} student{selectedStudents.length !== 1 ? 's' : ''} selected
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Info className="h-4 w-4" />
+                          <span>No students selected yet</span>
+                        </div>
+                      )}
                     </div>
-
-                    {/* Instructor Combobox */}
-                    <div className="col-span-2">
-                      <Label htmlFor="instructor_id">Instructor</Label>
-                      <Popover
-                        open={openInstructor}
-                        onOpenChange={setOpenInstructor}
-                        className="w-full"
-                      >
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            role="combobox"
-                            aria-expanded={openInstructor}
-                            className="w-full justify-between"
-                            disabled // Disable the field
-                          >
-                            {selectedInstructor
-                              ? instructors.find(
-                                  (instructor) =>
-                                    instructor.id === selectedInstructor
-                                )?.name
-                              : "Select instructor..."}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          side="bottom"
-                          align="left"
-                          className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
-                        >
-                          <Command>
-                            <CommandInput placeholder="Search instructor..." />
-                            <CommandEmpty>No instructor found.</CommandEmpty>
-                            <CommandGroup>
-                              <CommandList>
-                                {instructors.map((instructor) => (
-                                  <CommandItem
-                                    key={instructor.id}
-                                    value={instructor.name || instructor.email}
-                                    onSelect={() => {
-                                      handleInstructorChange(instructor.id);
-                                    }}
-                                  >
-                                    <Check
-                                      className={cn(
-                                        "mr-2 h-4 w-4",
-                                        selectedInstructor === instructor.id
-                                          ? "opacity-100"
-                                          : "opacity-0"
-                                      )}
-                                    />
-                                    <h4>
-                                      {instructor.name || instructor.email || 'Instructor'}
-                                    </h4>
-                                  </CommandItem>
-                                ))}
-                              </CommandList>
-                            </CommandGroup>
-                          </Command>
-                        </PopoverContent>
-                      </Popover>
-                      <input
-                        type="hidden"
-                        {...register("instructor_id")}
-                        value={selectedInstructor}
-                      />
-                    </div>
-
-                    {/* Driving Time From */}
-                    <div className="col-span-2">
-                      <Label htmlFor="drives_time_from">
-                        Session Starts From
-                      </Label>
-                      <Input
-                        type="time"
-                        placeholder="HH:MM"
-                        id="drives_time_from"
-                        required
-                        value={sessionStartTime || ""}
-                        onChange={handleSessionStartTimeChange}
-                      />
-                    </div>
-
-                    {errors.exampleRequired && (
-                      <span>This field is required</span>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="xl:col-span-2">
-                <CardHeader className="flex flex-row justify-between">
-                  <div className="flex items-center justify-between">
-                    <div className="grid gap-2">
-                      <div>
-                        <CardTitle>Students</CardTitle>
-                      </div>
-                      <CardDescription className="hidden md:block">
-                        Pick the students for the driving session.
-                      </CardDescription>
-                    </div>
-                  </div>
-                  <div className="flex flex-row items-center gap-x-4">
-                    {renderSelectedAvatars()}
                     <StudentPicker
                       students={students}
                       selectedStudents={selectedStudents}
                       setSelectedStudents={setSelectedStudents}
                     />
                   </div>
-                </CardHeader>
+                  {selectedStudents.length > 0 && selectedStudents.length < 2 && (
+                    <Alert>
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription className="text-xs">
+                        You need to select at least 2 students to create driving pairs. Add more students to continue.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </CardContent>
               </Card>
 
+              {/* Student Pairings Section */}
               <Card className="xl:col-span-2">
-                <CardHeader className="flex flex-row justify-between items-center">
-                  <div className="grid gap-2">
-                    <div>
-                      <CardTitle>Pairings</CardTitle>
+                <CardHeader className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Workflow className="h-5 w-5 text-primary" />
+                        <CardTitle className="text-lg">Student Pairings</CardTitle>
+                      </div>
+                      <CardDescription>
+                        Generate automatic pairings where one student drives while another observes. Each pair gets a 50-minute time slot.
+                      </CardDescription>
                     </div>
-                    <CardDescription className="hidden md:block">
-                      Generate and manage student pairings for this session
-                    </CardDescription>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={generatePairs}
+                      className="gap-2"
+                      disabled={selectedStudents.length < 2 || !sessionStartTime}
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      Generate Pairings
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={generatePairs}
-                  >
-                    Generate Pairing{" "}
-                    <Sparkles className="w-4 h-4 ml-2 text-black/60" />
-                  </Button>
+                  <Separator />
                 </CardHeader>
                 <CardContent>
                   <ul
