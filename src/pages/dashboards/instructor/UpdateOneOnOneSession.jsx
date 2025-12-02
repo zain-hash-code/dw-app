@@ -233,7 +233,7 @@ const UpdateOneOnOneSession = () => {
         student_id: selectedStudents[0], // Assuming single student selection
         session_start_time: ensureTimeWithSeconds(sessionStartTime), // Convert to HH:mm:ss format
         session_end_time: ensureTimeWithSeconds(sessionEndTime), // Convert to HH:mm:ss format
-        notes: signaturePath || "", // Store signature path in notes for now
+        signature_path: signaturePath || "", // Use signature_path field instead of notes
       };
       console.log('📤 Submitting session data:', sessionData);
 
@@ -315,7 +315,26 @@ const UpdateOneOnOneSession = () => {
   };
 
   const handleSessionStartTimeChange = (e) => {
-    setSessionStartTime(e.target.value);
+    const startTime = e.target.value;
+    setSessionStartTime(startTime);
+    
+    // Automatically set end time to 50 minutes after start time
+    if (startTime) {
+      try {
+        const [hours, minutes] = startTime.split(':').map(Number);
+        const startDate = new Date();
+        startDate.setHours(hours, minutes, 0, 0);
+        
+        // Add 50 minutes
+        const endDate = addMinutes(startDate, 50);
+        
+        // Format as HH:mm
+        const endTimeString = format(endDate, 'HH:mm');
+        setSessionEndTime(endTimeString);
+      } catch (error) {
+        console.error('Error calculating end time:', error);
+      }
+    }
   };
 
   const handleStudentChange = (studentId) => {
