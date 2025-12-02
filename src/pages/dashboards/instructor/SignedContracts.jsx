@@ -186,7 +186,7 @@ export function SignedContracts() {
           variant="link"
           className="p-0 h-auto font-normal text-blue"
           onClick={() =>
-            navigate(`/instructor/students/view/${row.original.student_id}`)
+            navigate(`/instructor/students/view/${row.original.student?.id}`)
           }
         >
           <span className="text-blue">
