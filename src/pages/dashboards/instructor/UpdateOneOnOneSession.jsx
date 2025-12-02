@@ -579,13 +579,8 @@ const UpdateOneOnOneSession = () => {
                                       )}
                                     />
                                     <h4>
-                                      {student.first_name +
-                                        " " +
-                                        student.last_name +
-                                        " - " +
-                                        " (" +
-                                        student.learner_permit_number +
-                                        ")"}
+                                      {student.first_name} {student.last_name}
+                                      {/* {student.learner_permit_number && ` - (${student.learner_permit_number})`} */}
                                     </h4>
                                   </CommandItem>
                                 ))}
