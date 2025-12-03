@@ -38,8 +38,30 @@ export function SignedContracts() {
         setLoading(true);
         const result = await fetchSignedContracts();
         
-        // Django API returns array of contracts
-        const contractsData = Array.isArray(result) ? result : [];
+        // Django API returns object with 'signed' and 'unsigned' arrays
+        // Only show signed contracts on this page
+        let contractsData = [];
+        if (result && typeof result === 'object') {
+          if (result.signed && Array.isArray(result.signed)) {
+            contractsData = result.signed;
+          } else if (result.results && Array.isArray(result.results)) {
+            // Fallback: if results array exists, filter for signed contracts
+            contractsData = result.results.filter(contract => 
+              contract.signed_at !== null && contract.signed_at !== undefined
+            );
+          } else if (Array.isArray(result)) {
+            // Fallback: if it's an array, filter for signed contracts
+            contractsData = result.filter(contract => 
+              contract.signed_at !== null && contract.signed_at !== undefined
+            );
+          }
+        } else if (Array.isArray(result)) {
+          // Filter for signed contracts only
+          contractsData = result.filter(contract => 
+            contract.signed_at !== null && contract.signed_at !== undefined
+          );
+        }
+        
         setFullData(contractsData);
         setData(contractsData);
         setLoading(false);
@@ -143,23 +165,35 @@ export function SignedContracts() {
       const response = await syncContract(contractId);
       
       toast({
-        title: "Success",
-        description: response.message || "Contract synced from DocuSeal successfully.",
+        title: "Sync completed",
+        description: "Contract has been synced successfully.",
       });
       
       // Refresh the contracts list to show updated data
       const result = await fetchSignedContracts();
-      const contractsData = Array.isArray(result) ? result : [];
+      
+      // Only show signed contracts
+      let contractsData = [];
+      if (result && typeof result === 'object') {
+        if (result.signed && Array.isArray(result.signed)) {
+          contractsData = result.signed;
+        } else if (result.results && Array.isArray(result.results)) {
+          contractsData = result.results.filter(contract => 
+            contract.signed_at !== null && contract.signed_at !== undefined
+          );
+        } else if (Array.isArray(result)) {
+          contractsData = result.filter(contract => 
+            contract.signed_at !== null && contract.signed_at !== undefined
+          );
+        }
+      } else if (Array.isArray(result)) {
+        contractsData = result.filter(contract => 
+          contract.signed_at !== null && contract.signed_at !== undefined
+        );
+      }
+      
       setFullData(contractsData);
       setData(contractsData);
-      
-      // If sync returned a download URL, offer to open it
-      // Response format: { message, contract_id, file_path, download_url }
-      if (response.download_url) {
-        if (window.confirm("Contract synced successfully. Would you like to open it now?")) {
-          window.open(response.download_url, "_blank");
-        }
-      }
     } catch (error) {
       console.error("Error syncing contract:", error);
       const errorMessage = error.message || 
