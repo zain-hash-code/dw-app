@@ -52,6 +52,7 @@ const SignatureComponent = ({ onSave, onClear }) => {
               style: { backgroundColor: 'white' }
             }}
             penColor="black"
+            backgroundColor="white"
           />
         </div>
         <div className="mt-2 flex gap-2">
