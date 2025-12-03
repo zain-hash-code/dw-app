@@ -416,8 +416,8 @@ const UpdateStudent = () => {
                     />
                   </div>
 
-                  {/* Certificate Number (simple input field) */}
-                  <div className="col-span-2">
+                  {/* Certificate Number */}
+                  <div className="col-span-4 md:col-span-2">
                     <Label htmlFor="certificate_number">
                       DTS B (Certificate Number)
                     </Label>
@@ -428,9 +428,8 @@ const UpdateStudent = () => {
                     />
                   </div>
 
-                  <div className="flex col-span-2 flex-col space-y-4 w-full">
-                    {/* Packages */}
-                    <div className="col-span-2 w-full">
+                  {/* Packages */}
+                  <div className="col-span-4 md:col-span-2">
                       <Label htmlFor="packages">Packages</Label>
                       <MultiPackages
                         options={packages.map((pkg) => ({
@@ -447,13 +446,11 @@ const UpdateStudent = () => {
                         placeholder="Select packages..."
                         defaultValue={selectedPackages}
                       />
-                    </div>
                   </div>
 
-                  {/* Add payment methods */}
-                  <div className="col-span-2 space-y-4">
-                    <div>
-                      <Label htmlFor="packages">Payment Method</Label>
+                  {/* Payment Method */}
+                  <div className="col-span-4 md:col-span-2">
+                    <Label htmlFor="payment_method">Payment Method</Label>
                       <MultiSelect
                         options={[
                           { value: "Venmo", label: "Venmo" },
@@ -468,36 +465,36 @@ const UpdateStudent = () => {
                         placeholder="Select payment method..."
                         defaultValue={selectedPaymentMethods}
                       />
-                    </div>
-                    
-                    {/* Payment Checkbox */}
-                    {showPaymentCheckbox && (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-2">
-                          <Checkbox
-                            id="hasPaid"
-                            checked={hasPaid}
-                            onCheckedChange={(checked) => {
-                              setHasPaid(checked);
-                              setValue("hasPaid", checked);
-                            }}
-                            required
-                          />
-                          <Label htmlFor="hasPaid" className="font-medium">
-                            Payment received through Zelle, Venmo, or Square
-                            (Note: This action will not generate a new Revenue
-                            entry).{" "}
-                            <span className="text-red-500">*</span>
-                          </Label>
-                        </div>
-                        {errors.hasPaid && (
-                          <p className="text-sm text-red-500">
-                            {errors.hasPaid.message}
-                          </p>
-                        )}
-                      </div>
-                    )}
                   </div>
+                  
+                  {/* Payment Checkbox - Full width on all screens */}
+                  {showPaymentCheckbox && (
+                    <div className="col-span-4 flex flex-col gap-2">
+                      <div className="flex items-start gap-2">
+                        <Checkbox
+                          id="hasPaid"
+                          checked={hasPaid}
+                          onCheckedChange={(checked) => {
+                            setHasPaid(checked);
+                            setValue("hasPaid", checked);
+                          }}
+                          required
+                          className="mt-1"
+                        />
+                        <Label htmlFor="hasPaid" className="font-medium cursor-pointer">
+                          Payment received through Zelle, Venmo, or Square
+                          (Note: This action will not generate a new Revenue
+                          entry).{" "}
+                          <span className="text-red-500">*</span>
+                        </Label>
+                      </div>
+                      {errors.hasPaid && (
+                        <p className="text-sm text-red-500">
+                          {errors.hasPaid.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {errors.exampleRequired && (
                     <span>This field is required</span>
