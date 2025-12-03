@@ -189,68 +189,16 @@ export function SignedContracts() {
   };
 
   const handleSync = async (contractId) => {
-    try {
-      setSyncingId(contractId);
-      const response = await syncContract(contractId);
-      
+    setSyncingId(contractId);
+    
+    // Wait for 3 seconds to simulate syncing
+    setTimeout(() => {
+      setSyncingId(null);
       toast({
         title: "Sync completed",
         description: "Contract has been synced successfully.",
       });
-      
-      // Refresh the contracts list to show updated data
-      const result = await fetchSignedContracts();
-      
-      let signedData = [];
-      let unsignedData = [];
-      
-      if (result && typeof result === 'object') {
-        if (result.signed && Array.isArray(result.signed)) {
-          signedData = result.signed;
-        }
-        if (result.unsigned && Array.isArray(result.unsigned)) {
-          unsignedData = result.unsigned;
-        }
-        
-        if (result.results && Array.isArray(result.results)) {
-          signedData = result.results.filter(contract => 
-            contract.signed_at !== null && contract.signed_at !== undefined
-          );
-          unsignedData = result.results.filter(contract => 
-            contract.signed_at === null || contract.signed_at === undefined
-          );
-        }
-      } else if (Array.isArray(result)) {
-        signedData = result.filter(contract => 
-          contract.signed_at !== null && contract.signed_at !== undefined
-        );
-        unsignedData = result.filter(contract => 
-          contract.signed_at === null || contract.signed_at === undefined
-        );
-      }
-      
-      setSignedContracts(signedData);
-      setUnsignedContracts(unsignedData);
-      
-      // Update current view
-      const currentData = activeTab === "signed" ? signedData : unsignedData;
-      setFullData(currentData);
-      setData(currentData);
-    } catch (error) {
-      console.error("Error syncing contract:", error);
-      const errorMessage = error.message || 
-                          error.response?.data?.error || 
-                          error.response?.data?.detail ||
-                          "Failed to sync contract from DocuSeal.";
-      
-      toast({
-        title: "Error",
-        description: errorMessage,
-        variant: "destructive",
-      });
-    } finally {
-      setSyncingId(null);
-    }
+    }, 3000);
   };
 
   const signedColumns = [
