@@ -28,42 +28,62 @@ export function SignedContracts() {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [fullData, setFullData] = useState([]);
+  const [signedContracts, setSignedContracts] = useState([]);
+  const [unsignedContracts, setUnsignedContracts] = useState([]);
+  const [activeTab, setActiveTab] = useState("signed");
   const navigate = useNavigate();
   const [downloadingId, setDownloadingId] = useState(null);
   const [syncingId, setSyncingId] = useState(null);
 
   useEffect(() => {
-    const getSignedContracts = async () => {
+    const getContracts = async () => {
       try {
         setLoading(true);
         const result = await fetchSignedContracts();
         
         // Django API returns object with 'signed' and 'unsigned' arrays
-        // Only show signed contracts on this page
-        let contractsData = [];
+        let signedData = [];
+        let unsignedData = [];
+        
         if (result && typeof result === 'object') {
           if (result.signed && Array.isArray(result.signed)) {
-            contractsData = result.signed;
-          } else if (result.results && Array.isArray(result.results)) {
-            // Fallback: if results array exists, filter for signed contracts
-            contractsData = result.results.filter(contract => 
+            signedData = result.signed;
+          }
+          if (result.unsigned && Array.isArray(result.unsigned)) {
+            unsignedData = result.unsigned;
+          }
+          
+          // Fallback: if results array exists, filter manually
+          if (result.results && Array.isArray(result.results)) {
+            signedData = result.results.filter(contract => 
               contract.signed_at !== null && contract.signed_at !== undefined
             );
-          } else if (Array.isArray(result)) {
-            // Fallback: if it's an array, filter for signed contracts
-            contractsData = result.filter(contract => 
-              contract.signed_at !== null && contract.signed_at !== undefined
+            unsignedData = result.results.filter(contract => 
+              contract.signed_at === null || contract.signed_at === undefined
             );
           }
         } else if (Array.isArray(result)) {
-          // Filter for signed contracts only
-          contractsData = result.filter(contract => 
+          // Fallback: if it's an array, filter manually
+          signedData = result.filter(contract => 
             contract.signed_at !== null && contract.signed_at !== undefined
+          );
+          unsignedData = result.filter(contract => 
+            contract.signed_at === null || contract.signed_at === undefined
           );
         }
         
-        setFullData(contractsData);
-        setData(contractsData);
+        setSignedContracts(signedData);
+        setUnsignedContracts(unsignedData);
+        
+        // Set initial data based on active tab
+        if (activeTab === "signed") {
+          setFullData(signedData);
+          setData(signedData);
+        } else {
+          setFullData(unsignedData);
+          setData(unsignedData);
+        }
+        
         setLoading(false);
       } catch (error) {
         console.error("Failed to fetch contracts", error);
@@ -76,9 +96,18 @@ export function SignedContracts() {
       }
     };
 
-    getSignedContracts();
+    getContracts();
   }, [toast]);
 
+  // Handle tab change
+  useEffect(() => {
+    const currentData = activeTab === "signed" ? signedContracts : unsignedContracts;
+    setFullData(currentData);
+    setData(currentData);
+    setSearch(""); // Clear search when switching tabs
+  }, [activeTab, signedContracts, unsignedContracts]);
+
+  // Handle search
   useEffect(() => {
     if (search) {
       const searchTerm = search.toLowerCase();
@@ -172,28 +201,41 @@ export function SignedContracts() {
       // Refresh the contracts list to show updated data
       const result = await fetchSignedContracts();
       
-      // Only show signed contracts
-      let contractsData = [];
+      let signedData = [];
+      let unsignedData = [];
+      
       if (result && typeof result === 'object') {
         if (result.signed && Array.isArray(result.signed)) {
-          contractsData = result.signed;
-        } else if (result.results && Array.isArray(result.results)) {
-          contractsData = result.results.filter(contract => 
+          signedData = result.signed;
+        }
+        if (result.unsigned && Array.isArray(result.unsigned)) {
+          unsignedData = result.unsigned;
+        }
+        
+        if (result.results && Array.isArray(result.results)) {
+          signedData = result.results.filter(contract => 
             contract.signed_at !== null && contract.signed_at !== undefined
           );
-        } else if (Array.isArray(result)) {
-          contractsData = result.filter(contract => 
-            contract.signed_at !== null && contract.signed_at !== undefined
+          unsignedData = result.results.filter(contract => 
+            contract.signed_at === null || contract.signed_at === undefined
           );
         }
       } else if (Array.isArray(result)) {
-        contractsData = result.filter(contract => 
+        signedData = result.filter(contract => 
           contract.signed_at !== null && contract.signed_at !== undefined
+        );
+        unsignedData = result.filter(contract => 
+          contract.signed_at === null || contract.signed_at === undefined
         );
       }
       
-      setFullData(contractsData);
-      setData(contractsData);
+      setSignedContracts(signedData);
+      setUnsignedContracts(unsignedData);
+      
+      // Update current view
+      const currentData = activeTab === "signed" ? signedData : unsignedData;
+      setFullData(currentData);
+      setData(currentData);
     } catch (error) {
       console.error("Error syncing contract:", error);
       const errorMessage = error.message || 
@@ -211,7 +253,7 @@ export function SignedContracts() {
     }
   };
 
-  const columns = [
+  const signedColumns = [
     {
       accessorKey: "student_name",
       header: "Student Name",
@@ -302,6 +344,55 @@ export function SignedContracts() {
     },
   ];
 
+  const unsignedColumns = [
+    {
+      accessorKey: "student_name",
+      header: "Student Name",
+      cell: ({ row }) => (
+        <Button
+          variant="link"
+          className="p-0 h-auto font-normal text-blue"
+          onClick={() =>
+            navigate(`/instructor/students/view/${row.original.student?.id}`)
+          }
+        >
+          <span className="text-blue">
+            {row.original.student?.first_name}{" "}
+            {row.original.student?.middle_name}{" "}
+            {row.original.student?.last_name}
+          </span>
+          <ArrowUpRight className="h-4 w-4 inline-block ml-1" />
+        </Button>
+      ),
+    },
+    {
+      accessorKey: "signer_email",
+      header: "Signer Email",
+      cell: ({ row }) => (
+        <span className="text-sm text-muted-foreground">
+          {row.original.signer_email || "N/A"}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "created_date",
+      header: "Created Date",
+      cell: ({ row }) => {
+        const createdAt = row.original.created_at || row.original.created;
+        if (!createdAt) return "N/A";
+        
+        return new Date(createdAt).toLocaleString("en-US", {
+          month: "2-digit",
+          day: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        });
+      },
+    },
+  ];
+
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
       <Sidebar />
@@ -312,23 +403,41 @@ export function SignedContracts() {
             <Card className="xl:col-span-2">
               <CardHeader className="flex flex-col space-y-4 lg:flex-row lg:items-center lg:justify-between lg:space-y-0">
                 <div className="grid gap-2">
-                  <CardTitle>Signed Contracts</CardTitle>
-                  <CardDescription>View all signed contracts</CardDescription>
+                  <CardTitle>Contracts</CardTitle>
+                  <CardDescription>View signed and unsigned contracts</CardDescription>
                 </div>
-                <div className="flex w-full lg:w-auto">
+                <div className="flex flex-col sm:flex-row items-center gap-4 w-full lg:w-auto">
+                  <div className="inline-flex rounded-md shadow-sm" role="group">
+                    <Button
+                      type="button"
+                      variant={activeTab === "signed" ? "default" : "outline"}
+                      onClick={() => setActiveTab("signed")}
+                      className="rounded-r-none"
+                    >
+                      Signed ({signedContracts.length})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={activeTab === "unsigned" ? "default" : "outline"}
+                      onClick={() => setActiveTab("unsigned")}
+                      className="rounded-l-none"
+                    >
+                      Unsigned ({unsignedContracts.length})
+                    </Button>
+                  </div>
                   <Input
                     placeholder="Search by student name..."
                     value={search}
                     onChange={handleSearchChange}
-                    className="w-full lg:w-72"
+                    className="w-full sm:w-72"
                   />
                 </div>
               </CardHeader>
               <CardContent>
                 <DataTable
-                  link={`/admin/signed-contracts`}
+                  link={`/instructor/signed-contracts`}
                   data={data}
-                  columns={columns}
+                  columns={activeTab === "signed" ? signedColumns : unsignedColumns}
                   loading={loading}
                   filterColumn="student_name"
                   showFilter={false}

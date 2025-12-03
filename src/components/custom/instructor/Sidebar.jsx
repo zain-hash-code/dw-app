@@ -121,7 +121,7 @@ const Sidebar = () => {
                 }`}
               >
                 <WalletCards className="h-4 w-4" />
-                Signed Contracts
+                Contracts
               </Link>
 
               <Link
