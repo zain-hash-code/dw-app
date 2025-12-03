@@ -153,7 +153,8 @@ const UpdateOneOnOneSession = () => {
               setValue("student_id", studentId);
             }
             
-            setSignaturePath(result.signature_path || "");
+            // Use signature_view_url for display (presigned S3 URL) or fallback to signature_path
+            setSignaturePath(result.signature_view_url || result.signature_path || "");
           }
         }
         
@@ -632,7 +633,13 @@ const UpdateOneOnOneSession = () => {
                       <div className="flex flex-col justify-start items-start gap-1 col-span-2">
                         <Label>Signature</Label>
                         {signaturePath && (
-                          <img src={signaturePath} alt="Signature" />
+                          <div className="p-4 bg-white dark:bg-gray-100 border border-border rounded-md">
+                            <img 
+                              src={signaturePath} 
+                              alt="Signature" 
+                              className="max-w-full h-auto"
+                            />
+                          </div>
                         )}
                         <div className="mt-4">
                           <SignatureComponent
