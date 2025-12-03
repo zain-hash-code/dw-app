@@ -69,12 +69,49 @@ const calendarStyles = `
   .rbc-calendar {
     font-family: inherit;
     min-height: 750px;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+  
+  .rbc-month-view {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+  
+  .rbc-month-row {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+  
+  .rbc-row {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+  
+  .rbc-row-content {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+  
+  .rbc-row-segment {
+    box-sizing: border-box;
   }
   
   .rbc-header {
     padding: 0.75rem;
     font-weight: 600;
     border-bottom: 1px solid hsl(var(--border));
+    box-sizing: border-box;
   }
   
   .rbc-today {
@@ -175,11 +212,66 @@ const calendarStyles = `
   @media (max-width: 768px) {
     .rbc-calendar {
       min-height: 600px;
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+      box-sizing: border-box !important;
+    }
+    
+    .rbc-month-view {
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+      box-sizing: border-box !important;
+    }
+    
+    .rbc-month-row {
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+      box-sizing: border-box !important;
+    }
+    
+    .rbc-row {
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+      box-sizing: border-box !important;
+      display: flex !important;
+      flex-wrap: nowrap !important;
+    }
+    
+    .rbc-row-content {
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+      box-sizing: border-box !important;
+    }
+    
+    .rbc-row-segment {
+      width: 100% !important;
+      box-sizing: border-box !important;
     }
     
     .rbc-header {
       padding: 0.5rem;
       font-size: 0.75rem;
+      min-width: 0 !important;
+      flex: 1 !important;
+      box-sizing: border-box !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    
+    .rbc-date-cell {
+      padding: 0.25rem;
+      font-size: 0.75rem;
+      box-sizing: border-box !important;
+    }
+    
+    .rbc-day-bg {
+      box-sizing: border-box !important;
     }
     
     .rbc-event {
@@ -200,10 +292,25 @@ const calendarStyles = `
     
     .rbc-time-view {
       height: auto !important;
+      width: 100%;
+      overflow-x: hidden;
     }
 
     .rbc-time-content {
       height: auto !important;
+      width: 100%;
+      overflow-x: hidden;
+    }
+    
+    /* Prevent horizontal scroll */
+    .calendar-container {
+      width: 100%;
+      overflow-x: hidden;
+    }
+    
+    .calendar-container .rbc-calendar {
+      width: 100%;
+      max-width: 100%;
     }
   }
 `;
@@ -232,7 +339,7 @@ const Calendar = () => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 768);
       if (window.innerWidth < 768 && currentView === "month") {
-        setCurrentView("week");
+        setCurrentView("day");
       }
     };
 
@@ -251,17 +358,13 @@ const Calendar = () => {
         start = startOfMonth(date);
         end = endOfMonth(date);
         break;
-      case "week":
-        start = startOfWeek(date, { locale: enUS });
-        end = endOfWeek(date, { locale: enUS });
-        break;
       case "day":
         start = subDays(startOfDay(date), 1);
         end = addDays(endOfDay(date), 1);
         break;
       default:
-        start = startOfWeek(date, { locale: enUS });
-        end = endOfWeek(date, { locale: enUS });
+        start = startOfMonth(date);
+        end = endOfMonth(date);
     }
 
     const result = {
@@ -526,8 +629,6 @@ const Calendar = () => {
       case "PREV":
         if (currentView === "month") {
           newDate = subMonths(currentDate, 1);
-        } else if (currentView === "week") {
-          newDate = subWeeks(currentDate, 1);
         } else if (currentView === "day") {
           newDate = subDays(currentDate, 1);
         }
@@ -535,8 +636,6 @@ const Calendar = () => {
       case "NEXT":
         if (currentView === "month") {
           newDate = addMonths(currentDate, 1);
-        } else if (currentView === "week") {
-          newDate = addWeeks(currentDate, 1);
         } else if (currentView === "day") {
           newDate = addDays(currentDate, 1);
         }
@@ -680,7 +779,6 @@ const Calendar = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="month">Month</SelectItem>
-              <SelectItem value="week">Week</SelectItem>
               <SelectItem value="day">Day</SelectItem>
             </SelectContent>
           </Select>
@@ -713,7 +811,7 @@ const Calendar = () => {
       <Sidebar />
       <div className="flex flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 min-h-0">
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 min-h-0 overflow-x-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold">Calendar & Schedules</h1>
@@ -737,8 +835,8 @@ const Calendar = () => {
                 Click on any event to view details or click on a free time slot to create a new schedule
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-2 sm:p-6 flex-1 flex flex-col">
-              <div className="calendar-container flex-1">
+            <CardContent className="p-2 sm:p-6 flex-1 flex flex-col overflow-x-hidden">
+              <div className="calendar-container flex-1 overflow-x-hidden">
                 <BigCalendar
                   localizer={localizer}
                   events={events}
