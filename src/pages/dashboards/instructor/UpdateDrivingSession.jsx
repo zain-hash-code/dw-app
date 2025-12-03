@@ -822,29 +822,40 @@ const UpdateDrivingSession = () => {
           <form onSubmit={handleSubmit(onSubmit)} className="w-full space-y-6">
             <div className="w-full space-y-6">
               {/* Header Section */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => navigate("/instructor/driving-sessions")}
-                    className="h-9 w-9"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <CalendarIconSolid className="h-6 w-6 text-primary" />
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => navigate("/instructor/driving-sessions")}
+                      className="h-9 w-9"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </Button>
+                    <div className="p-2 rounded-lg bg-primary/10">
+                      <CalendarIconSolid className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                        {isEdit ? "Edit Driving Session" : "Create Driving Session"}
+                      </h1>
+                      <p className="hidden sm:block text-sm text-muted-foreground mt-1">
+                        {isEdit 
+                          ? "Update session details and student pairings"
+                          : "Schedule a new behind-the-wheel instruction session with multiple students"}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                      {isEdit ? "Edit Driving Session" : "Create Driving Session"}
-                    </h1>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {isEdit 
-                        ? "Update session details and student pairings"
-                        : "Schedule a new behind-the-wheel instruction session with multiple students"}
-                    </p>
+                  <div className="flex justify-center sm:justify-end">
+                    <Button 
+                      type="submit" 
+                      disabled={loading}
+                    >
+                      <SaveAll className="w-4 h-4 mr-2" />
+                      Save Session
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -861,6 +872,138 @@ const UpdateDrivingSession = () => {
                   </AlertDescription>
                 </Alert>
               )}
+
+              {/* Session Details Section */}
+              <Card>
+                <CardHeader className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2">
+                    <Clock className="h-5 w-5 text-primary" />
+                    <CardTitle className="text-lg">Session Details</CardTitle>
+                  </div>
+                  <CardDescription>
+                    Set the date, instructor, and start time for the driving session. The start time will be used to calculate time slots for each student pair.
+                  </CardDescription>
+                  <Separator />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    {/* Session Date */}
+                    <div className="space-y-2">
+                      <Label htmlFor="session_date">Session Date</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !selectedDate && "text-muted-foreground"
+                            )}
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={selectedDate}
+                            onSelect={handleDateChange}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    {/* Instructor */}
+                    <div className="space-y-2">
+                      <Label htmlFor="instructor_id">Instructor</Label>
+                      <Popover
+                        open={openInstructor}
+                        onOpenChange={setOpenInstructor}
+                        className="w-full"
+                      >
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={openInstructor}
+                            className="w-full justify-between"
+                            disabled
+                          >
+                            {selectedInstructor
+                              ? instructors.find(
+                                  (instructor) =>
+                                    instructor.id === selectedInstructor
+                                )?.name || instructors.find(
+                                  (instructor) =>
+                                    instructor.id === selectedInstructor
+                                )?.email
+                              : "Select instructor..."}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="bottom"
+                          align="left"
+                          className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                        >
+                          <Command>
+                            <CommandInput placeholder="Search instructor..." />
+                            <CommandEmpty>No instructor found.</CommandEmpty>
+                            <CommandGroup>
+                              <CommandList>
+                                {instructors.map((instructor) => (
+                                  <CommandItem
+                                    key={instructor.id}
+                                    value={instructor.name || instructor.email}
+                                    onSelect={() => {
+                                      handleInstructorChange(instructor.id);
+                                    }}
+                                  >
+                                    <Check
+                                      className={cn(
+                                        "mr-2 h-4 w-4",
+                                        selectedInstructor === instructor.id
+                                          ? "opacity-100"
+                                          : "opacity-0"
+                                      )}
+                                    />
+                                    <h4>
+                                      {instructor.name || instructor.email || 'Instructor'}
+                                    </h4>
+                                  </CommandItem>
+                                ))}
+                              </CommandList>
+                            </CommandGroup>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                      <input
+                        type="hidden"
+                        {...register("instructor_id")}
+                        value={selectedInstructor}
+                      />
+                    </div>
+
+                    {/* Session Start Time */}
+                    <div className="space-y-2">
+                      <Label htmlFor="session_start_time">Session Starts From</Label>
+                      <Input
+                        type="time"
+                        id="session_start_time"
+                        placeholder="HH:MM"
+                        required
+                        value={sessionStartTime || ""}
+                        onChange={handleSessionStartTimeChange}
+                        className="w-full"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Time when the first pair begins
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
 
               {/* Students Selection Section */}
               <Card className="xl:col-span-2">
@@ -938,17 +1081,17 @@ const UpdateDrivingSession = () => {
                 <CardContent>
                   <ul
                     role="list"
-                    className="divide-y divide-gray-100 overflow-hidden bg-white shadow-sm ring-1 ring-gray-900/5 sm:rounded-xl"
+                    className="divide-y divide-border overflow-hidden bg-card shadow-sm ring-1 ring-border sm:rounded-xl"
                   >
                     {pairs.length > 0 ? (
                       renderPairs()
                     ) : (
                       <button
                         type="button"
-                        className="relative block w-full rounded-lg border-2 border-dashed border-gray-300 p-12 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                        className="relative block w-full rounded-lg border-2 border-dashed border-muted-foreground/25 p-12 text-center hover:border-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
                       >
-                        <Workflow className="mx-auto h-12 w-12 text-gray-400 font-normal" />
-                        <span className="mt-2 block text-sm font-normal text-gray-900">
+                        <Workflow className="mx-auto h-12 w-12 text-muted-foreground font-normal" />
+                        <span className="mt-2 block text-sm font-normal text-foreground">
                           Click <strong>"Generate Pairing"</strong> to create
                           student pairs
                         </span>
