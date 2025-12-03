@@ -44,13 +44,14 @@ const SignatureComponent = ({ onSave, onClear }) => {
             Please provide your signature below.
           </DialogDescription>
         </DialogHeader>
-        <div className="border rounded-md w-full h-full">
+        <div className="border rounded-md w-full h-full bg-white dark:bg-gray-100">
           <SignatureCanvas
             ref={sigCanvas}
             canvasProps={{
               className: "signatureCanvas w-full h-max",
             }}
             penColor="black"
+            backgroundColor="white"
           />
         </div>
         <div className="mt-2 flex gap-2">

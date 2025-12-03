@@ -771,16 +771,16 @@ const UpdateDrivingSession = () => {
           {visibleStudents.map((student) => (
             <div
               key={student.id}
-              className="h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white flex items-center justify-center"
+              className="h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600 ring-2 ring-white dark:ring-gray-700 flex items-center justify-center"
             >
-              <span className="text-sm font-semibold text-gray-900">
+              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                 {student.first_name.charAt(0)}
               </span>
             </div>
           ))}
           {extraCount > 0 && (
-            <div className="h-8 w-8 rounded-full bg-gray-200 ring-2 ring-white flex items-center justify-center">
-              <span className="text-sm font-semibold text-gray-900">
+            <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 ring-2 ring-white dark:ring-gray-700 flex items-center justify-center">
+              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                 +{extraCount} more
               </span>
             </div>
