@@ -911,15 +911,15 @@ export function Students() {
             {isContractModalOpen && (
               <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-xs">
                 <div className="fixed inset-0 flex items-center justify-center p-4">
-                  <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl relative overflow-hidden">
+                  <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-900 shadow-2xl relative overflow-hidden">
                     <button
                       onClick={() => setIsContractModalOpen(false)}
-                      className="absolute top-5 right-5 p-2 hover:bg-gray-100 rounded-full transition-colors z-10"
+                      className="absolute top-5 right-5 p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors z-10"
                       title="Close"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        className="h-5 w-5 text-gray-600"
+                        className="h-5 w-5 text-gray-600 dark:text-gray-400"
                         viewBox="0 0 20 20"
                         fill="currentColor"
                       >
@@ -932,8 +932,8 @@ export function Students() {
                     </button>
                     
                     <div className="p-8">
-                      <div className="text-xl font-semibold text-gray-800 flex items-center gap-3 mb-6">
-                        <FileSignature className="w-7 h-7 text-black" />
+                      <div className="text-xl font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-3 mb-6">
+                        <FileSignature className="w-7 h-7 text-black dark:text-white" />
                         Contract Signing
                       </div>
                       
@@ -941,7 +941,7 @@ export function Students() {
                         <div className="space-y-3">
                           <label
                             htmlFor="student-email"
-                            className="text-sm font-semibold text-gray-700 block"
+                            className="text-sm font-semibold text-gray-700 dark:text-gray-300 block"
                           >
                             Student Email
                           </label>
@@ -956,26 +956,26 @@ export function Students() {
                               })
                             }
                             placeholder="Enter student email"
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base"
+                            className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                           />
                         </div>
                         
                         <div className="space-y-3">
-                          <p className="text-sm text-gray-600 leading-relaxed">
+                          <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
                             A new tab has been opened for contract signing. If it didn&apos;t open, you can copy the URL below:
                           </p>
-                          <div className="flex items-center gap-3 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                          <div className="flex items-center gap-3 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
                             <input
                               readOnly
                               value={contractUrl}
-                              className="flex-1 bg-transparent border-none focus:ring-0 text-sm px-2 py-1.5"
+                              className="flex-1 bg-transparent border-none focus:ring-0 text-sm px-2 py-1.5 text-gray-900 dark:text-gray-100"
                             />
                             <button
                               onClick={handleCopyUrl}
                               title="Copy URL"
-                              className="p-2.5 hover:bg-gray-200 transition-colors rounded-lg"
+                              className="p-2.5 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors rounded-lg"
                             >
-                              <Copy className="h-4 w-4 text-gray-600" />
+                              <Copy className="h-4 w-4 text-gray-600 dark:text-gray-400" />
                             </button>
                           </div>
                         </div>
@@ -983,7 +983,7 @@ export function Students() {
                         <button
                           onClick={handleSendEmail}
                           disabled={isSendingEmail}
-                          className="w-full bg-black hover:bg-gray-800 text-white font-medium transition-colors py-3 px-4 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-base"
+                          className="w-full bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 text-white dark:text-black font-medium transition-colors py-3 px-4 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-base"
                         >
                           {isSendingEmail ? (
                             <>
