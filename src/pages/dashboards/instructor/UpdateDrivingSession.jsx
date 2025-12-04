@@ -160,16 +160,58 @@ const UpdateDrivingSession = () => {
               setSelectedStudents(studentIds);
               
               // Convert Django pairs to frontend format
-              setPairs(
-                result.pairs.map((pair) => ({
-                  driver: pair.student1?.id || pair.student1_id,
-                  drivingTimeFrom: pair.start_time || '09:00',
-                  drivingTimeTo: pair.end_time || '10:00',
-                  observer: pair.student2?.id || pair.student2_id,
-                  observingTimeFrom: pair.start_time || '09:00',
-                  observingTimeTo: pair.end_time || '10:00',
-                }))
-              );
+              // Recreate observer times based on the pairing logic
+              const formatTime = (time24) => {
+                if (!time24) return '09:00 AM';
+                try {
+                  const [hours, minutes] = time24.split(':');
+                  const date = new Date();
+                  date.setHours(parseInt(hours), parseInt(minutes), 0);
+                  return format(date, 'hh:mm a');
+                } catch (e) {
+                  return time24;
+                }
+              };
+
+              // Build a map of student driving times
+              const studentDrivingTimes = new Map();
+              result.pairs.forEach((pair) => {
+                const studentId = pair.student1?.id || pair.student1_id;
+                studentDrivingTimes.set(studentId, {
+                  start: pair.start_time,
+                  end: pair.end_time,
+                });
+              });
+
+              // Convert pairs with recreated observer times
+              const convertedPairs = result.pairs.map((pair) => {
+                const driverId = pair.student1?.id || pair.student1_id;
+                const observerId = pair.student2?.id || pair.student2_id;
+                
+                const drivingTimeFrom = formatTime(pair.start_time);
+                const drivingTimeTo = formatTime(pair.end_time);
+                
+                // Try to find when the observer drives (their driving time becomes their observing time)
+                let observingTimeFrom = drivingTimeFrom;
+                let observingTimeTo = drivingTimeTo;
+                
+                if (studentDrivingTimes.has(observerId)) {
+                  const observerDrivingTime = studentDrivingTimes.get(observerId);
+                  observingTimeFrom = formatTime(observerDrivingTime.start);
+                  observingTimeTo = formatTime(observerDrivingTime.end);
+                }
+                
+                return {
+                  driver: driverId,
+                  drivingTimeFrom: drivingTimeFrom,
+                  drivingTimeTo: drivingTimeTo,
+                  observer: observerId,
+                  observingTimeFrom: observingTimeFrom,
+                  observingTimeTo: observingTimeTo,
+                };
+              });
+
+              setPairs(convertedPairs);
             }
           }
         }
