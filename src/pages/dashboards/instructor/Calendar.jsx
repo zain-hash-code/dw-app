@@ -351,8 +351,8 @@ const Calendar = () => {
   const loadingRef = useRef(false);
   const isInitialMount = useRef(true);
   
-  // Track touch/scroll state to prevent accidental selections
-  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
+  // Track if user is scrolling to prevent slot selection during scroll
+  const scrollTimeoutRef = useRef(null);
   const isScrollingRef = useRef(false);
 
   // Handle window resize
@@ -368,64 +368,39 @@ const Calendar = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, [currentView]);
 
-  // Track touch events to detect scrolling
+  // Detect scrolling to prevent slot selection during scroll
   useEffect(() => {
-    const handleTouchStart = (e) => {
-      const touch = e.touches[0];
-      touchStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        time: Date.now()
-      };
-      isScrollingRef.current = false;
-      console.log("👆 Touch start:", touchStartRef.current);
-    };
-
-    const handleTouchMove = (e) => {
-      if (!touchStartRef.current.time) return;
+    const handleScroll = () => {
+      isScrollingRef.current = true;
       
-      const touch = e.touches[0];
-      const deltaX = Math.abs(touch.clientX - touchStartRef.current.x);
-      const deltaY = Math.abs(touch.clientY - touchStartRef.current.y);
-      
-      // If moved more than 20px (increased threshold), consider it a scroll
-      // This allows for small finger movements during taps
-      if (deltaX > 20 || deltaY > 20) {
-        isScrollingRef.current = true;
-        console.log("📜 Scroll detected:", { deltaX, deltaY });
-      }
-    };
-
-    const handleTouchEnd = () => {
-      const touchDuration = Date.now() - touchStartRef.current.time;
-      console.log("👆 Touch end:", { 
-        duration: touchDuration, 
-        wasScrolling: isScrollingRef.current 
-      });
-      
-      // If touch was very quick (< 300ms) and no significant movement, it's likely a tap
-      if (touchDuration < 300 && !isScrollingRef.current) {
-        console.log("✅ Quick tap detected - allowing selection");
-        // Don't set isScrolling to true for quick taps
+      // Clear existing timeout
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
       }
       
-      // Reset after a short delay
-      setTimeout(() => {
+      // Set scrolling to false after scroll stops for 150ms
+      scrollTimeoutRef.current = setTimeout(() => {
         isScrollingRef.current = false;
-        touchStartRef.current = { x: 0, y: 0, time: 0 };
-      }, 50);
+      }, 150);
     };
 
-    document.addEventListener("touchstart", handleTouchStart, { passive: true });
-    document.addEventListener("touchmove", handleTouchMove, { passive: true });
-    document.addEventListener("touchend", handleTouchEnd, { passive: true });
+    // Listen to scroll events on the calendar container
+    const calendarContainer = document.querySelector('.rbc-time-content');
+    if (calendarContainer) {
+      calendarContainer.addEventListener('scroll', handleScroll, { passive: true });
+    }
 
     return () => {
-      document.removeEventListener("touchstart", handleTouchStart);
-      document.removeEventListener("touchmove", handleTouchMove);
-      document.removeEventListener("touchend", handleTouchEnd);
+      if (calendarContainer) {
+        calendarContainer.removeEventListener('scroll', handleScroll);
+      }
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
     };
-  }, []);
+  }, [currentView]);
+
+
 
   // Calculate date range based on current view
   const getDateRange = useCallback((date, view) => {
@@ -646,9 +621,9 @@ const Calendar = () => {
 
     console.log("🖱️ Slot selected:", { start, end, action, box, currentView, isScrolling: isScrollingRef.current });
 
-    // If user was scrolling, ignore the selection
+    // If user is scrolling, ignore the selection
     if (isScrollingRef.current) {
-      console.log("⏭️ Ignoring selection - user was scrolling");
+      console.log("⏭️ Ignoring selection - user is scrolling");
       return;
     }
 
@@ -963,7 +938,6 @@ const Calendar = () => {
                   onSelectEvent={handleSelectEvent}
                   onSelectSlot={handleSelectSlot}
                   selectable={true}
-                  longPressThreshold={0}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
                   components={{ toolbar: CustomToolbar }}
