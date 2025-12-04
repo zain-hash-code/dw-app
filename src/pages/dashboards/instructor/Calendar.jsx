@@ -384,15 +384,30 @@ const Calendar = () => {
       }, 150);
     };
 
-    // Listen to scroll events on the calendar container
-    const calendarContainer = document.querySelector('.rbc-time-content');
-    if (calendarContainer) {
-      calendarContainer.addEventListener('scroll', handleScroll, { passive: true });
+    // Listen to scroll events on both day view and month view containers
+    const timeContent = document.querySelector('.rbc-time-content');
+    const monthView = document.querySelector('.rbc-month-view');
+    const mainContent = document.querySelector('main');
+    
+    if (timeContent) {
+      timeContent.addEventListener('scroll', handleScroll, { passive: true });
+    }
+    if (monthView) {
+      monthView.addEventListener('scroll', handleScroll, { passive: true });
+    }
+    if (mainContent) {
+      mainContent.addEventListener('scroll', handleScroll, { passive: true });
     }
 
     return () => {
-      if (calendarContainer) {
-        calendarContainer.removeEventListener('scroll', handleScroll);
+      if (timeContent) {
+        timeContent.removeEventListener('scroll', handleScroll);
+      }
+      if (monthView) {
+        monthView.removeEventListener('scroll', handleScroll);
+      }
+      if (mainContent) {
+        mainContent.removeEventListener('scroll', handleScroll);
       }
       if (scrollTimeoutRef.current) {
         clearTimeout(scrollTimeoutRef.current);
