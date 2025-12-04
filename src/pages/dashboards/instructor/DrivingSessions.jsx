@@ -175,24 +175,24 @@ export function DrivingSessions() {
         const handleDeleteClick = () => handleDelete(row.original.id);
 
         return (
-          <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
+          <div className="flex flex-col gap-2 w-full md:flex-row md:w-auto md:space-x-2 md:gap-0">
             <Button 
-              size="icon" 
               variant="secondary" 
               onClick={handleEdit}
               title="Edit Session"
-              className="h-8 w-8 md:h-10 md:w-10"
+              className="w-full md:w-10 h-10 md:p-0"
             >
-              <Pencil className="h-3 w-3 md:h-4 md:w-4" />
+              <Pencil className="h-4 w-4 md:mr-0 mr-2" />
+              <span className="md:hidden">Edit Session</span>
             </Button>
             <Button
-              size="icon"
               variant="destructive"
               onClick={handleDeleteClick}
               title="Delete Session"
-              className="h-8 w-8 md:h-10 md:w-10"
+              className="w-full md:w-10 h-10 md:p-0"
             >
-              <Trash2 className="h-3 w-3 md:h-4 md:w-4" />
+              <Trash2 className="h-4 w-4 md:mr-0 mr-2" />
+              <span className="md:hidden">Delete Session</span>
             </Button>
           </div>
         );

@@ -441,10 +441,10 @@ export function Students() {
           : ["N/A"];
 
         return (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-col gap-1 py-1 items-start md:items-center">
             {paymentMethods.map((method, index) => (
-              <Badge key={index} variant="success">
-                {method}
+              <Badge key={index} variant="success" className="whitespace-nowrap">
+                {method.trim()}
               </Badge>
             ))}
           </div>
@@ -496,7 +496,7 @@ export function Students() {
 
         return (
           <>
-            <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
+            <div className="flex flex-wrap gap-2 md:flex-nowrap md:space-x-2 md:gap-0">
               {canSeeDocumentsButton(row.original) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -504,13 +504,13 @@ export function Students() {
                       variant="secondary" 
                       disabled={downloadLoading}
                       title="Student Documents"
-                      className="h-8 px-2 text-xs md:h-auto md:px-4 md:py-2 md:text-sm"
+                      className="h-10 px-3 text-sm md:h-auto md:px-4 md:py-2"
                     >
                       {downloadLoading === row.original.id ? ( // Check specific row
                         <Spinner size={16} className="mx-auto md:size-6" />
                       ) : (
                         <>
-                          <ChevronDown className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
+                          <ChevronDown className="w-4 h-4 mr-2" />
                           <span className="hidden sm:inline">Documents</span>
                           <span className="sm:hidden">Docs</span>
                         </>
@@ -584,9 +584,9 @@ export function Students() {
                 onClick={() =>
                   handleSignContract(row.original.id, row.original.email)
                 }
-                className="h-8 w-8 md:h-10 md:w-10"
+                className="h-10 w-10"
               >
-                <FileSignature className="h-3 w-3 md:h-4 md:w-4 text-white" />
+                <FileSignature className="h-4 w-4 text-white" />
               </Button>
               <SendScheduleButton
                 studentId={row.original.id}
@@ -596,27 +596,27 @@ export function Students() {
                 size="icon" 
                 onClick={handleView}
                 title="View Student"
-                className="h-8 w-8 md:h-10 md:w-10"
+                className="h-10 w-10"
               >
-                <Eye className="h-3 w-3 md:h-4 md:w-4" />
+                <Eye className="h-4 w-4" />
               </Button>
               <Button 
                 size="icon" 
                 variant="secondary" 
                 onClick={handleEdit}
                 title="Edit Student"
-                className="h-8 w-8 md:h-10 md:w-10"
+                className="h-10 w-10"
               >
-                <Pencil className="h-3 w-3 md:h-4 md:w-4" />
+                <Pencil className="h-4 w-4" />
               </Button>
               <Button
                 size="icon"
                 variant="destructive"
                 onClick={handleDeleteClick}
                 title="Delete Student"
-                className="h-8 w-8 md:h-10 md:w-10"
+                className="h-10 w-10"
               >
-                <Trash2 className="h-3 w-3 md:h-4 md:w-4" />
+                <Trash2 className="h-4 w-4" />
               </Button>
             </div>
             {/* One on One PDF */}
