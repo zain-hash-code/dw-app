@@ -148,16 +148,33 @@ const calendarStyles = `
   
   .rbc-day-slot .rbc-time-slot {
     border-top: 1px solid hsl(var(--border) / 0.5);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .rbc-day-slot .rbc-time-slot:hover {
+  .rbc-day-slot .rbc-time-slot:hover,
+  .rbc-day-slot .rbc-time-slot:active {
     background-color: hsl(var(--primary) / 0.1);
-    cursor: pointer;
     transition: background-color 0.2s;
   }
   
-  .rbc-time-slot.rbc-time-slot:hover {
+  .rbc-time-slot.rbc-time-slot:hover,
+  .rbc-time-slot.rbc-time-slot:active {
     background-color: hsl(var(--primary) / 0.1);
+  }
+  
+  /* Mobile touch support */
+  @media (hover: none) and (pointer: coarse) {
+    .rbc-day-slot .rbc-time-slot {
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    
+    .rbc-day-slot .rbc-time-slot:active {
+      background-color: hsl(var(--primary) / 0.2);
+    }
   }
   
   /* Highlight for today */
@@ -333,6 +350,10 @@ const Calendar = () => {
   // Track loading state
   const loadingRef = useRef(false);
   const isInitialMount = useRef(true);
+  
+  // Track touch/scroll state to prevent accidental selections
+  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
+  const isScrollingRef = useRef(false);
 
   // Handle window resize
   useEffect(() => {
@@ -346,6 +367,65 @@ const Calendar = () => {
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, [currentView]);
+
+  // Track touch events to detect scrolling
+  useEffect(() => {
+    const handleTouchStart = (e) => {
+      const touch = e.touches[0];
+      touchStartRef.current = {
+        x: touch.clientX,
+        y: touch.clientY,
+        time: Date.now()
+      };
+      isScrollingRef.current = false;
+      console.log("👆 Touch start:", touchStartRef.current);
+    };
+
+    const handleTouchMove = (e) => {
+      if (!touchStartRef.current.time) return;
+      
+      const touch = e.touches[0];
+      const deltaX = Math.abs(touch.clientX - touchStartRef.current.x);
+      const deltaY = Math.abs(touch.clientY - touchStartRef.current.y);
+      
+      // If moved more than 20px (increased threshold), consider it a scroll
+      // This allows for small finger movements during taps
+      if (deltaX > 20 || deltaY > 20) {
+        isScrollingRef.current = true;
+        console.log("📜 Scroll detected:", { deltaX, deltaY });
+      }
+    };
+
+    const handleTouchEnd = () => {
+      const touchDuration = Date.now() - touchStartRef.current.time;
+      console.log("👆 Touch end:", { 
+        duration: touchDuration, 
+        wasScrolling: isScrollingRef.current 
+      });
+      
+      // If touch was very quick (< 300ms) and no significant movement, it's likely a tap
+      if (touchDuration < 300 && !isScrollingRef.current) {
+        console.log("✅ Quick tap detected - allowing selection");
+        // Don't set isScrolling to true for quick taps
+      }
+      
+      // Reset after a short delay
+      setTimeout(() => {
+        isScrollingRef.current = false;
+        touchStartRef.current = { x: 0, y: 0, time: 0 };
+      }, 50);
+    };
+
+    document.addEventListener("touchstart", handleTouchStart, { passive: true });
+    document.addEventListener("touchmove", handleTouchMove, { passive: true });
+    document.addEventListener("touchend", handleTouchEnd, { passive: true });
+
+    return () => {
+      document.removeEventListener("touchstart", handleTouchStart);
+      document.removeEventListener("touchmove", handleTouchMove);
+      document.removeEventListener("touchend", handleTouchEnd);
+    };
+  }, []);
 
   // Calculate date range based on current view
   const getDateRange = useCallback((date, view) => {
@@ -562,16 +642,43 @@ const Calendar = () => {
 
   // Handle slot selection (clicking on empty time slot or date)
   const handleSelectSlot = (slotInfo) => {
-    const { start, end, action } = slotInfo;
+    const { start, end, action, box } = slotInfo;
 
-    // If in month view and user clicked on a date (not dragging), switch to day view for that date
-    if (currentView === "month" && action === "click") {
+    console.log("🖱️ Slot selected:", { start, end, action, box, currentView, isScrolling: isScrollingRef.current });
+
+    // If user was scrolling, ignore the selection
+    if (isScrollingRef.current) {
+      console.log("⏭️ Ignoring selection - user was scrolling");
+      return;
+    }
+
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    
+    // Check if this is a time slot selection (has specific hours/minutes) vs a date selection (midnight to midnight)
+    const hasSpecificTime = startDate.getHours() !== 0 || startDate.getMinutes() !== 0 || 
+                           endDate.getHours() !== 0 || endDate.getMinutes() !== 0;
+    
+    console.log("⏰ Time check:", { 
+      hasSpecificTime, 
+      startHours: startDate.getHours(), 
+      startMinutes: startDate.getMinutes(),
+      endHours: endDate.getHours(),
+      endMinutes: endDate.getMinutes()
+    });
+
+    // If in month view, switch to day view for that date
+    // Only switch to day view if it's NOT a time slot selection (i.e., it's a date click)
+    if (currentView === "month" && !hasSpecificTime) {
+      console.log("📅 Month view date click detected, switching to day view for:", startDate);
       setCurrentDate(new Date(start));
       setCurrentView("day");
       return;
     }
 
-    // For day/week view, handle time slot selection for creating schedules
+    // For day view (or month view with time selection), handle time slot selection for creating schedules
+    console.log("🕐 Processing time slot selection for schedule creation");
+    
     // Check if the slot is occupied by any event
     const isOccupied = events.some((event) => {
       const eventStart = new Date(event.start);
@@ -589,6 +696,7 @@ const Calendar = () => {
 
     // If slot is occupied, show a toast and don't navigate
     if (isOccupied) {
+      console.log("⚠️ Time slot is occupied");
       toast({
         title: "Time Slot Occupied",
         description: "This time slot is already booked. Please select a free slot.",
@@ -609,6 +717,8 @@ const Calendar = () => {
     // Pass current date and view for return navigation
     const returnDate = format(currentDate, "yyyy-MM-dd");
     const returnView = currentView;
+
+    console.log("✅ Navigating to create schedule with:", { startTimeStr, endTimeStr, returnDate, returnView });
 
     // Navigate to create schedule page with pre-filled times and return parameters
     navigate(`/instructor/calendar/create?start=${encodeURIComponent(startTimeStr)}&end=${encodeURIComponent(endTimeStr)}&returnDate=${returnDate}&returnView=${returnView}`);
@@ -853,6 +963,7 @@ const Calendar = () => {
                   onSelectEvent={handleSelectEvent}
                   onSelectSlot={handleSelectSlot}
                   selectable={true}
+                  longPressThreshold={0}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
                   components={{ toolbar: CustomToolbar }}
