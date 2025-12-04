@@ -657,9 +657,14 @@ const Calendar = () => {
       endMinutes: endDate.getMinutes()
     });
 
-    // If in month view, switch to day view for that date
-    // Only switch to day view if it's NOT a time slot selection (i.e., it's a date click)
+    // Disable date clicking in month view on mobile
     if (currentView === "month" && !hasSpecificTime) {
+      if (isMobile) {
+        console.log("⏭️ Ignoring month view date click on mobile");
+        return;
+      }
+      
+      // Desktop: switch to day view for that date
       console.log("📅 Month view date click detected, switching to day view for:", startDate);
       setCurrentDate(new Date(start));
       setCurrentView("day");
