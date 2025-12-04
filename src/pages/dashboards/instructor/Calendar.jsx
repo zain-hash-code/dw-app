@@ -148,16 +148,33 @@ const calendarStyles = `
   
   .rbc-day-slot .rbc-time-slot {
     border-top: 1px solid hsl(var(--border) / 0.5);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .rbc-day-slot .rbc-time-slot:hover {
+  .rbc-day-slot .rbc-time-slot:hover,
+  .rbc-day-slot .rbc-time-slot:active {
     background-color: hsl(var(--primary) / 0.1);
-    cursor: pointer;
     transition: background-color 0.2s;
   }
   
-  .rbc-time-slot.rbc-time-slot:hover {
+  .rbc-time-slot.rbc-time-slot:hover,
+  .rbc-time-slot.rbc-time-slot:active {
     background-color: hsl(var(--primary) / 0.1);
+  }
+  
+  /* Mobile touch support */
+  @media (hover: none) and (pointer: coarse) {
+    .rbc-day-slot .rbc-time-slot {
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    
+    .rbc-day-slot .rbc-time-slot:active {
+      background-color: hsl(var(--primary) / 0.2);
+    }
   }
   
   /* Highlight for today */
@@ -562,16 +579,37 @@ const Calendar = () => {
 
   // Handle slot selection (clicking on empty time slot or date)
   const handleSelectSlot = (slotInfo) => {
-    const { start, end, action } = slotInfo;
+    const { start, end, action, box } = slotInfo;
 
-    // If in month view and user clicked on a date (not dragging), switch to day view for that date
-    if (currentView === "month" && action === "click") {
+    console.log("🖱️ Slot selected:", { start, end, action, box, currentView });
+
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    
+    // Check if this is a time slot selection (has specific hours/minutes) vs a date selection (midnight to midnight)
+    const hasSpecificTime = startDate.getHours() !== 0 || startDate.getMinutes() !== 0 || 
+                           endDate.getHours() !== 0 || endDate.getMinutes() !== 0;
+    
+    console.log("⏰ Time check:", { 
+      hasSpecificTime, 
+      startHours: startDate.getHours(), 
+      startMinutes: startDate.getMinutes(),
+      endHours: endDate.getHours(),
+      endMinutes: endDate.getMinutes()
+    });
+
+    // If in month view, switch to day view for that date
+    // Only switch to day view if it's NOT a time slot selection (i.e., it's a date click)
+    if (currentView === "month" && !hasSpecificTime) {
+      console.log("📅 Month view date click detected, switching to day view for:", startDate);
       setCurrentDate(new Date(start));
       setCurrentView("day");
       return;
     }
 
-    // For day/week view, handle time slot selection for creating schedules
+    // For day view (or month view with time selection), handle time slot selection for creating schedules
+    console.log("🕐 Processing time slot selection for schedule creation");
+    
     // Check if the slot is occupied by any event
     const isOccupied = events.some((event) => {
       const eventStart = new Date(event.start);
@@ -589,6 +627,7 @@ const Calendar = () => {
 
     // If slot is occupied, show a toast and don't navigate
     if (isOccupied) {
+      console.log("⚠️ Time slot is occupied");
       toast({
         title: "Time Slot Occupied",
         description: "This time slot is already booked. Please select a free slot.",
@@ -609,6 +648,8 @@ const Calendar = () => {
     // Pass current date and view for return navigation
     const returnDate = format(currentDate, "yyyy-MM-dd");
     const returnView = currentView;
+
+    console.log("✅ Navigating to create schedule with:", { startTimeStr, endTimeStr, returnDate, returnView });
 
     // Navigate to create schedule page with pre-filled times and return parameters
     navigate(`/instructor/calendar/create?start=${encodeURIComponent(startTimeStr)}&end=${encodeURIComponent(endTimeStr)}&returnDate=${returnDate}&returnView=${returnView}`);
@@ -853,6 +894,7 @@ const Calendar = () => {
                   onSelectEvent={handleSelectEvent}
                   onSelectSlot={handleSelectSlot}
                   selectable={true}
+                  longPressThreshold={0}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
                   components={{ toolbar: CustomToolbar }}
