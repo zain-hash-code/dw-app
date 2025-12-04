@@ -350,6 +350,10 @@ const Calendar = () => {
   // Track loading state
   const loadingRef = useRef(false);
   const isInitialMount = useRef(true);
+  
+  // Track touch/scroll state to prevent accidental selections
+  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
+  const isScrollingRef = useRef(false);
 
   // Handle window resize
   useEffect(() => {
@@ -363,6 +367,65 @@ const Calendar = () => {
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, [currentView]);
+
+  // Track touch events to detect scrolling
+  useEffect(() => {
+    const handleTouchStart = (e) => {
+      const touch = e.touches[0];
+      touchStartRef.current = {
+        x: touch.clientX,
+        y: touch.clientY,
+        time: Date.now()
+      };
+      isScrollingRef.current = false;
+      console.log("👆 Touch start:", touchStartRef.current);
+    };
+
+    const handleTouchMove = (e) => {
+      if (!touchStartRef.current.time) return;
+      
+      const touch = e.touches[0];
+      const deltaX = Math.abs(touch.clientX - touchStartRef.current.x);
+      const deltaY = Math.abs(touch.clientY - touchStartRef.current.y);
+      
+      // If moved more than 20px (increased threshold), consider it a scroll
+      // This allows for small finger movements during taps
+      if (deltaX > 20 || deltaY > 20) {
+        isScrollingRef.current = true;
+        console.log("📜 Scroll detected:", { deltaX, deltaY });
+      }
+    };
+
+    const handleTouchEnd = () => {
+      const touchDuration = Date.now() - touchStartRef.current.time;
+      console.log("👆 Touch end:", { 
+        duration: touchDuration, 
+        wasScrolling: isScrollingRef.current 
+      });
+      
+      // If touch was very quick (< 300ms) and no significant movement, it's likely a tap
+      if (touchDuration < 300 && !isScrollingRef.current) {
+        console.log("✅ Quick tap detected - allowing selection");
+        // Don't set isScrolling to true for quick taps
+      }
+      
+      // Reset after a short delay
+      setTimeout(() => {
+        isScrollingRef.current = false;
+        touchStartRef.current = { x: 0, y: 0, time: 0 };
+      }, 50);
+    };
+
+    document.addEventListener("touchstart", handleTouchStart, { passive: true });
+    document.addEventListener("touchmove", handleTouchMove, { passive: true });
+    document.addEventListener("touchend", handleTouchEnd, { passive: true });
+
+    return () => {
+      document.removeEventListener("touchstart", handleTouchStart);
+      document.removeEventListener("touchmove", handleTouchMove);
+      document.removeEventListener("touchend", handleTouchEnd);
+    };
+  }, []);
 
   // Calculate date range based on current view
   const getDateRange = useCallback((date, view) => {
@@ -581,7 +644,13 @@ const Calendar = () => {
   const handleSelectSlot = (slotInfo) => {
     const { start, end, action, box } = slotInfo;
 
-    console.log("🖱️ Slot selected:", { start, end, action, box, currentView });
+    console.log("🖱️ Slot selected:", { start, end, action, box, currentView, isScrolling: isScrollingRef.current });
+
+    // If user was scrolling, ignore the selection
+    if (isScrollingRef.current) {
+      console.log("⏭️ Ignoring selection - user was scrolling");
+      return;
+    }
 
     const startDate = new Date(start);
     const endDate = new Date(end);
