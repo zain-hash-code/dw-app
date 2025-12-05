@@ -88,7 +88,7 @@ const Topbar = () => {
                 className="mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 text-muted-foreground hover:text-foreground"
               >
                 <TrafficCone className="h-5 w-5" />
-                Driving Sessions (BTW)
+                Behind the Wheel (BTW)
               </Link>
               <Link
                 to="/admin/one-on-one-sessions"

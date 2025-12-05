@@ -334,9 +334,9 @@ export function ViewStudent() {
             <Card className="xl:col-span-2">
               <CardHeader className="flex flex-row justify-between items-center">
                 <div className="grid gap-2">
-                  <CardTitle>Driving Sessions</CardTitle>
+                  <CardTitle>Behind the Wheel (BTW) Sessions</CardTitle>
                   <CardDescription>
-                    View driving sessions involving the student
+                    View behind the wheel sessions involving the student
                   </CardDescription>
                 </div>
               </CardHeader>

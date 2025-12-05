@@ -74,7 +74,7 @@ const Sidebar = () => {
                 }`}
               >
                 <TrafficCone className="h-4 w-4" />
-                Driving Sessions (BTW)
+                Behind the Wheel (BTW)
               </Link>
 
               <Link

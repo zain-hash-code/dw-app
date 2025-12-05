@@ -75,12 +75,19 @@ const UpdateStudent = () => {
     first_name: z
       .string()
       .min(2, { message: "First name must be at least 2 characters." }),
+    middle_name: z.string().optional(),
     last_name: z
       .string()
       .min(2, { message: "Last name must be at least 2 characters." }),
     email: z.string().email({ message: "Invalid email address." }).optional(),
     phone: z.string().optional(),
     date_of_birth: z.string().optional(),
+    permit_number: z.string().optional(),
+    permit_issue_date: z.string().optional(),
+    permit_expiration_date: z.string().optional(),
+    city: z.string().optional(),
+    zip_code: z.string().optional(),
+    guardian_name: z.string().optional(),
     certificate_number: z.string().optional(),
     status: z.string().optional(),
     hasPaid: z.boolean().optional(),
@@ -97,10 +104,17 @@ const UpdateStudent = () => {
     resolver: zodResolver(formSchema),
     defaultValues: {
       first_name: "",
+      middle_name: "",
       last_name: "",
       email: "",
       phone: "",
       date_of_birth: "",
+      permit_number: "",
+      permit_issue_date: "",
+      permit_expiration_date: "",
+      city: "",
+      zip_code: "",
+      guardian_name: "",
       certificate_number: "",
       status: "Active",
     },
@@ -128,18 +142,30 @@ const UpdateStudent = () => {
           
           reset({
             first_name: studentData.first_name || "",
+            middle_name: studentData.middle_name || "",
             last_name: studentData.last_name || "",
             email: studentData.email || "",
             phone: studentData.phone || "",
             date_of_birth: studentData.date_of_birth || "",
+            permit_number: studentData.permit_number || "",
+            permit_issue_date: studentData.permit_issue_date || "",
+            permit_expiration_date: studentData.permit_expiration_date || "",
+            city: studentData.city || "",
+            zip_code: studentData.zip_code || "",
+            guardian_name: studentData.guardian_name || "",
             certificate_number: studentData.certificate_number || "",
             status: studentData.status || "Active",
           });
           
           // Handle packages from Django API structure
           if (studentData.packages && studentData.packages.length > 0) {
-            setSelectedPackages(studentData.packages.map((pkg) => pkg.id));
-            setInitialPackages(studentData.packages.map((pkg) => pkg.id));
+            setSelectedPackages(studentData.packages.map((pkg) => pkg.package_type));
+            setInitialPackages(studentData.packages.map((pkg) => pkg.package_type));
+          }
+          
+          // Handle payment methods
+          if (studentData.payment_methods && studentData.payment_methods.length > 0) {
+            setSelectedPaymentMethods(studentData.payment_methods);
           }
         }
       } catch (error) {
@@ -186,6 +212,11 @@ const UpdateStudent = () => {
       });
       
       data.packages = packagesData;
+      
+      // Add payment methods
+      if (selectedPaymentMethods && selectedPaymentMethods.length > 0) {
+        data.payment_methods = selectedPaymentMethods;
+      }
       
       // Add hasPaid to data if checkbox is shown
       if (showPaymentCheckbox) {
@@ -324,25 +355,24 @@ const UpdateStudent = () => {
                   </div>
                   {/* Learner Permit Number */}
                   <div className="col-span-4 md:col-span-2">
-                    <Label htmlFor="learner_permit_number">
+                    <Label htmlFor="permit_number">
                       Learner's Permit Number *
                     </Label>
                     <Input
-                      {...register("learner_permit_number")}
+                      {...register("permit_number")}
                       placeholder="Learner's Permit Number"
-                      // required
-                      id="learner_permit_number"
+                      id="permit_number"
                     />
                   </div>
 
                   {/* Issue Date */}
                   <div className="col-span-4 md:col-span-2">
-                    <Label htmlFor="phone">Permit Issue Date</Label>
+                    <Label htmlFor="permit_issue_date">Permit Issue Date</Label>
                     <Input
-                      {...register("issue_date")}
+                      {...register("permit_issue_date")}
                       type="date"
                       placeholder="Issue Date"
-                      id="issue_date"
+                      id="permit_issue_date"
                     />
                   </div>
 

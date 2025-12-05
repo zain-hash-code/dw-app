@@ -111,7 +111,7 @@ const TopbarContent = () => {
                 }`}
               >
                 <TrafficCone className="h-5 w-5" />
-                Driving Sessions (BTW)
+                Behind the Wheel (BTW)
               </Link>
               <Link
                 to="/instructor/one-on-one-sessions"
