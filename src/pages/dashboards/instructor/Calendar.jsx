@@ -717,11 +717,7 @@ const Calendar = () => {
 
   //   // Navigate to create schedule page with pre-filled times and return parameters
   //   navigate(`/instructor/calendar/create?start=${encodeURIComponent(startTimeStr)}&end=${encodeURIComponent(endTimeStr)}&returnDate=${returnDate}&returnView=${returnView}`);
-  // };
-
-
-
-
+  };
 
   // Handle navigation
   const handleNavigate = (action) => {
