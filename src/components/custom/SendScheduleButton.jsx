@@ -121,22 +121,22 @@ function SendScheduleButton({ studentId, role = "admin", variant = "button" }) {
 
   return (
     <Button
-      size="sm"
+      size="icon"
       onClick={handleSend}
       disabled={loading}
       variant="outline"
-      className="gap-1 h-8 w-8 p-0 md:h-auto md:w-auto md:gap-2 md:px-3 md:py-2"
+      className="h-10 w-10 md:h-auto md:w-auto md:px-3 md:py-2"
       title="Send Student Schedule"
     >
       {loading ? (
         <>
-          <Loader2 className="h-3 w-3 md:h-4 md:w-4 animate-spin" />
-          <span className="hidden md:inline">Sending...</span>
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span className="hidden md:inline md:ml-2">Sending...</span>
         </>
       ) : (
         <>
-          <Calendar className="h-3 w-3 md:h-4 md:w-4" />
-          <span className="hidden md:inline">Send Schedule</span>
+          <Calendar className="h-4 w-4" />
+          <span className="hidden md:inline md:ml-2">Send Schedule</span>
         </>
       )}
     </Button>
