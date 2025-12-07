@@ -350,18 +350,6 @@ const Calendar = () => {
   // Track loading state
   const loadingRef = useRef(false);
   const isInitialMount = useRef(true);
-  
-  // Track if user is scrolling to prevent slot selection during scroll
-  const scrollTimeoutRef = useRef(null);
-  const isScrollingRef = useRef(false);
-  
-  // Track long press for mobile month view
-  const longPressTimerRef = useRef(null);
-  const longPressStartRef = useRef(null);
-  const isLongPressRef = useRef(false);
-  
-  // Track valid selection - only set when long press completes on mobile month view
-  const [validMobileSelection, setValidMobileSelection] = useState(null);
 
   // Handle window resize
   useEffect(() => {
@@ -376,166 +364,9 @@ const Calendar = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, [currentView]);
 
-  // Detect scrolling to prevent slot selection during scroll
-  useEffect(() => {
-    const handleScroll = () => {
-      isScrollingRef.current = true;
-      
-      // Clear existing timeout
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-      
-      // Set scrolling to false after scroll stops for 150ms
-      scrollTimeoutRef.current = setTimeout(() => {
-        isScrollingRef.current = false;
-      }, 150);
-    };
 
-    // Listen to scroll events on both day view and month view containers
-    const timeContent = document.querySelector('.rbc-time-content');
-    const monthView = document.querySelector('.rbc-month-view');
-    const mainContent = document.querySelector('main');
-    
-    if (timeContent) {
-      timeContent.addEventListener('scroll', handleScroll, { passive: true });
-    }
-    if (monthView) {
-      monthView.addEventListener('scroll', handleScroll, { passive: true });
-    }
-    if (mainContent) {
-      mainContent.addEventListener('scroll', handleScroll, { passive: true });
-    }
 
-    return () => {
-      if (timeContent) {
-        timeContent.removeEventListener('scroll', handleScroll);
-      }
-      if (monthView) {
-        monthView.removeEventListener('scroll', handleScroll);
-      }
-      if (mainContent) {
-        mainContent.removeEventListener('scroll', handleScroll);
-      }
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-    };
-  }, [currentView]);
 
-  // Handle long press for mobile month view - custom implementation since selectable is disabled
-  useEffect(() => {
-    if (!isMobile || currentView !== 'month') return;
-
-    let touchedDateCell = null;
-
-    const handleTouchStart = (e) => {
-      // Clear any existing timer
-      if (longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current);
-      }
-      
-      // Reset valid selection
-      setValidMobileSelection(null);
-      isLongPressRef.current = false;
-      isScrollingRef.current = false;
-      
-      // Find the date cell that was touched
-      const target = e.target;
-      const dateCell = target.closest('.rbc-date-cell');
-      const dayBg = target.closest('.rbc-day-bg');
-      
-      if (dateCell || dayBg) {
-        touchedDateCell = dateCell || dayBg;
-        
-        longPressStartRef.current = {
-          x: e.touches[0].clientX,
-          y: e.touches[0].clientY,
-          time: Date.now()
-        };
-        
-        // Start long press timer (500ms)
-        longPressTimerRef.current = setTimeout(() => {
-          if (!isScrollingRef.current && touchedDateCell) {
-            isLongPressRef.current = true;
-            console.log("✅ Long press activated on date cell");
-            
-            // Find the date from the cell
-            let clickedDate = null;
-            
-            // Try to get date from rbc-date-cell
-            if (dateCell) {
-              const dateButton = dateCell.querySelector('.rbc-button-link');
-              if (dateButton) {
-                const dayNumber = parseInt(dateButton.textContent, 10);
-                if (!isNaN(dayNumber)) {
-                  clickedDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), dayNumber);
-                }
-              }
-            }
-            
-            // If we found a valid date, set it and switch to day view
-            if (clickedDate) {
-              console.log("📅 Long press complete, switching to day view for:", clickedDate);
-              setCurrentDate(clickedDate);
-              setCurrentView("day");
-            }
-          }
-        }, 500);
-      }
-    };
-
-    const handleTouchMove = (e) => {
-      if (!longPressStartRef.current) return;
-      
-      const touch = e.touches[0];
-      const deltaX = Math.abs(touch.clientX - longPressStartRef.current.x);
-      const deltaY = Math.abs(touch.clientY - longPressStartRef.current.y);
-      
-      // If moved more than 5px, it's a scroll - cancel long press
-      if (deltaX > 5 || deltaY > 5) {
-        isScrollingRef.current = true;
-        if (longPressTimerRef.current) {
-          clearTimeout(longPressTimerRef.current);
-        }
-        isLongPressRef.current = false;
-        touchedDateCell = null;
-        setValidMobileSelection(null);
-      }
-    };
-
-    const handleTouchEnd = () => {
-      if (longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current);
-      }
-      
-      touchedDateCell = null;
-      
-      setTimeout(() => {
-        isScrollingRef.current = false;
-        isLongPressRef.current = false;
-        longPressStartRef.current = null;
-      }, 100);
-    };
-
-    const calendar = document.querySelector('.rbc-calendar');
-    if (calendar) {
-      calendar.addEventListener('touchstart', handleTouchStart, { passive: true });
-      calendar.addEventListener('touchmove', handleTouchMove, { passive: true });
-      calendar.addEventListener('touchend', handleTouchEnd, { passive: true });
-    }
-
-    return () => {
-      if (calendar) {
-        calendar.removeEventListener('touchstart', handleTouchStart);
-        calendar.removeEventListener('touchmove', handleTouchMove);
-        calendar.removeEventListener('touchend', handleTouchEnd);
-      }
-      if (longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current);
-      }
-    };
-  }, [isMobile, currentView, currentDate]);
 
 
 
@@ -843,8 +674,14 @@ const Calendar = () => {
 
 
 
-// Handle slot selection (clicking on empty time slot or date)
+// Handle slot selection (clicking on empty time slot or date) - DESKTOP ONLY
 const handleSelectSlot = (slotInfo) => {
+  // CRITICAL: This function should never be called on mobile, but adding safeguard
+  if (isMobile) {
+    console.log("⛔ handleSelectSlot called on mobile - blocking");
+    return;
+  }
+
   const { start, end, action, box } = slotInfo;
   
   console.log("🖱️ Slot selected:", { 
@@ -852,30 +689,16 @@ const handleSelectSlot = (slotInfo) => {
     end, 
     action, 
     box, 
-    currentView, 
-    isScrolling: isScrollingRef.current,
-    isMobile
+    currentView
   });
 
-  // CRITICAL: Block ALL selections in mobile month view - long press handler manages this separately
-  if (isMobile && currentView === 'month') {
-    console.log("⏭️ Blocking selection in mobile month view - use long press instead");
-    return;
-  }
-
-  // CRITICAL FIX: If user is scrolling, ignore the selection
-  if (isScrollingRef.current) {
-    console.log("⏭️ Ignoring selection - user is scrolling");
-    return;
-  }
-
-  // CRITICAL FIX: Ignore if action is 'click' but box is undefined (indicates a drag/scroll event)
+  // Ignore if action is 'click' but box is undefined (indicates a drag/scroll event)
   if (action === 'click' && !box) {
-    console.log("⏭️ Ignoring selection - invalid click event (likely from scroll)");
+    console.log("⏭️ Ignoring selection - invalid click event");
     return;
   }
 
-  // CRITICAL FIX: Ignore if action is 'select' (drag selection) in month view
+  // Ignore drag selection in month view
   if (currentView === 'month' && action === 'select') {
     console.log("⏭️ Ignoring drag selection in month view");
     return;
@@ -899,18 +722,8 @@ const handleSelectSlot = (slotInfo) => {
     endMinutes: endDate.getMinutes(),
   });
 
-  // Handle month view date selection
+  // Handle month view date selection (desktop only - mobile is disabled)
   if (currentView === "month" && !hasSpecificTime) {
-    if (isMobile) {
-      // On mobile, require long press (0.5 second hold)
-      if (!isLongPressRef.current) {
-        console.log("⏭️ Ignoring month view date click on mobile - long press required");
-        return;
-      }
-      console.log("✅ Long press detected on mobile, switching to day view");
-    }
-
-    // Desktop or mobile with long press: switch to day view for that date
     console.log("📅 Month view date click detected, switching to day view for:", startDate);
     setCurrentDate(new Date(start));
     setCurrentView("day");
@@ -1216,6 +1029,7 @@ const handleSelectSlot = (slotInfo) => {
                   onNavigate={handleNavigate}
                   onSelectEvent={handleSelectEvent}
                   onSelectSlot={isMobile ? undefined : handleSelectSlot}
+                  onDrillDown={isMobile ? () => {} : undefined}
                   selectable={!isMobile}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
