@@ -354,6 +354,11 @@ const Calendar = () => {
   // Track if user is scrolling to prevent slot selection during scroll
   const scrollTimeoutRef = useRef(null);
   const isScrollingRef = useRef(false);
+  
+  // Track long press for mobile month view
+  const longPressTimerRef = useRef(null);
+  const longPressStartRef = useRef(null);
+  const isLongPressRef = useRef(false);
 
   // Handle window resize
   useEffect(() => {
@@ -414,6 +419,76 @@ const Calendar = () => {
       }
     };
   }, [currentView]);
+
+  // Handle long press for mobile month view
+  useEffect(() => {
+    if (!isMobile || currentView !== 'month') return;
+
+    const handleTouchStart = (e) => {
+      // Clear any existing timer
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+      }
+      
+      isLongPressRef.current = false;
+      longPressStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+        time: Date.now()
+      };
+      
+      // Start long press timer (500ms)
+      longPressTimerRef.current = setTimeout(() => {
+        isLongPressRef.current = true;
+      }, 500);
+    };
+
+    const handleTouchMove = (e) => {
+      if (!longPressStartRef.current) return;
+      
+      const touch = e.touches[0];
+      const deltaX = Math.abs(touch.clientX - longPressStartRef.current.x);
+      const deltaY = Math.abs(touch.clientY - longPressStartRef.current.y);
+      
+      // If moved more than 10px, cancel long press
+      if (deltaX > 10 || deltaY > 10) {
+        if (longPressTimerRef.current) {
+          clearTimeout(longPressTimerRef.current);
+        }
+        isLongPressRef.current = false;
+      }
+    };
+
+    const handleTouchEnd = () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+      }
+      
+      // Reset after a short delay
+      setTimeout(() => {
+        isLongPressRef.current = false;
+        longPressStartRef.current = null;
+      }, 100);
+    };
+
+    const calendar = document.querySelector('.rbc-calendar');
+    if (calendar) {
+      calendar.addEventListener('touchstart', handleTouchStart, { passive: true });
+      calendar.addEventListener('touchmove', handleTouchMove, { passive: true });
+      calendar.addEventListener('touchend', handleTouchEnd, { passive: true });
+    }
+
+    return () => {
+      if (calendar) {
+        calendar.removeEventListener('touchstart', handleTouchStart);
+        calendar.removeEventListener('touchmove', handleTouchMove);
+        calendar.removeEventListener('touchend', handleTouchEnd);
+      }
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, [isMobile, currentView]);
 
 
 
@@ -770,14 +845,18 @@ const handleSelectSlot = (slotInfo) => {
     endMinutes: endDate.getMinutes(),
   });
 
-  // Disable date clicking in month view on mobile
+  // Handle month view date selection
   if (currentView === "month" && !hasSpecificTime) {
     if (isMobile) {
-      console.log("⏭️ Ignoring month view date click on mobile");
-      return;
+      // On mobile, require long press (0.5 second hold)
+      if (!isLongPressRef.current) {
+        console.log("⏭️ Ignoring month view date click on mobile - long press required");
+        return;
+      }
+      console.log("✅ Long press detected on mobile, switching to day view");
     }
 
-    // Desktop: switch to day view for that date
+    // Desktop or mobile with long press: switch to day view for that date
     console.log("📅 Month view date click detected, switching to day view for:", startDate);
     setCurrentDate(new Date(start));
     setCurrentView("day");
