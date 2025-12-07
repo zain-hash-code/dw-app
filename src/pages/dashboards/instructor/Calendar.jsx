@@ -1029,8 +1029,9 @@ const handleSelectSlot = (slotInfo) => {
                   onNavigate={handleNavigate}
                   onSelectEvent={handleSelectEvent}
                   onSelectSlot={isMobile ? undefined : handleSelectSlot}
-                  onDrillDown={isMobile ? () => {} : undefined}
+                  onDrillDown={isMobile ? (date) => { console.log("⛔ Drill down blocked on mobile"); return false; } : undefined}
                   selectable={!isMobile}
+                  drilldownView={isMobile ? null : "day"}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
                   components={{ toolbar: CustomToolbar }}
