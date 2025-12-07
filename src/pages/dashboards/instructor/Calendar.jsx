@@ -1215,8 +1215,8 @@ const handleSelectSlot = (slotInfo) => {
                   date={currentDate}
                   onNavigate={handleNavigate}
                   onSelectEvent={handleSelectEvent}
-                  onSelectSlot={handleSelectSlot}
-                  selectable={!(isMobile && currentView === 'month')}
+                  onSelectSlot={isMobile ? undefined : handleSelectSlot}
+                  selectable={!isMobile}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
                   components={{ toolbar: CustomToolbar }}
