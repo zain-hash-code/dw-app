@@ -431,6 +431,7 @@ const Calendar = () => {
       }
       
       isLongPressRef.current = false;
+      isScrollingRef.current = false; // Reset scrolling flag
       longPressStartRef.current = {
         x: e.touches[0].clientX,
         y: e.touches[0].clientY,
@@ -439,7 +440,11 @@ const Calendar = () => {
       
       // Start long press timer (500ms)
       longPressTimerRef.current = setTimeout(() => {
-        isLongPressRef.current = true;
+        // Only set long press if not scrolling
+        if (!isScrollingRef.current) {
+          isLongPressRef.current = true;
+          console.log("✅ Long press activated");
+        }
       }, 500);
     };
 
@@ -450,8 +455,10 @@ const Calendar = () => {
       const deltaX = Math.abs(touch.clientX - longPressStartRef.current.x);
       const deltaY = Math.abs(touch.clientY - longPressStartRef.current.y);
       
-      // If moved more than 10px, cancel long press
-      if (deltaX > 10 || deltaY > 10) {
+      // If moved more than 5px, it's a scroll - cancel long press
+      if (deltaX > 5 || deltaY > 5) {
+        console.log("📜 Scroll detected, canceling long press");
+        isScrollingRef.current = true;
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
         }
@@ -464,11 +471,20 @@ const Calendar = () => {
         clearTimeout(longPressTimerRef.current);
       }
       
-      // Reset after a short delay
-      setTimeout(() => {
-        isLongPressRef.current = false;
-        longPressStartRef.current = null;
-      }, 100);
+      // Keep scrolling flag active for a bit longer
+      if (isScrollingRef.current) {
+        setTimeout(() => {
+          isScrollingRef.current = false;
+          isLongPressRef.current = false;
+          longPressStartRef.current = null;
+        }, 300);
+      } else {
+        // Reset immediately if not scrolling
+        setTimeout(() => {
+          isLongPressRef.current = false;
+          longPressStartRef.current = null;
+        }, 100);
+      }
     };
 
     const calendar = document.querySelector('.rbc-calendar');
