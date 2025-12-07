@@ -359,6 +359,9 @@ const Calendar = () => {
   const longPressTimerRef = useRef(null);
   const longPressStartRef = useRef(null);
   const isLongPressRef = useRef(false);
+  
+  // Track valid selection - only set when long press completes on mobile month view
+  const [validMobileSelection, setValidMobileSelection] = useState(null);
 
   // Handle window resize
   useEffect(() => {
@@ -432,6 +435,8 @@ const Calendar = () => {
         clearTimeout(longPressTimerRef.current);
       }
       
+      // Reset valid selection
+      setValidMobileSelection(null);
       isLongPressRef.current = false;
       isScrollingRef.current = false;
       
@@ -469,9 +474,9 @@ const Calendar = () => {
               }
             }
             
-            // If we found a valid date, switch to day view
+            // If we found a valid date, set it and switch to day view
             if (clickedDate) {
-              console.log("📅 Switching to day view for:", clickedDate);
+              console.log("📅 Long press complete, switching to day view for:", clickedDate);
               setCurrentDate(clickedDate);
               setCurrentView("day");
             }
@@ -495,6 +500,7 @@ const Calendar = () => {
         }
         isLongPressRef.current = false;
         touchedDateCell = null;
+        setValidMobileSelection(null);
       }
     };
 
@@ -847,8 +853,15 @@ const handleSelectSlot = (slotInfo) => {
     action, 
     box, 
     currentView, 
-    isScrolling: isScrollingRef.current 
+    isScrolling: isScrollingRef.current,
+    isMobile
   });
+
+  // CRITICAL: Block ALL selections in mobile month view - long press handler manages this separately
+  if (isMobile && currentView === 'month') {
+    console.log("⏭️ Blocking selection in mobile month view - use long press instead");
+    return;
+  }
 
   // CRITICAL FIX: If user is scrolling, ignore the selection
   if (isScrollingRef.current) {
