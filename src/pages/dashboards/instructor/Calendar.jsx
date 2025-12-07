@@ -420,9 +420,11 @@ const Calendar = () => {
     };
   }, [currentView]);
 
-  // Handle long press for mobile month view
+  // Handle long press for mobile month view - custom implementation since selectable is disabled
   useEffect(() => {
     if (!isMobile || currentView !== 'month') return;
+
+    let touchedDateCell = null;
 
     const handleTouchStart = (e) => {
       // Clear any existing timer
@@ -431,21 +433,51 @@ const Calendar = () => {
       }
       
       isLongPressRef.current = false;
-      isScrollingRef.current = false; // Reset scrolling flag
-      longPressStartRef.current = {
-        x: e.touches[0].clientX,
-        y: e.touches[0].clientY,
-        time: Date.now()
-      };
+      isScrollingRef.current = false;
       
-      // Start long press timer (500ms)
-      longPressTimerRef.current = setTimeout(() => {
-        // Only set long press if not scrolling
-        if (!isScrollingRef.current) {
-          isLongPressRef.current = true;
-          console.log("✅ Long press activated");
-        }
-      }, 500);
+      // Find the date cell that was touched
+      const target = e.target;
+      const dateCell = target.closest('.rbc-date-cell');
+      const dayBg = target.closest('.rbc-day-bg');
+      
+      if (dateCell || dayBg) {
+        touchedDateCell = dateCell || dayBg;
+        
+        longPressStartRef.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+          time: Date.now()
+        };
+        
+        // Start long press timer (500ms)
+        longPressTimerRef.current = setTimeout(() => {
+          if (!isScrollingRef.current && touchedDateCell) {
+            isLongPressRef.current = true;
+            console.log("✅ Long press activated on date cell");
+            
+            // Find the date from the cell
+            let clickedDate = null;
+            
+            // Try to get date from rbc-date-cell
+            if (dateCell) {
+              const dateButton = dateCell.querySelector('.rbc-button-link');
+              if (dateButton) {
+                const dayNumber = parseInt(dateButton.textContent, 10);
+                if (!isNaN(dayNumber)) {
+                  clickedDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), dayNumber);
+                }
+              }
+            }
+            
+            // If we found a valid date, switch to day view
+            if (clickedDate) {
+              console.log("📅 Switching to day view for:", clickedDate);
+              setCurrentDate(clickedDate);
+              setCurrentView("day");
+            }
+          }
+        }, 500);
+      }
     };
 
     const handleTouchMove = (e) => {
@@ -457,12 +489,12 @@ const Calendar = () => {
       
       // If moved more than 5px, it's a scroll - cancel long press
       if (deltaX > 5 || deltaY > 5) {
-        console.log("📜 Scroll detected, canceling long press");
         isScrollingRef.current = true;
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
         }
         isLongPressRef.current = false;
+        touchedDateCell = null;
       }
     };
 
@@ -471,20 +503,13 @@ const Calendar = () => {
         clearTimeout(longPressTimerRef.current);
       }
       
-      // Keep scrolling flag active for a bit longer
-      if (isScrollingRef.current) {
-        setTimeout(() => {
-          isScrollingRef.current = false;
-          isLongPressRef.current = false;
-          longPressStartRef.current = null;
-        }, 300);
-      } else {
-        // Reset immediately if not scrolling
-        setTimeout(() => {
-          isLongPressRef.current = false;
-          longPressStartRef.current = null;
-        }, 100);
-      }
+      touchedDateCell = null;
+      
+      setTimeout(() => {
+        isScrollingRef.current = false;
+        isLongPressRef.current = false;
+        longPressStartRef.current = null;
+      }, 100);
     };
 
     const calendar = document.querySelector('.rbc-calendar');
@@ -504,7 +529,7 @@ const Calendar = () => {
         clearTimeout(longPressTimerRef.current);
       }
     };
-  }, [isMobile, currentView]);
+  }, [isMobile, currentView, currentDate]);
 
 
 
@@ -1178,7 +1203,7 @@ const handleSelectSlot = (slotInfo) => {
                   onNavigate={handleNavigate}
                   onSelectEvent={handleSelectEvent}
                   onSelectSlot={handleSelectSlot}
-                  selectable={true}
+                  selectable={!(isMobile && currentView === 'month')}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
                   components={{ toolbar: CustomToolbar }}
