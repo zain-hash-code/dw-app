@@ -351,14 +351,20 @@ const Calendar = () => {
   const loadingRef = useRef(false);
   const isInitialMount = useRef(true);
 
-  // Handle window resize
+  // Handle window resize and initial view setup
   useEffect(() => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 768);
-      if (window.innerWidth < 768 && currentView === "month") {
+      // Force day view on screens below 1280px (includes iPad Pro, iPad, and mobile)
+      if (window.innerWidth < 1280 && currentView === "month") {
         setCurrentView("day");
       }
     };
+
+    // Check initial screen size on mount
+    if (window.innerWidth < 1280 && currentView === "month") {
+      setCurrentView("day");
+    }
 
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -949,7 +955,7 @@ const handleSelectSlot = (slotInfo) => {
           </Button>
           <h2 className="text-lg font-semibold ml-4">{label}</h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="hidden xl:flex items-center gap-2">
           <Select value={view} onValueChange={(value) => onView(value)}>
             <SelectTrigger className="w-[120px]">
               <SelectValue />
