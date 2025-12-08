@@ -10,20 +10,20 @@ export function CalendarWidget() {
   const [selected, setSelected] = useState(new Date());
 
   return (
-    <Link to="/instructor/calendar" className="block">
-      <Card className="cursor-pointer hover:bg-accent/50 transition-colors h-full">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-semibold flex items-center gap-2">
+    <Link to="/instructor/calendar" className="block h-full">
+      <Card className="cursor-pointer hover:bg-accent/50 transition-colors h-full dark:bg-gray-800 dark:border-gray-700 flex flex-col">
+        <CardHeader className="pb-3 flex-shrink-0">
+          <div className="flex items-center justify-between gap-4">
+            <CardTitle className="text-lg font-semibold flex items-center gap-2 dark:text-white">
               <CalendarIcon className="h-5 w-5" />
               Calendar
             </CardTitle>
-            <span className="text-sm text-muted-foreground">
+            <span className="text-sm text-muted-foreground ml-2 dark:text-gray-400">
               {format(selected, "MMMM yyyy")}
             </span>
           </div>
         </CardHeader>
-        <CardContent className="pb-4 overflow-hidden">
+        <CardContent className="pb-4 overflow-hidden flex-1 flex flex-col justify-center">
           <style>{`
             .calendar-widget .rdp {
               --rdp-cell-size: 32px;

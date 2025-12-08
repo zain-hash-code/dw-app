@@ -427,8 +427,8 @@ export function InstructorDashboard() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 md:gap-6 lg:gap-8">
-            <div className="col-span-full md:col-span-1 lg:col-span-1 xl:col-span-2">
+          <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 md:gap-6 lg:gap-8">
+            <div className="col-span-full lg:col-span-1 xl:col-span-2">
               <Card className="dark:bg-gray-800 dark:border-gray-700">
                 <CardHeader className="px-7 pb-2">
                   <div className="flex justify-between">
@@ -479,7 +479,7 @@ export function InstructorDashboard() {
                 </CardContent>
               </Card>
             </div>
-            <div className="col-span-full md:col-span-1 lg:col-span-1 xl:col-span-2">
+            <div className="col-span-full lg:col-span-1 xl:col-span-2">
               <Card className="dark:bg-gray-800 dark:border-gray-700">
                 <CardHeader>
                   <CardTitle className="dark:text-white">Recent Students</CardTitle>
