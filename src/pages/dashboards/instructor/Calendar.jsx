@@ -354,6 +354,10 @@ const Calendar = () => {
   // Track loading state
   const loadingRef = useRef(false);
   const isInitialMount = useRef(true);
+  
+  // Track long press for mobile slot selection
+  const longPressTimerRef = useRef(null);
+  const longPressStartRef = useRef(null);
 
   // Handle window resize and initial view setup
   useEffect(() => {
@@ -623,105 +627,11 @@ const Calendar = () => {
     setDialogOpen(true);
   };
 
-  // Handle slot selection (clicking on empty time slot or date)
-  // const handleSelectSlot = (slotInfo) => {
-  //   const { start, end, action, box } = slotInfo;
-
-  //   console.log("🖱️ Slot selected:", { start, end, action, box, currentView, isScrolling: isScrollingRef.current });
-
-  //   // If user is scrolling, ignore the selection
-  //   if (isScrollingRef.current) {
-  //     console.log("⏭️ Ignoring selection - user is scrolling");
-  //     return;
-  //   }
-
-  //   const startDate = new Date(start);
-  //   const endDate = new Date(end);
-    
-  //   // Check if this is a time slot selection (has specific hours/minutes) vs a date selection (midnight to midnight)
-  //   const hasSpecificTime = startDate.getHours() !== 0 || startDate.getMinutes() !== 0 || 
-  //                          endDate.getHours() !== 0 || endDate.getMinutes() !== 0;
-    
-  //   console.log("⏰ Time check:", { 
-  //     hasSpecificTime, 
-  //     startHours: startDate.getHours(), 
-  //     startMinutes: startDate.getMinutes(),
-  //     endHours: endDate.getHours(),
-  //     endMinutes: endDate.getMinutes()
-  //   });
-
-  //   // Disable date clicking in month view on mobile
-  //   if (currentView === "month" && !hasSpecificTime) {
-  //     if (isMobile) {
-  //       console.log("⏭️ Ignoring month view date click on mobile");
-  //       return;
-  //     }
-      
-  //     // Desktop: switch to day view for that date
-  //     console.log("📅 Month view date click detected, switching to day view for:", startDate);
-  //     setCurrentDate(new Date(start));
-  //     setCurrentView("day");
-  //     return;
-  //   }
-
-  //   // For day view (or month view with time selection), handle time slot selection for creating schedules
-  //   console.log("🕐 Processing time slot selection for schedule creation");
-    
-  //   // Check if the slot is occupied by any event
-  //   const isOccupied = events.some((event) => {
-  //     const eventStart = new Date(event.start);
-  //     const eventEnd = new Date(event.end);
-  //     const slotStart = new Date(start);
-  //     const slotEnd = new Date(end);
-
-  //     // Check for overlap
-  //     return (
-  //       (slotStart >= eventStart && slotStart < eventEnd) ||
-  //       (slotEnd > eventStart && slotEnd <= eventEnd) ||
-  //       (slotStart <= eventStart && slotEnd >= eventEnd)
-  //     );
-  //   });
-
-  //   // If slot is occupied, show a toast and don't navigate
-  //   if (isOccupied) {
-  //     console.log("⚠️ Time slot is occupied");
-  //     toast({
-  //       title: "Time Slot Occupied",
-  //       description: "This time slot is already booked. Please select a free slot.",
-  //       variant: "destructive",
-  //     });
-  //     return;
-  //   }
-
-  //   // Calculate end time as 1 hour after start time
-  //   const startTime = new Date(start);
-  //   const endTime = new Date(startTime);
-  //   endTime.setHours(endTime.getHours() + 1);
-
-  //   // Format times for URL parameters
-  //   const startTimeStr = format(startTime, "yyyy-MM-dd'T'HH:mm");
-  //   const endTimeStr = format(endTime, "yyyy-MM-dd'T'HH:mm");
-    
-  //   // Pass current date and view for return navigation
-  //   const returnDate = format(currentDate, "yyyy-MM-dd");
-  //   const returnView = currentView;
-
-  //   console.log("✅ Navigating to create schedule with:", { startTimeStr, endTimeStr, returnDate, returnView });
-
-  //   // Navigate to create schedule page with pre-filled times and return parameters
-  //   navigate(`/instructor/calendar/create?start=${encodeURIComponent(startTimeStr)}&end=${encodeURIComponent(endTimeStr)}&returnDate=${returnDate}&returnView=${returnView}`);
-  // };
+  
 
 
-
-// Handle slot selection (clicking on empty time slot or date) - DESKTOP ONLY
+// Handle slot selection (clicking on empty time slot or date)
 const handleSelectSlot = (slotInfo) => {
-  // CRITICAL: This function should never be called on mobile, but adding safeguard
-  if (isMobile) {
-    console.log("⛔ handleSelectSlot called on mobile - blocking");
-    return;
-  }
-
   const { start, end, action, box } = slotInfo;
   
   console.log("🖱️ Slot selected:", { 
@@ -1275,10 +1185,8 @@ const handleSelectSlot = (slotInfo) => {
                   date={currentDate}
                   onNavigate={handleNavigate}
                   onSelectEvent={handleSelectEvent}
-                  onSelectSlot={isMobile ? undefined : handleSelectSlot}
-                  onDrillDown={isMobile ? (date) => { console.log("⛔ Drill down blocked on mobile"); return false; } : undefined}
-                  selectable={!isMobile}
-                  drilldownView={isMobile ? null : "day"}
+                  onSelectSlot={handleSelectSlot}
+                  selectable={true}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
                   components={{ toolbar: CustomToolbar }}
