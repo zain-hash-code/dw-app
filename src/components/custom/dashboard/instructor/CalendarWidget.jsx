@@ -1,13 +1,67 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { DayPicker } from "react-day-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, startOfDay } from "date-fns";
+import { fetchCalendarEvents } from "@/services/instructor/calendarService";
 import "react-day-picker/dist/style.css";
 
 export function CalendarWidget() {
   const [selected, setSelected] = useState(new Date());
+  const [monthEvents, setMonthEvents] = useState([]);
+
+  // Load events for the current month
+  useEffect(() => {
+    const loadMonthEvents = async () => {
+      const monthStart = startOfMonth(selected);
+      const monthEnd = endOfMonth(selected);
+      
+      try {
+        const data = await fetchCalendarEvents({
+          start_date: format(monthStart, "yyyy-MM-dd"),
+          end_date: format(monthEnd, "yyyy-MM-dd"),
+          source: "all",
+        });
+
+        if (data && data.events) {
+          setMonthEvents(data.events);
+        } else {
+          setMonthEvents([]);
+        }
+      } catch (error) {
+        console.error("Error loading month events:", error);
+        setMonthEvents([]);
+      }
+    };
+
+    loadMonthEvents();
+  }, [selected]);
+
+  // Get event count for a specific date
+  const getEventCountForDate = (date) => {
+    const dateStr = format(startOfDay(date), 'yyyy-MM-dd');
+    return monthEvents.filter(event => {
+      const eventDateStr = format(startOfDay(new Date(event.start)), 'yyyy-MM-dd');
+      return eventDateStr === dateStr;
+    }).length;
+  };
+
+  // Custom day content to show event count badge
+  const CustomDayContent = (props) => {
+    const eventCount = getEventCountForDate(props.date);
+    
+    return (
+      <div className="relative w-full h-full flex items-center justify-center">
+        <span>{format(props.date, 'd')}</span>
+        {eventCount > 0 && (
+          <span className="absolute bottom-0 right-0 bg-primary text-primary-foreground text-[9px] font-semibold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5">
+            {eventCount}
+          </span>
+        )}
+      </div>
+    );
+  };
 
   return (
     <Link to="/instructor/calendar" className="block h-full">
@@ -63,6 +117,8 @@ export function CalendarWidget() {
               transition: all 0.2s;
               width: 100%;
               height: 32px;
+              position: relative;
+              padding: 2px;
             }
             .calendar-widget .rdp-day:hover:not(.rdp-day_selected) {
               background-color: hsl(var(--accent));
@@ -72,6 +128,10 @@ export function CalendarWidget() {
               color: hsl(var(--primary-foreground));
               font-weight: 600;
             }
+            .calendar-widget .rdp-day_selected .absolute {
+              background-color: hsl(var(--primary-foreground));
+              color: hsl(var(--primary));
+            }
             .calendar-widget .rdp-day_today:not(.rdp-day_selected) {
               font-weight: 600;
               color: hsl(var(--primary));
@@ -79,6 +139,9 @@ export function CalendarWidget() {
             }
             .calendar-widget .rdp-day_outside {
               color: hsl(var(--muted-foreground) / 0.5);
+            }
+            .calendar-widget .rdp-day_outside .absolute {
+              opacity: 0.5;
             }
             
             @media (min-width: 1024px) {
@@ -95,6 +158,11 @@ export function CalendarWidget() {
               .calendar-widget .rdp-cell {
                 padding: 2px;
               }
+              .calendar-widget .rdp-day .absolute {
+                font-size: 10px;
+                min-width: 16px;
+                height: 16px;
+              }
             }
           `}</style>
           <div className="calendar-widget w-full overflow-hidden">
@@ -104,6 +172,9 @@ export function CalendarWidget() {
               onSelect={setSelected}
               showOutsideDays={true}
               className="pointer-events-none w-full"
+              components={{
+                DayContent: CustomDayContent
+              }}
             />
           </div>
         </CardContent>
