@@ -25,10 +25,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { Calendar as BigCalendar, momentLocalizer } from "react-big-calendar";
+import { DayPicker } from "react-day-picker";
 import moment from "moment";
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, addWeeks, subWeeks, addMonths, subMonths, addDays, subDays, isSameDay, isToday, isSameMonth, startOfDay, endOfDay } from "date-fns";
 import { enUS } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+import "react-day-picker/dist/style.css";
 import {
   fetchCalendarEvents,
   sendScheduleEmail,
@@ -346,6 +348,8 @@ const Calendar = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentView, setCurrentView] = useState("day");
+  const [isSmallScreen, setIsSmallScreen] = useState(window.innerWidth < 1280);
+  const [monthEvents, setMonthEvents] = useState([]); // Store events for the entire month
 
   // Track loading state
   const loadingRef = useRef(false);
@@ -355,6 +359,7 @@ const Calendar = () => {
   useEffect(() => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 768);
+      setIsSmallScreen(window.innerWidth < 1280);
       // Force day view on screens below 1280px (includes iPad Pro, iPad, and mobile)
       if (window.innerWidth < 1280 && currentView === "month") {
         setCurrentView("day");
@@ -576,6 +581,35 @@ const Calendar = () => {
     console.log("📅 Loading events for date:", currentDate, "view:", currentView);
     loadCalendarEvents(currentDate, currentView);
   }, [currentDate, currentView, searchParams]);
+
+  // Load month events for the month picker on small screens
+  useEffect(() => {
+    if (isSmallScreen) {
+      const loadMonthEvents = async () => {
+        const monthStart = startOfMonth(currentDate);
+        const monthEnd = endOfMonth(currentDate);
+        
+        try {
+          const data = await fetchCalendarEvents({
+            start_date: format(monthStart, "yyyy-MM-dd"),
+            end_date: format(monthEnd, "yyyy-MM-dd"),
+            source: "all",
+          });
+
+          if (data && data.events) {
+            setMonthEvents(data.events);
+          } else {
+            setMonthEvents([]);
+          }
+        } catch (error) {
+          console.error("Error loading month events:", error);
+          setMonthEvents([]);
+        }
+      };
+
+      loadMonthEvents();
+    }
+  }, [currentDate, isSmallScreen]);
 
   // Handle event click
   const handleSelectEvent = (event) => {
@@ -925,6 +959,51 @@ const handleSelectSlot = (slotInfo) => {
     }
   };
 
+  // Get dates that have events for the month picker
+  const getDatesWithEvents = () => {
+    return monthEvents.map(event => startOfDay(new Date(event.start)));
+  };
+
+  // Get event count for a specific date
+  const getEventCountForDate = (date) => {
+    const dateStr = format(startOfDay(date), 'yyyy-MM-dd');
+    return monthEvents.filter(event => {
+      const eventDateStr = format(startOfDay(new Date(event.start)), 'yyyy-MM-dd');
+      return eventDateStr === dateStr;
+    }).length;
+  };
+
+  // Custom day content to show event count badge
+  const CustomDayContent = (props) => {
+    const eventCount = getEventCountForDate(props.date);
+    
+    return (
+      <div className="relative w-full h-full flex items-center justify-center">
+        <span>{format(props.date, 'd')}</span>
+        {eventCount > 0 && (
+          <span className="absolute bottom-0 right-0 bg-primary text-primary-foreground text-[10px] font-semibold rounded-full min-w-[16px] h-[16px] flex items-center justify-center px-1">
+            {eventCount}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  // Handle date selection from custom month picker
+  const handleMonthPickerDateSelect = (date) => {
+    if (date) {
+      setCurrentDate(date);
+      setCurrentView("day");
+    }
+  };
+
+  // Handle month change in the custom month picker
+  const handleMonthChange = (newMonth) => {
+    setCurrentDate(newMonth);
+    // Load events for the new month
+    loadCalendarEvents(newMonth, "month");
+  };
+
   // Custom toolbar component
   const CustomToolbar = (toolbar) => {
     const { label, onNavigate, onView, view } = toolbar;
@@ -1015,10 +1094,172 @@ const handleSelectSlot = (slotInfo) => {
             <CardHeader className="pb-4 flex-shrink-0">
               <CardTitle className="text-lg sm:text-xl">Lesson Calendar</CardTitle>
               <CardDescription className="text-sm">
-                Click on any event to view details or click on a free time slot to create a new schedule
+                {isSmallScreen 
+                  ? "Select a date from the calendar above to view that day's schedule"
+                  : "Click on any event to view details or click on a free time slot to create a new schedule"
+                }
               </CardDescription>
             </CardHeader>
             <CardContent className="p-2 sm:p-6 flex-1 flex flex-col overflow-x-hidden">
+              {/* Custom Month Picker for Small Screens */}
+              {isSmallScreen && (
+                <div className="mb-4 xl:hidden">
+                  <style>{`
+                    .custom-month-picker .rdp {
+                      --rdp-cell-size: 40px;
+                      --rdp-accent-color: hsl(var(--primary));
+                      --rdp-background-color: hsl(var(--primary) / 0.1);
+                      margin: 0 auto;
+                    }
+                    .custom-month-picker .rdp-months {
+                      justify-content: center;
+                    }
+                    .custom-month-picker .rdp-month {
+                      width: 100%;
+                      max-width: 350px;
+                    }
+                    .custom-month-picker .rdp-caption {
+                      display: none;
+                    }
+                    .custom-month-picker .rdp-caption_label {
+                      display: none;
+                    }
+                    .custom-month-picker .rdp-nav {
+                      position: absolute;
+                      top: 0.5rem;
+                      width: 100%;
+                      display: flex;
+                      justify-content: space-between;
+                      padding: 0 0.5rem;
+                      z-index: 10;
+                    }
+                    .custom-month-picker .rdp-nav_button {
+                      width: 2rem;
+                      height: 2rem;
+                      border-radius: 0.375rem;
+                      display: flex;
+                      align-items: center;
+                      justify-content: center;
+                      transition: background-color 0.2s;
+                      background-color: hsl(var(--background));
+                      border: 1px solid hsl(var(--border));
+                      cursor: pointer;
+                      color: hsl(var(--foreground));
+                    }
+                    .custom-month-picker .rdp-nav_button:hover {
+                      background-color: hsl(var(--accent));
+                    }
+                    .custom-month-picker .rdp-nav_button:disabled {
+                      opacity: 0.3;
+                      cursor: not-allowed;
+                    }
+                    .custom-month-picker .rdp-nav_button svg {
+                      width: 1rem;
+                      height: 1rem;
+                    }
+                    .dark .custom-month-picker .rdp-nav_button {
+                      background-color: hsl(var(--background));
+                      border-color: hsl(var(--border));
+                      color: hsl(var(--foreground));
+                    }
+                    .dark .custom-month-picker .rdp-nav_button:hover {
+                      background-color: hsl(var(--accent));
+                    }
+                    .custom-month-picker .rdp-head_cell {
+                      color: hsl(var(--muted-foreground));
+                      font-size: 0.75rem;
+                      font-weight: 600;
+                      text-transform: uppercase;
+                      padding: 0.5rem 0;
+                    }
+                    .custom-month-picker .rdp-cell {
+                      padding: 2px;
+                    }
+                    .custom-month-picker .rdp-day {
+                      border-radius: 0.375rem;
+                      font-size: 0.875rem;
+                      transition: all 0.2s;
+                      width: 100%;
+                      height: 40px;
+                      position: relative;
+                      cursor: pointer;
+                      padding: 2px;
+                    }
+                    .custom-month-picker .rdp-day:hover:not(.rdp-day_selected):not(.rdp-day_outside) {
+                      background-color: hsl(var(--accent));
+                    }
+                    .custom-month-picker .rdp-day_selected {
+                      background-color: hsl(var(--primary));
+                      color: hsl(var(--primary-foreground));
+                      font-weight: 600;
+                    }
+                    .custom-month-picker .rdp-day_selected .absolute {
+                      background-color: hsl(var(--primary-foreground));
+                      color: hsl(var(--primary));
+                    }
+                    .custom-month-picker .rdp-day_today:not(.rdp-day_selected) {
+                      font-weight: 600;
+                      color: hsl(var(--primary));
+                      background-color: hsl(var(--primary) / 0.1);
+                    }
+                    .custom-month-picker .rdp-day_outside {
+                      color: hsl(var(--muted-foreground) / 0.3);
+                    }
+                    .custom-month-picker .rdp-day_outside .absolute {
+                      opacity: 0.5;
+                    }
+                  `}</style>
+                  <Card className="dark:bg-gray-800 dark:border-gray-700">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between mb-2">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => handleMonthChange(subMonths(currentDate, 1))}
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <CardTitle className="text-base text-center dark:text-white">
+                          {format(currentDate, "MMMM yyyy")}
+                        </CardTitle>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => handleMonthChange(addMonths(currentDate, 1))}
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <CardDescription className="text-xs text-center dark:text-gray-400">
+                        Numbers show event count for each day
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="custom-month-picker">
+                      <DayPicker
+                        mode="single"
+                        selected={currentDate}
+                        onSelect={handleMonthPickerDateSelect}
+                        month={currentDate}
+                        onMonthChange={handleMonthChange}
+                        showOutsideDays={true}
+                        captionLayout="dropdown-buttons"
+                        components={{
+                          DayContent: CustomDayContent
+                        }}
+                        modifiers={{
+                          hasEvents: getDatesWithEvents()
+                        }}
+                        modifiersClassNames={{
+                          hasEvents: 'has-events'
+                        }}
+                      />
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+              
               <div className="calendar-container flex-1 overflow-x-hidden">
                 <BigCalendar
                   localizer={localizer}
