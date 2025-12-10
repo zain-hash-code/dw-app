@@ -46,11 +46,12 @@ import {
   fetchDocumentUrl,
   fetchDualDocumentUrls,
   generateOneOnOneReport,
+  generateDTSReport,
 } from "@/services/instructor/documentService";
 import { saveAs } from "file-saver";
 import Spinner from "@/components/ui/spinner";
-import { generatePDFReport } from "@/services/pdfService";
 import { Checkbox } from "@headlessui/react";
+import useSessionCountStore from "@/services/stores/sessionCountStore";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -86,9 +87,57 @@ export function Students() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [reportOption, setReportOption] = useState("all");
+  
+  // Session count store
+  const { hasCompletedSessions, getStudentSessionCount } = useSessionCountStore();
+  
   useEffect(() => {
     getStudents();
+    loadSessionCounts(); // Load session counts every time the page loads
   }, []);
+
+  // Load session counts function
+  const loadSessionCounts = async () => {
+    try {
+      console.log('📊 Loading session counts for instructor...');
+      const { setSessionCounts, setLoading: setSessionCountLoading } = useSessionCountStore.getState();
+      setSessionCountLoading(true);
+      
+      // Fetch ALL students with their driving sessions (this API includes driving_sessions array)
+      const studentsResponse = await fetchStudents({ 
+        page_size: 1000  // Large number to get all students
+      });
+      
+      console.log('📊 Fetched students with sessions:', studentsResponse);
+      
+      // Count driving sessions per student
+      const sessionCounts = new Map();
+      
+      if (studentsResponse.data && Array.isArray(studentsResponse.data)) {
+        studentsResponse.data.forEach(student => {
+          if (student.driving_sessions && Array.isArray(student.driving_sessions)) {
+            // Each entry in driving_sessions array represents one session participation
+            const sessionCount = student.driving_sessions.length;
+            sessionCounts.set(student.id, sessionCount);
+            console.log(`📊 Student ${student.first_name} ${student.last_name} (${student.id}): ${sessionCount} sessions`);
+          } else {
+            // Student has no driving sessions
+            sessionCounts.set(student.id, 0);
+          }
+        });
+      }
+      
+      console.log('📊 Calculated session counts:', sessionCounts);
+      
+      // Store in Zustand
+      setSessionCounts(sessionCounts);
+      
+    } catch (error) {
+      console.error('❌ Failed to load session counts:', error);
+      const { setLoading: setSessionCountLoading } = useSessionCountStore.getState();
+      setSessionCountLoading(false);
+    }
+  };
 
   const getStudents = async (filters = {}) => {
     try {
@@ -105,10 +154,11 @@ export function Students() {
         email: item.email,
         phone: item.phone || "N/A",
         date_of_birth: item.date_of_birth,
+        // Use actual API flags (will be overridden by session count store logic)
         show_generate_report_action: item.show_generate_report_action,
         show_get_signature_action: item.show_get_signature_action,
-        documents: item.documents,
-        show_generate_one_on_one_action: item.show_generate_one_on_one_action,
+        documents: item.documents || [],
+        show_generate_one_on_one_action: item.show_generate_one_on_one_action ?? (item.one_on_one_sessions?.length > 0),
         payment_method:
           item.payment_method == "Square Up"
             ? "Credit/Debit Card"
@@ -117,6 +167,9 @@ export function Students() {
       setData(studentsData);
       console.log("Student data", studentsData);
       setLoading(false);
+      
+      // Also refresh session counts when students data changes
+      loadSessionCounts();
     } catch (error) {
       console.error("Failed to fetch students", error);
       toast({
@@ -297,14 +350,11 @@ export function Students() {
         return;
       }
 
-      // Create a blob link to download
-      const url = window.URL.createObjectURL(new Blob([response]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `one-on-one-report-${studentId}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
+      // Show success message - don't download the file
+      toast({
+        title: "Success",
+        description: "One-on-One report generated successfully. Go to Documents page to view.",
+      });
 
       setDownloadLoading(null); // Hide loading spinner
     } catch (error) {
@@ -323,49 +373,58 @@ export function Students() {
     ratingScore,
     shouldEmailStudent
   ) => {
-    if (
-      window.confirm(
-        "Are you sure you want to generate report for this student?"
-      )
-    ) {
-      try {
-        setLoadingPDFId(studentId); // Start loading
-        setDownloadLoading(studentId); // Start download loading
-        const response = await generatePDFReport(
-          studentId,
-          ratingScore,
-          shouldEmailStudent
-        );
-        toast({
-          title: "PDF generated successfully",
-          description: "PDF generated successfully.",
-        });
-        const blob = new Blob([response]);
-
-        let fileExtension = "zip";
-
-        saveAs(blob, `student-report-${studentId}.${fileExtension}`);
-      } catch (error) {
-        console.error("Failed to generate PDF", error);
-        toast({
-          title: "Failed to generate PDF",
-          description: "Failed to generate PDF.",
-          variant: "destructive",
-        });
-      } finally {
-        setLoadingPDFId(null);
-        setDownloadLoading(false); // End download loading
-      }
+    try {
+      setLoadingPDFId(studentId); // Start loading
+      setDownloadLoading(studentId); // Start download loading
+      
+      const response = await generateDTSReport(
+        studentId,
+        ratingScore,
+        shouldEmailStudent
+      );
+      
+      // Show success toast with link to Documents page
+      toast({
+        title: "Success",
+        description: "DTS-14 + Road Test reports generated successfully. Go to Documents page to view.",
+      });
+      
+      // Don't automatically download - user should go to Documents page to view
+      
+    } catch (error) {
+      console.error("Failed to generate DTS-14 + Road Test reports", error);
+      const errorMessage = error.response?.data?.error || 
+                          error.response?.data?.detail || 
+                          error.message || 
+                          "Failed to generate reports.";
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingPDFId(null);
+      setDownloadLoading(false); // End download loading
     }
   };
 
   const canSeeDocumentsButton = (student) => {
-    // console.log(
-    //   "student can see documents button",
-    //   student
-    // );
+    const sessionCount = getStudentSessionCount(student.id);
+    const canGeneratePDF = hasCompletedSessions(student.id);
+    
+    console.log(
+      "🔍 Checking document button visibility for student:",
+      student.first_name,
+      {
+        sessionCount,
+        canGeneratePDF,
+        show_get_signature_action: student.show_get_signature_action,
+        show_generate_one_on_one_action: student.show_generate_one_on_one_action,
+      }
+    );
+    
     return (
-      student.show_generate_report_action ||
+      canGeneratePDF || // Can generate PDF if >= 7 sessions
       student.show_get_signature_action ||
       student.show_generate_one_on_one_action
     );
@@ -535,7 +594,7 @@ export function Students() {
                     )}
                     {canSeeDocumentsButton(row.original) && (
                       <>
-                        {row.original.show_generate_report_action && (
+                        {hasCompletedSessions(row.original.id) && (
                           <DropdownMenuItem
                             onSelect={(event) => {
                               event.preventDefault();
@@ -548,8 +607,8 @@ export function Students() {
                               <Spinner size={24} className="mx-auto" />
                             ) : (
                               <>
-                                <FileText className="mr-2 h-4 w-4" /> Generate
-                                PDF
+                                <FileText className="mr-2 h-4 w-4" /> Generate PDF
+                    
                               </>
                             )}
                           </DropdownMenuItem>
