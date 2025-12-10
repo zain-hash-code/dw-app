@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, Download, Eye, Upload } from "lucide-react";
+import { AlertCircle, Download, Eye } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import Topbar from "@/components/custom/instructor/Topbar";
 import Sidebar from "@/components/custom/instructor/Sidebar";
@@ -20,9 +20,9 @@ import {
   downloadStudentDocument,
   generateMonthlyReport,
   fetchDocumentUrl,
-  uploadDocument,
+  generateDTSReport,
+  generateOneOnOneReport,
 } from "@/services/instructor/documentService";
-import { fetchStudents } from "@/services/instructor/studentService";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton"; // Import Skeleton
 import Spinner from "@/components/ui/spinner";
@@ -62,99 +62,31 @@ export function Documents() {
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedInstructor, setSelectedInstructor] = useState(null);
   
-  // Upload states
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [students, setStudents] = useState([]);
-  const [uploadForm, setUploadForm] = useState({
-    student_id: "",
-    doc_type: "",
-    file: null,
+
+  
+  // Filtering states
+  const [filters, setFilters] = useState({
+    student: "all",
+    doc_type: "all",
+    search: "",
   });
-  const [uploading, setUploading] = useState(false);
 
   const documentTypeMapping = {
     1: "DTS-14",
-    2: "Final Road Test",
+    2: "Final Road Test", 
     3: "Monthly Report",
     4: "One-on-One Session Report",
   };
 
-  useEffect(() => {
-    const getDocuments = async () => {
-      try {
-        setLoading(true);
-        const result = await fetchStudentDocuments();
-        setInstructors(result.instructors || []);
-        
-        // Django API structure
-        const documentsData = result.documents.map((item) => ({
-          id: item.id,
-          document_name: item.doc_type_display || item.doc_type || "Document",
-          document_type: item.doc_type_display || item.doc_type || "Unknown",
-          student_name: item.student_name || 
-            (item.student ? `${item.student.first_name} ${item.student.last_name}` : "N/A"),
-          student_id: item.student_id || item.student?.id,
-          file_path: item.file_path,
-          generated_at: item.created ? format(new Date(item.created), "PPPpp") : "N/A",
-        }));
-        setData(documentsData);
-        setLoading(false);
-      } catch (error) {
-        console.error("Failed to fetch documents", error);
-        toast({
-          title: "Failed to fetch documents",
-          description: error.response?.data?.detail || error.message,
-          variant: "destructive",
-        });
-        setLoading(false);
-      }
-    };
 
-    getDocuments();
 
-    if (currentInstructor?.id) {
-      setPreparerName(currentInstructor.id);
-    }
-  }, [toast, currentInstructor]);
-
-  const loadStudents = async () => {
+  const getDocuments = async (filterParams = {}) => {
     try {
-      const response = await fetchStudents({ page_size: 1000 });
-      setStudents(response.data || []);
-    } catch (error) {
-      console.error("Error loading students:", error);
-    }
-  };
-
-  const handleUploadDocument = async () => {
-    if (!uploadForm.student_id || !uploadForm.doc_type || !uploadForm.file) {
-      toast({
-        title: "Validation Error",
-        description: "Please fill all fields and select a file",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      setUploading(true);
-      await uploadDocument(
-        uploadForm.student_id,
-        uploadForm.doc_type,
-        uploadForm.file
-      );
+      setLoading(true);
+      const result = await fetchStudentDocuments(filterParams);
+      setInstructors(result.instructors || []);
       
-      toast({
-        title: "Success",
-        description: "Document uploaded successfully",
-      });
-      
-      // Reset form and close dialog
-      setUploadForm({ student_id: "", doc_type: "", file: null });
-      setUploadDialogOpen(false);
-      
-      // Reload documents
-      const result = await fetchStudentDocuments();
+      // Django API structure
       const documentsData = result.documents.map((item) => ({
         id: item.id,
         document_name: item.doc_type_display || item.doc_type || "Document",
@@ -166,17 +98,41 @@ export function Documents() {
         generated_at: item.created ? format(new Date(item.created), "PPPpp") : "N/A",
       }));
       setData(documentsData);
+      setLoading(false);
     } catch (error) {
-      console.error("Error uploading document:", error);
+      console.error("Failed to fetch documents", error);
       toast({
-        title: "Error",
-        description: error.response?.data?.detail || "Failed to upload document",
+        title: "Failed to fetch documents",
+        description: error.response?.data?.detail || error.message,
         variant: "destructive",
       });
-    } finally {
-      setUploading(false);
+      setLoading(false);
     }
   };
+
+  useEffect(() => {
+    getDocuments();
+
+    if (currentInstructor?.id) {
+      setPreparerName(currentInstructor.id);
+    }
+  }, [toast, currentInstructor]);
+
+  // Handle filter changes
+  const handleFilterChange = (key, value) => {
+    const newFilters = { ...filters, [key]: value };
+    setFilters(newFilters);
+    
+    // Build filter params for API
+    const filterParams = {};
+    if (newFilters.student && newFilters.student !== "all") filterParams.student = newFilters.student;
+    if (newFilters.doc_type && newFilters.doc_type !== "all") filterParams.doc_type = newFilters.doc_type;
+    if (newFilters.search) filterParams.search = newFilters.search;
+    
+    getDocuments(filterParams);
+  };
+
+
 
   const columns = [
     {
@@ -203,12 +159,18 @@ export function Documents() {
         const handleDownload = async () => {
           try {
             setDownloadLoading(row.original.id);
+            console.log('📥 Downloading document:', row.original.id);
             await downloadStudentDocument(row.original.id);
             setDownloadLoading(null);
+            toast({
+              title: "Success",
+              description: "Document download started.",
+            });
           } catch (error) {
+            console.error("Failed to download document:", error);
             toast({
               title: "Error",
-              description: "Failed to download document.",
+              description: error.response?.data?.detail || error.message || "Failed to download document.",
               variant: "destructive",
             });
             setDownloadLoading(null);
@@ -216,25 +178,29 @@ export function Documents() {
         };
 
         return (
-          <div className="flex flex-wrap gap-1 md:flex-nowrap md:space-x-2 md:gap-0">
+          <div className="flex flex-col gap-2 w-full md:flex-row md:w-auto md:space-x-2 md:gap-0">
             <Button
-              size="icon"
+              variant="secondary"
               onClick={() => handleViewDocument(row.original.id)}
               title="View Document"
-              className="h-8 w-8 md:h-10 md:w-10"
+              className="w-full md:w-10 h-10 md:p-0"
             >
-              <Eye className="h-3 w-3 md:h-4 md:w-4" />
+              <Eye className="h-4 w-4 md:mr-0 mr-2" />
+              <span className="md:hidden">View</span>
             </Button>
             <Button 
-              size="icon" 
+              variant="secondary"
               onClick={handleDownload}
               title="Download Document"
-              className="h-8 w-8 md:h-10 md:w-10"
+              className="w-full md:w-10 h-10 md:p-0"
             >
               {downloadLoading === row.original.id ? (
-                <Spinner size={16} className="mx-auto md:size-6" />
+                <Spinner size={16} className="mx-auto" />
               ) : (
-                <Download className="h-3 w-3 md:h-4 md:w-4" />
+                <>
+                  <Download className="h-4 w-4 md:mr-0 mr-2" />
+                  <span className="md:hidden">Download</span>
+                </>
               )}
             </Button>
           </div>
@@ -246,17 +212,25 @@ export function Documents() {
   const handleViewDocument = async (documentId) => {
     try {
       const response = await fetchDocumentUrl(documentId);
-      const url = response.url;
-      window.open(url, "_blank");
+      console.log('📄 Document URL response:', response);
+      const url = response.download_url; // Correct field name from API
+      if (url) {
+        // Open the document directly - works for both PDFs and other file types
+        window.open(url, "_blank");
+      } else {
+        throw new Error('No download URL in response');
+      }
     } catch (error) {
       console.error("Failed to view document", error);
       toast({
         title: "Error",
-        description: "Failed to view document.",
-        status: "error",
+        description: error.response?.data?.detail || error.message || "Failed to view document.",
+        variant: "destructive",
       });
     }
   };
+
+
 
   const handleGenerateReport = async () => {
     if (!selectedDate) {
@@ -329,120 +303,25 @@ export function Documents() {
   }
 
   return (
-    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr] overflow-hidden">
       <Sidebar />
-      <div className="flex flex-col">
+      <div className="flex flex-col min-w-0">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="w-full">
-            <Card className="xl:col-span-2">
-              <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
-                <div className="md:grid gap-2">
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-2 md:p-4 lg:gap-6 lg:p-6">
+          <div className="w-full max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 w-full">
+              <CardHeader className="flex flex-col gap-4">
+                <div className="grid gap-2">
                   <CardTitle>Documents</CardTitle>
                   <CardDescription className="hidden md:block">
                     Manage and download student documents
                   </CardDescription>
                 </div>
-                <div className="flex gap-2">
-                  <Dialog open={uploadDialogOpen} onOpenChange={(open) => {
-                    setUploadDialogOpen(open);
-                    if (open) loadStudents();
-                  }}>
-                    <DialogTrigger asChild>
-                      <Button variant="outline">
-                        <Upload className="h-4 w-4 mr-2" />
-                        Upload Document
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[425px]">
-                      <DialogHeader>
-                        <DialogTitle>Upload Document</DialogTitle>
-                        <DialogDescription>
-                          Upload a document for a student
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
-                          <Label htmlFor="student">Student</Label>
-                          <Select
-                            value={uploadForm.student_id}
-                            onValueChange={(value) =>
-                              setUploadForm({ ...uploadForm, student_id: value })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select a student" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {students.map((student) => (
-                                <SelectItem key={student.id} value={student.id}>
-                                  {student.first_name} {student.last_name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="grid gap-2">
-                          <Label htmlFor="docType">Document Type</Label>
-                          <Select
-                            value={uploadForm.doc_type}
-                            onValueChange={(value) =>
-                              setUploadForm({ ...uploadForm, doc_type: value })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select document type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Permit">Permit</SelectItem>
-                              <SelectItem value="License">License</SelectItem>
-                              <SelectItem value="Insurance">Insurance</SelectItem>
-                              <SelectItem value="Registration">Registration</SelectItem>
-                              <SelectItem value="Other">Other</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="grid gap-2">
-                          <Label htmlFor="file">File (PDF only)</Label>
-                          <Input
-                            id="file"
-                            type="file"
-                            accept=".pdf,application/pdf"
-                            onChange={(e) =>
-                              setUploadForm({
-                                ...uploadForm,
-                                file: e.target.files[0],
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-                      <DialogFooter>
-                        <Button
-                          type="button"
-                          onClick={handleUploadDocument}
-                          disabled={uploading}
-                        >
-                          {uploading ? (
-                            <>
-                              <Spinner size={16} className="mr-2" />
-                              Uploading...
-                            </>
-                          ) : (
-                            "Upload"
-                          )}
-                        </Button>
-                        <DialogClose asChild>
-                          <Button type="button" variant="secondary">
-                            Cancel
-                          </Button>
-                        </DialogClose>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+
                   <Dialog>
                     <DialogTrigger asChild>
-                      <Button>Generate Monthly Report</Button>
+                      <Button className="w-full md:w-auto">Generate Monthly Report</Button>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-[425px]">
                       <DialogHeader>
@@ -486,26 +365,60 @@ export function Documents() {
                   </Dialog>
                 </div>
               </CardHeader>
-              <CardContent>
-                {data.length > 0 ? (
-                  <DataTable
-                    link={`/verifications/`}
-                    data={data}
-                    columns={columns}
-                    loading={loading}
-                    filterColumn="document_name"
-                    showFilter={true}
-                  />
-                ) : (
-                  <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>No Documents Found</AlertTitle>
-                    <AlertDescription>
-                      There are no documents available for the current
-                      instructor.
-                    </AlertDescription>
-                  </Alert>
-                )}
+              <CardContent className="p-3 md:p-6 overflow-hidden">
+                {/* Filters */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 mb-6">
+                  <div>
+                    <Label htmlFor="docTypeFilter">Filter by Document Type</Label>
+                    <Select
+                      value={filters.doc_type}
+                      onValueChange={(value) => handleFilterChange("doc_type", value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="All document types" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All document types</SelectItem>
+                        <SelectItem value="DTS-14">DTS-14</SelectItem>
+                        <SelectItem value="ROAD_TEST">Road Test</SelectItem>
+                        <SelectItem value="MONTHLY_REPORT">Monthly Report</SelectItem>
+                        <SelectItem value="ONE_ON_ONE_REPORT">One-on-One Report</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="searchFilter">Search</Label>
+                    <Input
+                      id="searchFilter"
+                      placeholder="Search by student name..."
+                      value={filters.search}
+                      onChange={(e) => handleFilterChange("search", e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="w-full overflow-x-auto">
+                  {data.length > 0 ? (
+                    <DataTable
+                      link={`/verifications/`}
+                      data={data}
+                      columns={columns}
+                      loading={loading}
+                      filterColumn="document_name"
+                      showFilter={true}
+                    />
+                  ) : (
+                    <Alert variant="destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertTitle>No Documents Found</AlertTitle>
+                      <AlertDescription>
+                        There are no documents available for the current
+                        instructor.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </div>
               </CardContent>
             </Card>
           </div>

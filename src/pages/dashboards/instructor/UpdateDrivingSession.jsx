@@ -43,6 +43,7 @@ import {
 } from "@/services/instructor/drivingSessionService";
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
+import useSessionCountStore from "@/services/stores/sessionCountStore";
 import {
   Popover,
   PopoverContent,
@@ -81,6 +82,9 @@ const UpdateDrivingSession = () => {
   const [pairs, setPairs] = useState([]);
   const [openDriver, setOpenDriver] = useState([]);
   const [openObserver, setOpenObserver] = useState([]);
+  
+  // Session count store
+  const { incrementMultipleStudents } = useSessionCountStore();
 
   const formSchema = z.object({
     session_date: z.string(),
@@ -406,6 +410,18 @@ const UpdateDrivingSession = () => {
         });
       } else {
         response = await createDrivingSession(sessionData);
+        
+        // Update session counts for all students in the pairs
+        const allStudentIds = [];
+        pairs.forEach(pair => {
+          if (pair.student1) allStudentIds.push(pair.student1);
+          if (pair.student2) allStudentIds.push(pair.student2);
+        });
+        
+        // Increment session count for all participating students
+        incrementMultipleStudents(allStudentIds);
+        console.log('📊 Updated session counts for students:', allStudentIds);
+        
         toast({
           title: "Success",
           description: "Driving session created successfully.",

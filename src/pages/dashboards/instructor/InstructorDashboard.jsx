@@ -62,6 +62,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import SignatureAlert from "@/components/custom/dashboard/instructor/SignatureAlert";
 import CalendarWidget from "@/components/custom/dashboard/instructor/CalendarWidget";
 import useUserStore from "@/services/stores/userStore";
+import useSessionCountStore from "@/services/stores/sessionCountStore";
+import { fetchStudents } from "@/services/instructor/studentService";
 export function InstructorDashboard() {
   const [dashboardData, setDashboardData] = useState({});
   const [loading, setLoading] = useState(true);
@@ -69,6 +71,9 @@ export function InstructorDashboard() {
   const [checkingSignature, setCheckingSignature] = useState(true);
   const [user] = useUserStore((state) => [state.user]);
   const [dateFilter, setDateFilter] = useState("all"); // "all", "week", "month", "year"
+  
+  // Session count store
+  const { setSessionCounts, setLoading: setSessionCountLoading, isLoaded: sessionCountsLoaded } = useSessionCountStore();
 
   useEffect(() => {
     const getData = async () => {
@@ -85,6 +90,56 @@ export function InstructorDashboard() {
     console.log(user);
     getData();
   }, [dateFilter]);
+
+  // Load session counts on dashboard mount (only once)
+  useEffect(() => {
+    const loadSessionCounts = async () => {
+      if (sessionCountsLoaded) {
+        console.log('📊 Session counts already loaded, skipping...');
+        return;
+      }
+
+      try {
+        console.log('📊 Loading session counts for instructor...');
+        setSessionCountLoading(true);
+        
+        // Fetch ALL students with their driving sessions (this API includes driving_sessions array)
+        const studentsResponse = await fetchStudents({ 
+          page_size: 1000  // Large number to get all students
+        });
+        
+        console.log('📊 Fetched students with sessions:', studentsResponse);
+        
+        // Count driving sessions per student
+        const sessionCounts = new Map();
+        
+        if (studentsResponse.data && Array.isArray(studentsResponse.data)) {
+          studentsResponse.data.forEach(student => {
+            if (student.driving_sessions && Array.isArray(student.driving_sessions)) {
+              // Each entry in driving_sessions array represents one session participation
+              const sessionCount = student.driving_sessions.length;
+              sessionCounts.set(student.id, sessionCount);
+              console.log(`📊 Student ${student.first_name} ${student.last_name} (${student.id}): ${sessionCount} sessions`);
+            } else {
+              // Student has no driving sessions
+              sessionCounts.set(student.id, 0);
+            }
+          });
+        }
+        
+        console.log('📊 Calculated session counts:', sessionCounts);
+        
+        // Store in Zustand
+        setSessionCounts(sessionCounts);
+        
+      } catch (error) {
+        console.error('❌ Failed to load session counts:', error);
+        setSessionCountLoading(false);
+      }
+    };
+
+    loadSessionCounts();
+  }, []); // Only run once on mount
 
   // Check if instructor has signature
   useEffect(() => {

@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { XCircle, XIcon } from "lucide-react";
+import useSessionCountStore from "@/services/stores/sessionCountStore";
 
 export function StudentPicker({
   students = [],
@@ -35,6 +36,9 @@ export function StudentPicker({
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  
+  // Session count store
+  const { getStudentSessionCount, hasReachedSessionLimit } = useSessionCountStore();
 
   const filteredStudents = students.filter((student) => {
     try {
@@ -103,11 +107,16 @@ export function StudentPicker({
                     const firstName = student.first_name || "";
                     const lastName = student.last_name || "";
                     const email = student.email || "";
+                    const sessionCount = getStudentSessionCount(student.id);
+                    const hasReachedLimit = hasReachedSessionLimit(student.id);
 
                     return (
                       <div
                         key={student.id}
-                        className="flex justify-between items-center px-3 py-5"
+                        className={cn(
+                          "flex justify-between items-center px-3 py-5",
+                          hasReachedLimit && "opacity-50 bg-gray-50 dark:bg-gray-800"
+                        )}
                       >
                         <li className="flex gap-x-4">
                           <div className="h-12 w-12 flex justify-center items-center rounded-full bg-gray-200 dark:bg-gray-700">
@@ -116,9 +125,17 @@ export function StudentPicker({
                           <div className="min-w-0">
                             <p className="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100">
                               {firstName} {lastName}
+                              {hasReachedLimit && (
+                                <Badge variant="secondary" className="ml-2 text-xs">
+                                  Limit Reached
+                                </Badge>
+                              )}
                             </p>
                             <p className="mt-1 truncate text-xs leading-5 text-gray-500 dark:text-gray-400">
                               {email}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Sessions: {sessionCount}/7
                             </p>
                           </div>
                         </li>
@@ -128,6 +145,7 @@ export function StudentPicker({
                             onCheckedChange={(checked) =>
                               handleCheckboxChange(checked, student.id)
                             }
+                            disabled={hasReachedLimit}
                           />
                         </div>
                       </div>

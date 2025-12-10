@@ -36,7 +36,33 @@ export const downloadStudentDocument = async (documentId) => {
     
     // Django returns a presigned URL
     if (response.data.download_url) {
-      window.open(response.data.download_url, '_blank');
+      // Fetch the file as a blob to enable proper download
+      const fileResponse = await fetch(response.data.download_url);
+      if (!fileResponse.ok) {
+        throw new Error('Failed to fetch file for download');
+      }
+      
+      const blob = await fileResponse.blob();
+      
+      // Extract filename from URL or use a default
+      const url = new URL(response.data.download_url);
+      const pathParts = url.pathname.split('/');
+      const filename = pathParts[pathParts.length - 1] || 'document.pdf';
+      
+      // Create blob URL and trigger download
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Clean up the blob URL
+      setTimeout(() => {
+        URL.revokeObjectURL(blobUrl);
+      }, 1000);
     }
     
     return response.data;
@@ -60,14 +86,13 @@ export const generateMonthlyReport = async (month, year, preparerName, instructo
     const response = await axios.post("/instructor/generate-report", {
       month: parseInt(month, 10),
       year: parseInt(year, 10),
+    }, {
+      responseType: 'json', // Explicitly request JSON response
     });
     console.log('✅ Monthly report generated:', response.data);
     
-    // Django returns report metadata, not a blob
-    // If there's a download_url, open it
-    if (response.data.download_url) {
-      window.open(response.data.download_url, '_blank');
-    }
+    // Don't automatically open - let the caller decide what to do
+    // User should go to Documents page to view the generated report
     
     return response.data;
   } catch (error) {
@@ -78,18 +103,46 @@ export const generateMonthlyReport = async (month, year, preparerName, instructo
 };
 
 /**
+ * Generate DTS-14 + Road Test reports for a student
+ * @param {string} studentId - Student ID
+ * @param {string} score - Final score (good, fair, needs_improvement)
+ * @param {boolean} sendEmail - Whether to email the student
+ * @returns {Promise} - Promise with report data
+ */
+export const generateDTSReport = async (studentId, score, sendEmail = false) => {
+  try {
+    console.log('📝 Generating DTS-14 + Road Test report:', { studentId, score, sendEmail });
+    const response = await axios.get(
+      `/students/${studentId}/generate-report/${score}/${sendEmail}`,
+      {
+        responseType: 'json', // Explicitly request JSON response
+      }
+    );
+    console.log('✅ DTS-14 + Road Test report generated:', response.data);
+    
+    // Don't automatically open - let the caller decide what to do
+    // User should go to Documents page to view the generated report
+    
+    return response.data;
+  } catch (error) {
+    console.error("❌ Error generating DTS-14 + Road Test report:", error);
+    throw error;
+  }
+};
+
+/**
  * Generate one-on-one report for a student
  * @param {string} studentId - Student ID
  * @param {string} fromDate - Start date (optional)
  * @param {string} toDate - End date (optional)
  * @param {boolean} shouldEmailStudent - Whether to email the student
- * @returns {Promise} - Promise with PDF blob
+ * @returns {Promise} - Promise with report data
  */
 export const generateOneOnOneReport = async (
   studentId,
   fromDate,
   toDate,
-  shouldEmailStudent
+  shouldEmailStudent = false
 ) => {
   try {
     const params = {};
@@ -99,24 +152,18 @@ export const generateOneOnOneReport = async (
 
     console.log('📝 Generating one-on-one report:', { studentId, params });
     const response = await axios.get(
-      `/instructor/generate-one-on-one-report/${studentId}`,
-      {
+      `/generate-one-on-one-report/${studentId}`,
+      { 
         params,
-        responseType: "blob",
+        responseType: 'json', // Explicitly request JSON response
       }
     );
     
-    const contentType = response.headers["content-type"];
-    if (contentType && contentType.includes("application/json")) {
-      const text = await response.data.text();
-      const jsonResponse = JSON.parse(text);
-      console.log("JSON response:", jsonResponse);
-      if (jsonResponse.message === "No sessions found for the student") {
-        return { error: -1, message: jsonResponse.message };
-      }
-    }
-
-    console.log('✅ One-on-one report generated');
+    console.log('✅ One-on-one report generated:', response.data);
+    
+    // Don't automatically open - let the caller decide what to do
+    // User should go to Documents page to view the generated report
+    
     return response.data;
   } catch (error) {
     console.error("❌ Error generating One-on-One report:", error);

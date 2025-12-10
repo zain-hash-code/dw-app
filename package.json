@@ -58,6 +58,7 @@
     "date-fns": "^3.6.0",
     "file-saver": "^2.0.5",
     "framer-motion": "^11.14.4",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.513.0",
     "moment": "^2.30.1",
     "nextui-cli": "^0.3.4",
