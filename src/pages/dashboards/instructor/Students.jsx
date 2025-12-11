@@ -687,10 +687,10 @@ export function Students() {
                 />
 
                 <div className="flex min-h-full items-center justify-center p-4">
-                  <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                  <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl">
                     <button
                       onClick={() => setOpenDialogIdOneOnOne(null)}
-                      className="absolute right-4 top-4 text-gray-400 hover:text-gray-500"
+                      className="absolute right-4 top-4 text-gray-400 hover:text-gray-500 dark:text-gray-300 dark:hover:text-gray-200"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -708,13 +708,13 @@ export function Students() {
                       </svg>
                     </button>
 
-                    <h3 className="text-lg font-medium leading-6 text-gray-900">
+                    <h3 className="text-lg font-medium leading-6 text-gray-900 dark:text-white">
                       Generate One-on-One PDF
                     </h3>
 
                     <div className="mt-4 space-y-4">
                       <div className="mt-4 space-y-4">
-                        <label htmlFor="" className="mb-2">
+                        <label htmlFor="" className="mb-2 text-gray-900 dark:text-white">
                           Pick an option for generating the report.
                         </label>
                         <RadioGroup
@@ -723,13 +723,13 @@ export function Students() {
                         >
                           <div className="flex items-center space-x-2">
                             <RadioGroupItem value="all" id="all" />
-                            <Label htmlFor="all">
+                            <Label htmlFor="all" className="dark:text-gray-200">
                               Generate the report for all one-on-one sessions.
                             </Label>
                           </div>
                           <div className="flex items-center space-x-2">
                             <RadioGroupItem value="range" id="range" />
-                            <Label htmlFor="range">
+                            <Label htmlFor="range" className="dark:text-gray-200">
                               Generate the report for a specific date range.
                             </Label>
                           </div>
@@ -738,7 +738,7 @@ export function Students() {
                       {reportOption === "range" && (
                         <div className="flex flex-col space-y-2">
                           <div className="grid grid-cols-3 items-center gap-2">
-                            <Label htmlFor="from" className="text-left">
+                            <Label htmlFor="from" className="text-left dark:text-gray-200">
                               From
                             </Label>
                             <Input
@@ -746,11 +746,11 @@ export function Students() {
                               id="from"
                               value={fromDate}
                               onChange={(e) => setFromDate(e.target.value)}
-                              className="col-span-2"
+                              className="col-span-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                             />
                           </div>
                           <div className="grid grid-cols-3 items-center gap-2">
-                            <Label htmlFor="to" className="text-left">
+                            <Label htmlFor="to" className="text-left dark:text-gray-200">
                               To
                             </Label>
                             <Input
@@ -758,7 +758,7 @@ export function Students() {
                               id="to"
                               value={toDate}
                               onChange={(e) => setToDate(e.target.value)}
-                              className="col-span-2"
+                              className="col-span-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                             />
                           </div>
                         </div>
@@ -770,7 +770,7 @@ export function Students() {
                             <Checkbox
                               checked={shouldEmailStudent}
                               onChange={handleShouldEmailStudentChange}
-                              className="group block size-4 rounded border bg-white data-[checked]:bg-blue-500"
+                              className="group block size-4 rounded border bg-white dark:bg-gray-700 dark:border-gray-600 data-[checked]:bg-blue-500"
                             >
                               <svg
                                 className="stroke-white opacity-0 group-data-[checked]:opacity-100"
@@ -789,11 +789,11 @@ export function Students() {
                           <div className="ml-3 text-sm leading-6">
                             <label
                               htmlFor="shouldEmailStudent"
-                              className="font-medium text-gray-900"
+                              className="font-medium text-gray-900 dark:text-white"
                             >
                               Alert the Student
                             </label>
-                            <p className="text-sm text-gray-500">
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
                               An email will be sent to the student.
                             </p>
                           </div>
@@ -949,7 +949,7 @@ export function Students() {
                       </Button>
                       <Button
                         type="button"
-                        className="bg-gray-700 text-white"
+                        className="bg-gray-700 text-white hover:bg-gray-600 dark:bg-gray-600 dark:hover:bg-gray-500 dark:text-white"
                         onClick={() => {
                           try {
                             handleGeneratePDF(row.original.id);
