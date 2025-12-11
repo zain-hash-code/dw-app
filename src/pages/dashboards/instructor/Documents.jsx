@@ -244,42 +244,36 @@ export function Documents() {
 
     const [year, month] = selectedDate.split("-");
     
-    if (
-      window.confirm(
-        "Are you sure you want to generate the monthly report?"
-      )
-    ) {
-      try {
-        setDownloadLoading(1);
-        const response = await generateMonthlyReport(
-          month,
-          year,
-          preparerName,
-          selectedInstructor
-        );
-        console.log("Report Response", response);
-        toast({
-          title: "Success",
-          description: response.message || "Monthly report generated successfully.",
-        });
-        
-        // Django API opens the report in a new tab automatically
-        // No need to download as blob
-      } catch (error) {
-        console.error("Failed to generate report", error);
-        const errorMessage = error.response?.data?.error || 
-                            error.response?.data?.detail || 
-                            error.message || 
-                            "Failed to generate report.";
-        toast({
-          title: "Error",
-          description: errorMessage,
-          variant: "destructive",
-        });
-      } finally {
-        setDownloadLoading(null);
-        setOpenDialog(false);
-      }
+    try {
+      setDownloadLoading(1);
+      const response = await generateMonthlyReport(
+        month,
+        year,
+        preparerName,
+        selectedInstructor
+      );
+      console.log("Report Response", response);
+      toast({
+        title: "Success",
+        description: response.message || "Monthly report generated successfully.",
+      });
+      
+      // Django API opens the report in a new tab automatically
+      // No need to download as blob
+    } catch (error) {
+      console.error("Failed to generate report", error);
+      const errorMessage = error.response?.data?.error || 
+                          error.response?.data?.detail || 
+                          error.message || 
+                          "Failed to generate report.";
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadLoading(null);
+      setOpenDialog(false);
     }
   };
 
