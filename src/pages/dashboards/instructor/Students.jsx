@@ -835,11 +835,11 @@ export function Students() {
 
                 {/* Modal */}
                 <div className="flex min-h-full items-center justify-center p-4">
-                  <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl overflow-hidden">
+                  <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl overflow-hidden">
                     {/* Close button */}
                     <button
                       onClick={() => setOpenDialogId(null)}
-                      className="absolute right-4 top-4 text-gray-400 hover:text-gray-500"
+                      className="absolute right-4 top-4 text-gray-400 hover:text-gray-500 dark:text-gray-300 dark:hover:text-gray-200"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -858,19 +858,19 @@ export function Students() {
                     </button>
 
                     {/* Title */}
-                    <h3 className="text-lg font-medium leading-6 text-gray-900">
+                    <h3 className="text-lg font-medium leading-6 text-gray-900 dark:text-white">
                       Confirmation
                     </h3>
 
                     {/* Content */}
                     <div className="mt-2">
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
                         Please confirm the settings before generating the PDF.
                       </p>
                     </div>
 
                     <div className="mt-4 space-y-4">
-                      <label className="mb-2 block">
+                      <label className="mb-2 block text-gray-900 dark:text-white">
                         Choose Final Score Rating
                       </label>
                       <RadioGroup
@@ -879,19 +879,23 @@ export function Students() {
                         className="space-y-2"
                       >
                         <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="fair" id="fair" />
-                          <Label htmlFor="fair">Fair</Label>
+                          <RadioGroupItem value="excellent" id="excellent" />
+                          <Label htmlFor="excellent" className="dark:text-gray-200">Excellent</Label>
                         </div>
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="good" id="good" />
-                          <Label htmlFor="good">Good</Label>
+                          <Label htmlFor="good" className="dark:text-gray-200">Good</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="fair" id="fair" />
+                          <Label htmlFor="fair" className="dark:text-gray-200">Fair</Label>
                         </div>
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem
                             value="needs_improvement"
                             id="needs_improvement"
                           />
-                          <Label htmlFor="needs_improvement">
+                          <Label htmlFor="needs_improvement" className="dark:text-gray-200">
                             Needs Improvement
                           </Label>
                         </div>
@@ -904,7 +908,7 @@ export function Students() {
                           <Checkbox
                             checked={shouldEmailStudent}
                             onChange={handleShouldEmailStudentChange}
-                            className="group block size-4 rounded border bg-white data-[checked]:bg-blue-500"
+                            className="group block size-4 rounded border bg-white dark:bg-gray-700 dark:border-gray-600 data-[checked]:bg-blue-500"
                           >
                             <svg
                               className="stroke-white opacity-0 group-data-[checked]:opacity-100"
@@ -923,11 +927,11 @@ export function Students() {
                         <div className="ml-3 text-sm leading-6">
                           <label
                             htmlFor="shouldEmailStudent"
-                            className="font-medium text-gray-900"
+                            className="font-medium text-gray-900 dark:text-white"
                           >
                             Alert the Student
                           </label>
-                          <p className="text-sm text-gray-500">
+                          <p className="text-sm text-gray-500 dark:text-gray-400">
                             An email will be sent to the student.
                           </p>
                         </div>
