@@ -72,14 +72,29 @@ const CreateSchedule = () => {
 
   useEffect(() => {
     loadData();
+  }, []);
+
+  // Separate effect to handle URL parameters after students are loaded
+  useEffect(() => {
+    if (loadingStudents) return; // Wait for students to load
     
-    // Check for URL parameters and pre-fill the first session
+    // Check for URL parameters and pre-fill data
     const startParam = searchParams.get("start");
     const endParam = searchParams.get("end");
+    const studentIdParam = searchParams.get("studentId");
+    const slotsParam = searchParams.get("slots");
     
-    if (startParam && endParam) {
+    console.log("📥 Processing URL params after students loaded:", { 
+      studentIdParam, 
+      slotsParam, 
+      studentsCount: students.length 
+    });
+    
+    // Handle single slot (original behavior)
+    if (startParam && endParam && !slotsParam) {
       setFormData((prev) => ({
         ...prev,
+        student_id: studentIdParam || prev.student_id,
         sessions: [
           {
             ...prev.sessions[0],
@@ -89,7 +104,48 @@ const CreateSchedule = () => {
         ],
       }));
     }
-  }, [searchParams]);
+    
+    // Handle multiple slots from Quick Schedule Mode
+    if (studentIdParam && slotsParam) {
+      try {
+        console.log("📥 Received URL params:", { studentIdParam, slotsParam });
+        const slots = JSON.parse(slotsParam);
+        console.log("📅 Parsed slots:", slots);
+        
+        // Verify student exists in the loaded students list
+        const selectedStudent = students.find(s => s.id === studentIdParam);
+        console.log("👤 Found student:", selectedStudent);
+        
+        const sessions = slots.map(slot => ({
+          start_time: slot.start,
+          end_time: slot.end,
+          location: "",
+          notes: "",
+          status: "Scheduled",
+        }));
+        
+        console.log("🎯 Created sessions:", sessions);
+        
+        setFormData((prev) => ({
+          ...prev,
+          student_id: studentIdParam,
+          sessions: sessions,
+        }));
+        
+        toast({
+          title: "Schedule Pre-filled",
+          description: `Loaded ${slots.length} time slots for ${selectedStudent ? selectedStudent.first_name + ' ' + selectedStudent.last_name : 'selected student'}.`,
+        });
+      } catch (error) {
+        console.error("Error parsing slots:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load selected time slots.",
+          variant: "destructive",
+        });
+      }
+    }
+  }, [searchParams, loadingStudents, students]);
 
   const loadData = async () => {
     try {

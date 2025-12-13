@@ -11,6 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
@@ -23,6 +25,7 @@ import {
   ChevronRight,
   Edit,
   Trash2,
+  X,
 } from "lucide-react";
 import { Calendar as BigCalendar, momentLocalizer } from "react-big-calendar";
 import { DayPicker } from "react-day-picker";
@@ -36,7 +39,9 @@ import {
   sendScheduleEmail,
   updateSession,
   deleteSchedule,
+  deleteSession,
 } from "@/services/instructor/calendarService";
+import { fetchStudents } from "@/services/instructor/studentService";
 import {
   Dialog,
   DialogContent,
@@ -332,6 +337,46 @@ const calendarStyles = `
       max-width: 100%;
     }
   }
+
+  /* Selected slot styling */
+  .rbc-time-slot.selected-slot {
+    background-color: hsl(var(--primary) / 0.2) !important;
+    border: 2px solid hsl(var(--primary)) !important;
+    position: relative;
+  }
+  
+  .rbc-time-slot.selected-slot:hover {
+    background-color: hsl(var(--primary) / 0.3) !important;
+  }
+
+  /* Delete button only for the first slot of each selected range */
+  .rbc-time-slot.selected-slot-first::after {
+    content: '×';
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 18px;
+    height: 18px;
+    background: hsl(var(--destructive));
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.9;
+    transition: all 0.2s;
+    z-index: 10;
+  }
+
+  .rbc-time-slot.selected-slot-first:hover::after {
+    opacity: 1;
+    transform: scale(1.1);
+    background: hsl(var(--destructive) / 0.9);
+  }
 `;
 
 const Calendar = () => {
@@ -350,6 +395,18 @@ const Calendar = () => {
   const [currentView, setCurrentView] = useState("day");
   const [isSmallScreen, setIsSmallScreen] = useState(window.innerWidth < 1280);
   const [monthEvents, setMonthEvents] = useState([]); // Store events for the entire month
+  
+  // New scheduling functionality state
+  const [schedulingMode, setSchedulingMode] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedSlots, setSelectedSlots] = useState([]);
+  const [students, setStudents] = useState([]);
+  
+  // Time picker dialog state
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
+  const [pendingSlot, setPendingSlot] = useState(null);
+  const [customStartTime, setCustomStartTime] = useState("");
+  const [customEndTime, setCustomEndTime] = useState("");
 
   // Track loading state
   const loadingRef = useRef(false);
@@ -632,6 +689,10 @@ const Calendar = () => {
 
 // Handle slot selection (clicking on empty time slot or date)
 const handleSelectSlot = (slotInfo) => {
+  // If in scheduling mode, use the new slot click handler
+  if (schedulingMode) {
+    return handleSlotClick(slotInfo);
+  }
   const { start, end, action, box } = slotInfo;
   
   console.log("🖱️ Slot selected:", { 
@@ -806,6 +867,87 @@ const handleSelectSlot = (slotInfo) => {
     return {};
   };
 
+  // Custom slot prop getter for selected slots styling
+  const slotPropGetter = (date) => {
+    if (!schedulingMode || selectedSlots.length === 0) return {};
+    
+    const slotTime = date.getTime();
+    
+    // Check each selected slot to see if this calendar slot should be highlighted
+    for (let i = 0; i < selectedSlots.length; i++) {
+      const slot = selectedSlots[i];
+      const slotStart = new Date(slot.start).getTime();
+      const slotEnd = new Date(slot.end).getTime();
+      
+      // Use 60-minute calendar slot duration (configured with step={60} and timeslots={1})
+      const calendarSlotEnd = slotTime + (60 * 60 * 1000);
+      
+      // Check if there's any overlap between this calendar slot and the selected time range
+      // Fixed: Use proper overlap detection that works for any time difference
+      const hasOverlap = (slotTime < slotEnd && calendarSlotEnd > slotStart);
+      
+      if (hasOverlap) {
+        // This calendar slot overlaps with the selected time range
+        
+        // Determine if this should show the delete button
+        // Show delete button on the calendar slot that best represents the start time
+        let shouldShowDeleteButton = false;
+        
+        // Find the calendar slot that contains the start time or is closest to it
+        const containsStart = (slotTime <= slotStart && calendarSlotEnd > slotStart);
+        
+        if (containsStart) {
+          // This slot contains the start time, it should show the delete button
+          shouldShowDeleteButton = true;
+        } else {
+          // Check if this is the closest slot to the start time among overlapping slots
+          let isClosestToStart = true;
+          
+          // Check all possible 60-minute calendar slots to find the one closest to start time
+          const dayStart = new Date(slotStart);
+          dayStart.setHours(0, 0, 0, 0);
+          
+          for (let checkTime = dayStart.getTime(); checkTime < dayStart.getTime() + (24 * 60 * 60 * 1000); checkTime += (60 * 60 * 1000)) {
+            if (checkTime === slotTime) continue; // Skip current slot
+            
+            const checkEnd = checkTime + (60 * 60 * 1000);
+            const checkOverlap = (checkTime < slotEnd && checkEnd > slotStart);
+            
+            if (checkOverlap) {
+              // This slot also overlaps, check if it's closer to start time
+              const currentDistance = Math.abs(slotTime - slotStart);
+              const checkDistance = Math.abs(checkTime - slotStart);
+              
+              if (checkDistance < currentDistance) {
+                isClosestToStart = false;
+                break;
+              }
+              
+              // If distances are equal, prefer the slot that contains the start time
+              if (checkDistance === currentDistance) {
+                const checkContainsStart = (checkTime <= slotStart && checkEnd > slotStart);
+                if (checkContainsStart && !containsStart) {
+                  isClosestToStart = false;
+                  break;
+                }
+              }
+            }
+          }
+          
+          shouldShowDeleteButton = isClosestToStart;
+        }
+        
+        return {
+          className: shouldShowDeleteButton ? "selected-slot selected-slot-first" : "selected-slot",
+          'data-slot-start': slot.start,
+          'data-slot-end': slot.end,
+        };
+      }
+    }
+    
+    return {};
+  };
+
   const handleSendEmail = async (scheduleId) => {
     try {
       await sendScheduleEmail(scheduleId);
@@ -824,29 +966,29 @@ const handleSelectSlot = (slotInfo) => {
     }
   };
 
-  const handleDeleteSchedule = async (scheduleId) => {
+  const handleDeleteSession = async () => {
     setDeleteDialogOpen(true);
   };
 
-  const confirmDeleteSchedule = async () => {
-    if (!selectedEvent?.schedule_id) return;
+  const confirmDeleteSession = async () => {
+    if (!selectedEvent?.id) return;
 
     setDeleting(true);
     try {
-      await deleteSchedule(selectedEvent.schedule_id);
+      await deleteSession(selectedEvent.id);
       toast({
         title: "Success",
-        description: "Schedule deleted successfully",
+        description: "Session deleted successfully",
       });
       setDialogOpen(false);
       setDeleteDialogOpen(false);
       // Reload calendar events
       loadCalendarEvents(currentDate, currentView);
     } catch (error) {
-      console.error("Error deleting schedule:", error);
+      console.error("Error deleting session:", error);
       toast({
         title: "Error",
-        description: error.response?.data?.detail || "Failed to delete schedule",
+        description: error.response?.data?.detail || "Failed to delete session",
         variant: "destructive",
       });
     } finally {
@@ -882,6 +1024,220 @@ const handleSelectSlot = (slotInfo) => {
       return eventDateStr === dateStr;
     }).length;
   };
+
+  // New scheduling functionality
+  useEffect(() => {
+    const loadStudents = async () => {
+      try {
+        const response = await fetchStudents({ page_size: 1000 });
+        setStudents(response.data || []);
+      } catch (error) {
+        console.error("Error loading students:", error);
+      }
+    };
+    loadStudents();
+  }, []);
+
+  // Add click handler for delete buttons on selected slots
+  useEffect(() => {
+    if (!schedulingMode) return;
+
+    const handleSlotClick = (event) => {
+      const target = event.target;
+      const slotElement = target.closest('.rbc-time-slot.selected-slot-first');
+      
+      if (slotElement) {
+        const rect = slotElement.getBoundingClientRect();
+        const clickX = event.clientX - rect.left;
+        const clickY = event.clientY - rect.top;
+        
+        // Check if click is in the delete button area (top-right corner)
+        const deleteButtonArea = {
+          x: rect.width - 22,
+          y: 0,
+          width: 22,
+          height: 22
+        };
+        
+        if (clickX >= deleteButtonArea.x && clickX <= deleteButtonArea.x + deleteButtonArea.width &&
+            clickY >= deleteButtonArea.y && clickY <= deleteButtonArea.y + deleteButtonArea.height) {
+          
+          event.preventDefault();
+          event.stopPropagation();
+          
+          const slotStart = slotElement.getAttribute('data-slot-start');
+          const slotEnd = slotElement.getAttribute('data-slot-end');
+          
+          if (slotStart && slotEnd) {
+            removeSlotByTime(slotStart, slotEnd);
+          }
+        }
+      }
+    };
+
+    document.addEventListener('click', handleSlotClick, true);
+    
+    return () => {
+      document.removeEventListener('click', handleSlotClick, true);
+    };
+  }, [schedulingMode, selectedSlots]);
+
+  const handleToggleSchedulingMode = () => {
+    setSchedulingMode(!schedulingMode);
+    setSelectedSlots([]);
+    setSelectedStudent(null);
+  };
+
+  const handleStudentSelect = (studentId) => {
+    const student = students.find(s => s.id === studentId);
+    setSelectedStudent(student);
+  };
+
+  const handleSlotClick = (slotInfo) => {
+    if (!schedulingMode || !selectedStudent) {
+      // If not in scheduling mode, use original behavior
+      return handleSelectSlot(slotInfo);
+    }
+
+    const { start, end } = slotInfo;
+    const startTime = new Date(start);
+    const endTime = new Date(end);
+
+    // Check if slot is already selected
+    const slotKey = `${startTime.getTime()}-${endTime.getTime()}`;
+    const existingSlotIndex = selectedSlots.findIndex(slot => 
+      `${new Date(slot.start).getTime()}-${new Date(slot.end).getTime()}` === slotKey
+    );
+
+    if (existingSlotIndex >= 0) {
+      // Remove slot if already selected
+      setSelectedSlots(prev => prev.filter((_, index) => index !== existingSlotIndex));
+    } else {
+      // Check if we've reached the 7-session limit
+      if (selectedSlots.length >= 7) {
+        toast({
+          title: "Session Limit Reached",
+          description: "You can only select up to 7 sessions per schedule. Remove a slot to add a new one.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Open time picker dialog for custom time selection
+      setPendingSlot({ start: startTime, end: endTime });
+      setCustomStartTime(format(startTime, 'HH:mm'));
+      setCustomEndTime(format(endTime, 'HH:mm'));
+      setTimePickerOpen(true);
+    }
+  };
+
+  const handleTimePickerConfirm = () => {
+    if (!pendingSlot || !customStartTime || !customEndTime) {
+      toast({
+        title: "Invalid Time",
+        description: "Please select both start and end times.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate that end time is after start time
+    const [startHour, startMin] = customStartTime.split(':').map(Number);
+    const [endHour, endMin] = customEndTime.split(':').map(Number);
+    const startMinutes = startHour * 60 + startMin;
+    const endMinutes = endHour * 60 + endMin;
+
+    if (endMinutes <= startMinutes) {
+      toast({
+        title: "Invalid Time Range",
+        description: "End time must be after start time.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Create new slot with custom times
+    const slotDate = format(pendingSlot.start, 'yyyy-MM-dd');
+    const customStart = new Date(`${slotDate}T${customStartTime}`);
+    const customEnd = new Date(`${slotDate}T${customEndTime}`);
+
+    const newSlot = {
+      start: format(customStart, "yyyy-MM-dd'T'HH:mm"),
+      end: format(customEnd, "yyyy-MM-dd'T'HH:mm"),
+      date: format(customStart, 'yyyy-MM-dd'),
+      time: format(customStart, 'HH:mm'),
+      endTime: format(customEnd, 'HH:mm'),
+    };
+
+    setSelectedSlots(prev => [...prev, newSlot]);
+    setTimePickerOpen(false);
+    setPendingSlot(null);
+    setCustomStartTime("");
+    setCustomEndTime("");
+
+    toast({
+      title: "Time Slot Added",
+      description: `Added ${format(customStart, 'MMM dd, HH:mm')} - ${format(customEnd, 'HH:mm')}`,
+    });
+  };
+
+  const handleTimePickerCancel = () => {
+    setTimePickerOpen(false);
+    setPendingSlot(null);
+    setCustomStartTime("");
+    setCustomEndTime("");
+  };
+
+  const handleCreateScheduleWithSlots = () => {
+    if (!selectedStudent || selectedSlots.length === 0) {
+      toast({
+        title: "Missing Information",
+        description: "Please select a student and at least one time slot.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Navigate to create schedule page with pre-filled data
+    const queryParams = new URLSearchParams({
+      studentId: selectedStudent.id,
+      studentName: `${selectedStudent.first_name} ${selectedStudent.last_name}`,
+      slots: JSON.stringify(selectedSlots),
+      returnDate: format(currentDate, "yyyy-MM-dd"),
+      returnView: currentView,
+    });
+
+    console.log("🚀 Navigating to create schedule with:", {
+      studentId: selectedStudent.id,
+      studentName: `${selectedStudent.first_name} ${selectedStudent.last_name}`,
+      slots: selectedSlots,
+      slotsJSON: JSON.stringify(selectedSlots),
+    });
+
+    navigate(`/instructor/calendar/create?${queryParams.toString()}`);
+  };
+
+  const clearSelectedSlots = () => {
+    setSelectedSlots([]);
+  };
+
+  const removeSlot = (index) => {
+    setSelectedSlots(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const removeSlotByTime = (slotStart, slotEnd) => {
+    const slotKey = `${new Date(slotStart).getTime()}-${new Date(slotEnd).getTime()}`;
+    setSelectedSlots(prev => prev.filter(slot => 
+      `${new Date(slot.start).getTime()}-${new Date(slot.end).getTime()}` !== slotKey
+    ));
+    
+    toast({
+      title: "Slot Removed",
+      description: `Removed ${format(new Date(slotStart), 'MMM dd, HH:mm')} - ${format(new Date(slotEnd), 'HH:mm')}`,
+    });
+  };
+
+
 
   // Custom day content to show event count badge
   const CustomDayContent = (props) => {
@@ -991,24 +1347,108 @@ const handleSelectSlot = (slotInfo) => {
                 View and manage your lesson schedules
               </p>
             </div>
-            <Button
-              onClick={() => navigate("/instructor/calendar/create")}
-              className="w-full sm:w-auto"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create Schedule
-            </Button>
+            {!schedulingMode && (
+              <Button
+                onClick={() => navigate("/instructor/calendar/create")}
+                className="w-full sm:w-auto"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Create Schedule
+              </Button>
+            )}
           </div>
 
           <Card className="overflow-hidden flex-1 flex flex-col">
             <CardHeader className="pb-4 flex-shrink-0">
               <CardTitle className="text-lg sm:text-xl">Lesson Calendar</CardTitle>
               <CardDescription className="text-sm">
-                {isSmallScreen 
-                  ? "Select a date from the calendar above to view that day's schedule"
-                  : "Click on any event to view details or click on a free time slot to create a new schedule"
+                {schedulingMode 
+                  ? "Select a student and click on time slots to build a schedule (max 7 sessions)"
+                  : isSmallScreen 
+                    ? "Select a date from the calendar above to view that day's schedule"
+                    : "Click on any event to view details or click on a free time slot to create a new schedule"
                 }
               </CardDescription>
+              
+              {/* New Scheduling Mode UI */}
+              <div className="mt-4 space-y-4">
+                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                  <Button
+                    variant={schedulingMode ? "default" : "outline"}
+                    onClick={handleToggleSchedulingMode}
+                    className="w-full sm:w-auto"
+                  >
+                    {schedulingMode ? "Exit Scheduling Mode" : "Quick Schedule Mode"}
+                  </Button>
+                  
+                  {schedulingMode && (
+                    <div className="flex-1 w-full sm:w-auto">
+                      <Select value={selectedStudent?.id || ""} onValueChange={handleStudentSelect}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select a student" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {students.map((student) => (
+                            <SelectItem key={student.id} value={student.id}>
+                              {student.first_name} {student.last_name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+
+                {/* Selected Slots Display */}
+                {schedulingMode && selectedSlots.length > 0 && (
+                  <div className="bg-muted/50 p-4 rounded-lg">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-medium">Selected Time Slots ({selectedSlots.length}/7)</h4>
+                        {selectedSlots.length >= 7 && (
+                          <Badge variant="secondary" className="text-xs">
+                            Limit Reached
+                          </Badge>
+                        )}
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={clearSelectedSlots}>
+                        Clear All
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {selectedSlots.map((slot, index) => (
+                        <div key={index} className="flex items-center justify-between bg-background p-2 rounded border">
+                          <span className="text-sm">
+                            {format(new Date(slot.start), 'MMM dd, HH:mm')} - {format(new Date(slot.end), 'HH:mm')}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeSlot(index)}
+                            className="h-6 w-6 p-0"
+                          >
+                            ×
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                      <Button
+                        onClick={handleCreateScheduleWithSlots}
+                        disabled={!selectedStudent || selectedSlots.length === 0}
+                        className="w-full sm:w-auto"
+                      >
+                        Create Schedule ({selectedSlots.length} slots)
+                      </Button>
+                      {selectedSlots.length < 7 && (
+                        <div className="text-xs text-muted-foreground self-center">
+                          {7 - selectedSlots.length} more slots available
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="p-2 sm:p-6 flex-1 flex flex-col overflow-x-hidden">
               {/* Custom Month Picker for Small Screens */}
@@ -1189,6 +1629,7 @@ const handleSelectSlot = (slotInfo) => {
                   selectable={true}
                   eventPropGetter={eventStyleGetter}
                   dayPropGetter={dayPropGetter}
+                  slotPropGetter={slotPropGetter}
                   components={{ toolbar: CustomToolbar }}
                   formats={{
                     dayFormat: 'ddd',
@@ -1338,7 +1779,7 @@ const handleSelectSlot = (slotInfo) => {
                       <Button
                         variant="destructive"
                         className="flex-1"
-                        onClick={() => handleDeleteSchedule(selectedEvent.schedule_id)}
+                        onClick={() => handleDeleteSession()}
                       >
                         <Trash2 className="h-4 w-4 mr-2" />
                         Delete
@@ -1354,17 +1795,17 @@ const handleSelectSlot = (slotInfo) => {
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="dark:bg-gray-900 dark:border-gray-700">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Schedule</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this schedule? This action cannot be undone and will delete all sessions in this schedule.
+            <AlertDialogTitle className="dark:text-white">Delete Session</AlertDialogTitle>
+            <AlertDialogDescription className="dark:text-gray-400">
+              Are you sure you want to delete this session? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting} className="dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={confirmDeleteSchedule}
+              onClick={confirmDeleteSession}
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -1373,6 +1814,70 @@ const handleSelectSlot = (slotInfo) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Time Picker Dialog */}
+      <Dialog open={timePickerOpen} onOpenChange={setTimePickerOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Select Custom Time</DialogTitle>
+            <DialogDescription>
+              Choose your preferred start and end times for this slot
+            </DialogDescription>
+          </DialogHeader>
+
+          {pendingSlot && (
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground">
+                Date: {format(pendingSlot.start, 'EEEE, MMMM dd, yyyy')}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="start-time">Start Time</Label>
+                  <Input
+                    id="start-time"
+                    type="time"
+                    value={customStartTime}
+                    onChange={(e) => setCustomStartTime(e.target.value)}
+                    className="w-full"
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="end-time">End Time</Label>
+                  <Input
+                    id="end-time"
+                    type="time"
+                    value={customEndTime}
+                    onChange={(e) => setCustomEndTime(e.target.value)}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <div className="text-xs text-muted-foreground">
+                💡 Tip: You can select any time, not just hourly slots (e.g., 2:15 PM - 3:45 PM)
+              </div>
+
+              <div className="flex gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={handleTimePickerCancel}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={handleTimePickerConfirm}
+                >
+                  Add Time Slot
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
