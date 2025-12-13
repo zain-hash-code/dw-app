@@ -167,6 +167,26 @@ export function updateSession(id, data) {
 }
 
 /**
+ * Delete a session
+ * @param {string} id - Session ID
+ * @returns {Promise} - Promise with deletion confirmation
+ */
+export function deleteSession(id) {
+  console.log('🗑️ Deleting session:', id);
+  
+  return axios
+    .delete(`/instructor/sessions/${id}`)
+    .then((response) => {
+      console.log('✅ Session deleted');
+      return response.data;
+    })
+    .catch((error) => {
+      console.error("❌ Error deleting session:", error);
+      throw error;
+    });
+}
+
+/**
  * Fetch students for calendar (minimal data)
  * @returns {Promise} - Promise with students data
  */
