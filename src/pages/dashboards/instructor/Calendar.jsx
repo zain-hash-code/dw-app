@@ -349,8 +349,27 @@ const calendarStyles = `
     background-color: hsl(var(--primary) / 0.3) !important;
   }
 
-  /* Delete button only for the first slot of each selected range */
-  .rbc-time-slot.selected-slot-first::after {
+  /* Time display on selected slots - positioned in the actual slot area */
+  .rbc-day-slot .rbc-time-slot.selected-slot-first::before {
+    content: attr(data-slot-time);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: hsl(var(--primary));
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    z-index: 5;
+    pointer-events: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Delete button only for the first slot of each selected range - only in day slot area */
+  .rbc-day-slot .rbc-time-slot.selected-slot-first::after {
     content: '×';
     position: absolute;
     top: 2px;
@@ -372,7 +391,7 @@ const calendarStyles = `
     z-index: 10;
   }
 
-  .rbc-time-slot.selected-slot-first:hover::after {
+  .rbc-day-slot .rbc-time-slot.selected-slot-first:hover::after {
     opacity: 1;
     transform: scale(1.1);
     background: hsl(var(--destructive) / 0.9);
@@ -872,6 +891,7 @@ const handleSelectSlot = (slotInfo) => {
     if (!schedulingMode || selectedSlots.length === 0) return {};
     
     const slotTime = date.getTime();
+    const calendarSlotEnd = slotTime + (60 * 60 * 1000); // 60-minute calendar slots
     
     // Check each selected slot to see if this calendar slot should be highlighted
     for (let i = 0; i < selectedSlots.length; i++) {
@@ -879,68 +899,22 @@ const handleSelectSlot = (slotInfo) => {
       const slotStart = new Date(slot.start).getTime();
       const slotEnd = new Date(slot.end).getTime();
       
-      // Use 60-minute calendar slot duration (configured with step={60} and timeslots={1})
-      const calendarSlotEnd = slotTime + (60 * 60 * 1000);
+      // Only highlight the calendar slot that contains the START time of the selection
+      // This prevents showing multiple calendar slots for a single time selection
+      const containsStart = (slotTime <= slotStart && calendarSlotEnd > slotStart);
       
-      // Check if there's any overlap between this calendar slot and the selected time range
-      // Fixed: Use proper overlap detection that works for any time difference
-      const hasOverlap = (slotTime < slotEnd && calendarSlotEnd > slotStart);
-      
-      if (hasOverlap) {
-        // This calendar slot overlaps with the selected time range
+      if (containsStart) {
+        // Format the time for display
+        const startTime = format(new Date(slot.start), 'h:mm a');
+        const endTime = format(new Date(slot.end), 'h:mm a');
+        const timeDisplay = `${startTime} - ${endTime}`;
         
-        // Determine if this should show the delete button
-        // Show delete button on the calendar slot that best represents the start time
-        let shouldShowDeleteButton = false;
-        
-        // Find the calendar slot that contains the start time or is closest to it
-        const containsStart = (slotTime <= slotStart && calendarSlotEnd > slotStart);
-        
-        if (containsStart) {
-          // This slot contains the start time, it should show the delete button
-          shouldShowDeleteButton = true;
-        } else {
-          // Check if this is the closest slot to the start time among overlapping slots
-          let isClosestToStart = true;
-          
-          // Check all possible 60-minute calendar slots to find the one closest to start time
-          const dayStart = new Date(slotStart);
-          dayStart.setHours(0, 0, 0, 0);
-          
-          for (let checkTime = dayStart.getTime(); checkTime < dayStart.getTime() + (24 * 60 * 60 * 1000); checkTime += (60 * 60 * 1000)) {
-            if (checkTime === slotTime) continue; // Skip current slot
-            
-            const checkEnd = checkTime + (60 * 60 * 1000);
-            const checkOverlap = (checkTime < slotEnd && checkEnd > slotStart);
-            
-            if (checkOverlap) {
-              // This slot also overlaps, check if it's closer to start time
-              const currentDistance = Math.abs(slotTime - slotStart);
-              const checkDistance = Math.abs(checkTime - slotStart);
-              
-              if (checkDistance < currentDistance) {
-                isClosestToStart = false;
-                break;
-              }
-              
-              // If distances are equal, prefer the slot that contains the start time
-              if (checkDistance === currentDistance) {
-                const checkContainsStart = (checkTime <= slotStart && checkEnd > slotStart);
-                if (checkContainsStart && !containsStart) {
-                  isClosestToStart = false;
-                  break;
-                }
-              }
-            }
-          }
-          
-          shouldShowDeleteButton = isClosestToStart;
-        }
-        
+        // This calendar slot contains the start time, so highlight it and show delete button
         return {
-          className: shouldShowDeleteButton ? "selected-slot selected-slot-first" : "selected-slot",
+          className: "selected-slot selected-slot-first",
           'data-slot-start': slot.start,
           'data-slot-end': slot.end,
+          'data-slot-time': timeDisplay,
         };
       }
     }
@@ -1186,6 +1160,27 @@ const handleSelectSlot = (slotInfo) => {
     setPendingSlot(null);
     setCustomStartTime("");
     setCustomEndTime("");
+  };
+
+  const handleStartTimeChange = (newStartTime) => {
+    setCustomStartTime(newStartTime);
+    
+    // Automatically update end time to be 1 hour after start time
+    if (newStartTime) {
+      const [hours, minutes] = newStartTime.split(':').map(Number);
+      const startDate = new Date();
+      startDate.setHours(hours, minutes, 0, 0);
+      
+      // Add 1 hour
+      const endDate = new Date(startDate.getTime() + (60 * 60 * 1000));
+      
+      // Format as HH:mm
+      const endHours = String(endDate.getHours()).padStart(2, '0');
+      const endMinutes = String(endDate.getMinutes()).padStart(2, '0');
+      const newEndTime = `${endHours}:${endMinutes}`;
+      
+      setCustomEndTime(newEndTime);
+    }
   };
 
   const handleCreateScheduleWithSlots = () => {
@@ -1838,13 +1833,13 @@ const handleSelectSlot = (slotInfo) => {
                     id="start-time"
                     type="time"
                     value={customStartTime}
-                    onChange={(e) => setCustomStartTime(e.target.value)}
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
                     className="w-full"
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="end-time">End Time</Label>
+                  <Label htmlFor="end-time">End Time (auto +1 hour)</Label>
                   <Input
                     id="end-time"
                     type="time"
@@ -1856,7 +1851,7 @@ const handleSelectSlot = (slotInfo) => {
               </div>
 
               <div className="text-xs text-muted-foreground">
-                💡 Tip: You can select any time, not just hourly slots (e.g., 2:15 PM - 3:45 PM)
+                💡 Tip: End time auto-updates to +1 hour when you change start time. You can adjust it manually if needed.
               </div>
 
               <div className="flex gap-2 pt-4">

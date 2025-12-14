@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Calendar, Clock, MapPin, Plus, Trash2, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
-import { createSchedule, sendScheduleEmail, fetchCalendarEvents } from "@/services/instructor/calendarService";
+import { createSchedule, sendScheduleEmail } from "@/services/instructor/calendarService";
 import { fetchStudents } from "@/services/instructor/studentService";
 import { fetchPrerequisites } from "@/services/instructor/OneOnOneSessionService";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -53,7 +53,6 @@ const CreateSchedule = () => {
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [instructorId, setInstructorId] = useState(null);
   const [sendEmail, setSendEmail] = useState(true);
-  const [existingEvents, setExistingEvents] = useState([]);
 
   const [formData, setFormData] = useState({
     student_id: "",
@@ -154,22 +153,6 @@ const CreateSchedule = () => {
       const { instructor, students } = await fetchPrerequisites();
       setInstructorId(instructor.id);
       setStudents(students || []);
-      
-      // Fetch existing calendar events for conflict checking
-      // Get events for the next 6 months
-      const today = new Date();
-      const sixMonthsLater = new Date();
-      sixMonthsLater.setMonth(today.getMonth() + 6);
-      
-      const eventsData = await fetchCalendarEvents({
-        start_date: format(today, "yyyy-MM-dd"),
-        end_date: format(sixMonthsLater, "yyyy-MM-dd"),
-        source: "all",
-      });
-      
-      if (eventsData && eventsData.events) {
-        setExistingEvents(eventsData.events);
-      }
     } catch (error) {
       console.error("Error loading data:", error);
       toast({
@@ -182,25 +165,7 @@ const CreateSchedule = () => {
     }
   };
 
-  // Check if a time slot conflicts with existing events
-  const checkTimeConflict = (startTime, endTime) => {
-    if (!startTime || !endTime) return false;
-    
-    const newStart = new Date(startTime);
-    const newEnd = new Date(endTime);
-    
-    return existingEvents.some((event) => {
-      const eventStart = new Date(event.start);
-      const eventEnd = new Date(event.end);
-      
-      // Check for overlap
-      return (
-        (newStart >= eventStart && newStart < eventEnd) ||
-        (newEnd > eventStart && newEnd <= eventEnd) ||
-        (newStart <= eventStart && newEnd >= eventEnd)
-      );
-    });
-  };
+  // Conflict checking disabled - backend will handle validation
 
   const handleAddSession = () => {
     setFormData({
@@ -234,26 +199,6 @@ const CreateSchedule = () => {
   const handleSessionChange = (index, field, value) => {
     const newSessions = [...formData.sessions];
     
-    // If start_time or end_time is being changed, check for conflicts
-    if ((field === "start_time" || field === "end_time") && value) {
-      const startTime = field === "start_time" ? value : newSessions[index].start_time;
-      const endTime = field === "end_time" ? value : newSessions[index].end_time;
-      
-      // Only check if both times are set
-      if (startTime && endTime) {
-        const hasConflict = checkTimeConflict(startTime, endTime);
-        
-        if (hasConflict) {
-          toast({
-            title: "Time Slot Occupied",
-            description: "This time slot conflicts with an existing schedule. Please choose a different time.",
-            variant: "destructive",
-          });
-          return; // Don't update the field
-        }
-      }
-    }
-    
     newSessions[index][field] = value;
     
     // If start_time is changed, automatically set end_time to 1 hour later
@@ -277,21 +222,6 @@ const CreateSchedule = () => {
       const endMinutes = String(endDate.getMinutes()).padStart(2, '0');
       
       const endTimeString = `${endYear}-${endMonth}-${endDay}T${endHours}:${endMinutes}`;
-      
-      // Check if the auto-calculated end time conflicts
-      const hasConflict = checkTimeConflict(value, endTimeString);
-      
-      if (hasConflict) {
-        toast({
-          title: "Time Slot Occupied",
-          description: "The selected start time would create a conflict with existing schedules. Please choose a different time.",
-          variant: "destructive",
-        });
-        // Reset the start time
-        newSessions[index][field] = "";
-        setFormData({ ...formData, sessions: newSessions });
-        return;
-      }
       
       newSessions[index]["end_time"] = endTimeString;
     }
@@ -342,16 +272,7 @@ const CreateSchedule = () => {
         return;
       }
 
-      // Check for time conflicts with existing events
-      const hasConflict = checkTimeConflict(session.start_time, session.end_time);
-      if (hasConflict) {
-        toast({
-          title: "Time Conflict",
-          description: `Session ${i + 1}: This time slot conflicts with an existing schedule. Please choose a different time.`,
-          variant: "destructive",
-        });
-        return;
-      }
+      // Conflict checking removed - backend will handle validation if needed
     }
 
     try {
@@ -537,7 +458,7 @@ const CreateSchedule = () => {
                     <div>
                       <CardTitle>Sessions</CardTitle>
                       <CardDescription>
-                        Add individual lesson sessions. The system will prevent you from selecting time slots that conflict with existing schedules.
+                        Add individual lesson sessions for this schedule.
                       </CardDescription>
                     </div>
                     <Button
