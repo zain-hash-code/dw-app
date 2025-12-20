@@ -189,17 +189,6 @@ const UpdateStudent = () => {
   };
 
   const onSubmit = async (data) => {
-    // Validate payment checkbox if it's shown
-    if (showPaymentCheckbox && !hasPaid) {
-      toast({
-        title: "Validation Error",
-        description: "Please confirm that payment has been received through Zelle, Venmo, or Square.",
-        variant: "destructive",
-      });
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     try {
       // Prepare packages data for Django API
@@ -213,12 +202,27 @@ const UpdateStudent = () => {
       
       data.packages = packagesData;
       
-      // Add payment methods
+      // Add payment methods with mapping
       if (selectedPaymentMethods && selectedPaymentMethods.length > 0) {
-        data.payment_methods = selectedPaymentMethods;
+        // Map UI payment methods to backend expected values
+        const mappedPaymentMethods = selectedPaymentMethods.map(method => {
+          switch (method) {
+            case "Square Up":
+              return "Square";
+            case "Cheque":
+              return "Check";
+            case "Manual":
+              return "Cash";
+            case "By Hand": // Keep for backward compatibility
+              return "Cash";
+            default:
+              return method; // Venmo, Zelle, etc. remain the same
+          }
+        });
+        data.payment_methods = mappedPaymentMethods;
       }
       
-      // Add hasPaid to data if checkbox is shown
+      // Add hasPaid to data if checkbox is shown (optional now)
       if (showPaymentCheckbox) {
         data.hasPaid = hasPaid;
       }
@@ -485,9 +489,9 @@ const UpdateStudent = () => {
                         options={[
                           { value: "Venmo", label: "Venmo" },
                           { value: "Zelle", label: "Zelle" },
-                          { value: "Square Up", label: "Credit/Debit Card" },
+                          { value: "Square Up", label: "Credit Card" },
                           { value: "Cheque", label: "Cheque" },
-                          { value: "By Hand", label: "By Hand" },
+                          { value: "Manual", label: "Manual (by hand)" },
                         ]}
                         onValueChange={(value) => {
                           handlePaymentMethodsChange(value);
@@ -508,14 +512,12 @@ const UpdateStudent = () => {
                             setHasPaid(checked);
                             setValue("hasPaid", checked);
                           }}
-                          required
                           className="mt-1"
                         />
                         <Label htmlFor="hasPaid" className="font-medium cursor-pointer">
                           Payment received through Zelle, Venmo, or Square
                           (Note: This action will not generate a new Revenue
-                          entry).{" "}
-                          <span className="text-red-500">*</span>
+                          entry).
                         </Label>
                       </div>
                       {errors.hasPaid && (

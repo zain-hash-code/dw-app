@@ -14,19 +14,59 @@ import axios from "@/utils/axios";
  * Note: Returns only the results array for backward compatibility.
  * Use fetchInstructorContracts from docusealService for full pagination object.
  */
+/**
+ * Fetch all signed contracts for the current instructor
+ * Lists all contracts for the instructor's students with pagination support.
+ * 
+ * @param {Object} params - Query parameters
+ * @param {string} [params.student] - Filter by student ID
+ * @param {string} [params.contract_type] - Filter by contract type
+ * @param {string} [params.search] - Search by student name or email
+ * @param {string} [params.ordering] - Sort by field (e.g., "-signed_at", "created")
+ * @returns {Promise<Array>} - Promise with array of contracts (extracted from results)
+ * 
+ * Note: Returns only the results array for backward compatibility.
+ * Use fetchInstructorContracts from docusealService for full pagination object.
+ */
 export function fetchSignedContracts(params = {}) {
   console.log('📥 Fetching signed contracts with params:', params);
   return axios
     .get("/instructor/contracts", { params })
     .then((response) => {
       console.log('✅ Signed contracts fetched:', response.data);
-      // Return results array for backward compatibility
-      return response.data.results || response.data;
+      
+      // For the main contracts page, return the full response
+      // For student-specific calls, return just the signed array
+      if (params.student) {
+        // Student-specific call - return only signed contracts
+        if (response.data.signed) {
+          return response.data.signed;
+        } else if (response.data.results) {
+          return response.data.results;
+        } else if (Array.isArray(response.data)) {
+          return response.data;
+        } else {
+          return [];
+        }
+      } else {
+        // General call - return full response for contracts page
+        return response.data;
+      }
     })
     .catch((error) => {
       console.error("❌ Error fetching signed contracts:", error);
       throw error;
     });
+}
+
+/**
+ * Fetch signed contracts for a specific student
+ * @param {string} studentId - Student ID to filter contracts
+ * @returns {Promise<Array>} - Promise with array of contracts for the student
+ */
+export function fetchStudentContracts(studentId) {
+  console.log('📥 Fetching contracts for student:', studentId);
+  return fetchSignedContracts({ student: studentId });
 }
 
 /**
