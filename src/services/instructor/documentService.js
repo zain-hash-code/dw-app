@@ -24,6 +24,22 @@ export const fetchStudentDocuments = async (params = {}) => {
 };
 
 /**
+ * Fetch documents for a specific student
+ * @param {string} studentId - Student ID to filter documents
+ * @returns {Promise} - Promise with array of documents for the student
+ */
+export const fetchDocumentsForStudent = async (studentId) => {
+  try {
+    console.log('📥 Fetching documents for student:', studentId);
+    const response = await fetchStudentDocuments({ student: studentId });
+    return response.documents || [];
+  } catch (error) {
+    console.error("❌ Error fetching documents for student:", error);
+    throw error;
+  }
+};
+
+/**
  * Download a document by ID
  * @param {string} documentId - Document ID
  * @returns {Promise} - Promise with download URL
