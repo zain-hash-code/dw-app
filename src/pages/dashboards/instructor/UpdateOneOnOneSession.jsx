@@ -583,7 +583,7 @@ const UpdateOneOnOneSession = () => {
                                 {students.map((student) => (
                                   <CommandItem
                                     key={student.id}
-                                    value={student.id}
+                                    value={`${student.first_name} ${student.last_name}`}
                                     onSelect={() => {
                                       setSelectedStudents([student.id]);
                                       setValue("student_id", student.id);
