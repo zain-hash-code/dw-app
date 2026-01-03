@@ -48,7 +48,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import Topbar from "@/components/custom/admin/Topbar";
 import Sidebar from "@/components/custom/admin/Sidebar";
 import { useEffect, useState } from "react";
-import { fetchDashboardData } from "@/services/admin/dashboardService";
+import { fetchDashboardData, fetchInstructorStats } from "@/services/admin/dashboardService";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -73,6 +73,7 @@ import { addDays, formatISO } from "date-fns";
 import { Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@nextui-org/modal";
 export function AdminDashboard() {
   const [dashboardData, setDashboardData] = useState({});
+  const [instructorStats, setInstructorStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -117,11 +118,18 @@ export function AdminDashboard() {
          formattedToDate = null;
        }
 
-      const data = await fetchDashboardData(month, formattedFromDate, formattedToDate);
+      // Fetch both dashboard data and instructor stats
+      const [data, stats] = await Promise.all([
+        fetchDashboardData(month, formattedFromDate, formattedToDate),
+        fetchInstructorStats()
+      ]);
+      
       setDashboardData(data);
+      setInstructorStats(stats);
       setLoading(false);
     } catch (error) {
       console.error("Failed to fetch dashboard data", error);
+      setLoading(false);
     }
   };
 
@@ -325,23 +333,23 @@ export function AdminDashboard() {
       <Sidebar />
       <div className="flex flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
+        <main className="flex flex-1 flex-col bg-muted/40 dark:bg-gray-950 gap-4 p-4 lg:gap-6 lg:p-6 transition-colors duration-200">
           <div className="flex items-center">
-            <h1 className="text-xl font-semibold md:text-2xl">
+            <h1 className="text-xl font-semibold md:text-2xl text-gray-900 dark:text-white">
               Hello, <span className="font-bold">Admin</span>!
             </h1>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
-            <Card x-chunk="dashboard-01-chunk-3">
+            <Card x-chunk="dashboard-01-chunk-3" className="dark:bg-gray-800 dark:border-gray-700">
               <CardHeader className="pb-3">
-                <CardTitle>Daily Logs</CardTitle>
-                <CardDescription className="max-w-lg text-balance leading-relaxed">
+                <CardTitle className="dark:text-white">Daily Logs</CardTitle>
+                <CardDescription className="max-w-lg text-balance leading-relaxed dark:text-gray-400">
                   You can now log daily driving session!
                 </CardDescription>
               </CardHeader>
               <CardFooter>
-                <Button>
+                <Button className="dark:bg-blue-600 dark:hover:bg-blue-700">
                   <Link to="/admin/driving-sessions/create">
                     Log a Driving Session
                   </Link>
@@ -356,8 +364,11 @@ export function AdminDashboard() {
                 </div>
                 <div className="p-6 pt-0">
                   <div className="text-2xl font-bold">
-                    {dashboardData.total_students}
+                    {instructorStats.total_students_assigned || dashboardData.total_students || 0}
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    {instructorStats.avg_students_per_instructor ? `${instructorStats.avg_students_per_instructor} avg per instructor` : ''}
+                  </p>
                 </div>
               </div>
             </a>
@@ -372,8 +383,11 @@ export function AdminDashboard() {
                 </div>
                 <div className="p-6 pt-0">
                   <div className="text-2xl font-bold">
-                    {dashboardData.total_instructors}
+                    {instructorStats.total_instructors || dashboardData.total_instructors}
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    {instructorStats.active_instructors || 0} active
+                  </p>
                 </div>
               </div>
             </a>
@@ -449,11 +463,169 @@ export function AdminDashboard() {
               </div>
               <div className="p-6 pt-0">
                 <div className="text-2xl font-bold">
-                  ${dashboardData.total_package_price}
+                  ${instructorStats.total_payments_amount || dashboardData.total_package_price || "0.00"}
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  ${instructorStats.payments_this_month || "0.00"} this month
+                </p>
               </div>
             </div>
           </div>
+
+          {/* Additional Instructor Statistics */}
+          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+            <a href="/admin/driving-sessions" className="block">
+              <div className="rounded-lg border border-zinc-200 bg-white text-zinc-950 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 hover:shadow-sm hover:bg-gray-50/20 transition-all h-full">
+                <div className="flex flex-row items-center justify-between space-y-0 pb-2 p-6">
+                  <h3 className="text-sm font-medium">Driving Sessions</h3>
+                  <Activity className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="p-6 pt-0">
+                  <div className="text-2xl font-bold">
+                    {instructorStats.total_driving_sessions || 0}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {instructorStats.driving_sessions_this_month || 0} this month
+                  </p>
+                </div>
+              </div>
+            </a>
+
+            <div className="rounded-lg border border-zinc-200 bg-white text-zinc-950 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 hover:shadow-sm hover:bg-gray-50/20 transition-all h-full">
+              <div className="flex flex-row items-center justify-between space-y-0 pb-2 p-6">
+                <h3 className="text-sm font-medium">One-on-One Sessions</h3>
+                <UserRound className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <div className="p-6 pt-0">
+                <div className="text-2xl font-bold">
+                  {instructorStats.total_one_on_one_sessions || 0}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {instructorStats.one_on_one_sessions_this_month || 0} this month
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-zinc-200 bg-white text-zinc-950 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 hover:shadow-sm hover:bg-gray-50/20 transition-all h-full">
+              <div className="flex flex-row items-center justify-between space-y-0 pb-2 p-6">
+                <h3 className="text-sm font-medium">Total Payments</h3>
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <div className="p-6 pt-0">
+                <div className="text-2xl font-bold">
+                  ${instructorStats.total_payments_amount || "0.00"}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  ${instructorStats.payments_this_month || "0.00"} this month
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-zinc-200 bg-white text-zinc-950 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 hover:shadow-sm hover:bg-gray-50/20 transition-all h-full">
+              <div className="flex flex-row items-center justify-between space-y-0 pb-2 p-6">
+                <h3 className="text-sm font-medium">Active Licenses</h3>
+                <Package className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <div className="p-6 pt-0">
+                <div className="text-2xl font-bold">
+                  {instructorStats.active_licenses || 0}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {instructorStats.total_licenses || 0} total licenses
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Top Performers Section */}
+          {instructorStats.top_instructors_by_students && instructorStats.top_instructors_by_students.length > 0 && (
+            <div className="grid gap-4 md:grid-cols-3 md:gap-8">
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
+                <CardHeader>
+                  <CardTitle className="dark:text-white">Top by Students</CardTitle>
+                  <CardDescription className="dark:text-gray-400">
+                    Instructors with most assigned students
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  {instructorStats.top_instructors_by_students.slice(0, 5).map((instructor, index) => (
+                    <div key={instructor.id} className="flex items-center gap-4">
+                      <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
+                        <span className="text-sm font-semibold text-blue-800 dark:text-blue-200">
+                          #{index + 1}
+                        </span>
+                      </div>
+                      <div className="grid gap-1 flex-1">
+                        <p className="text-sm font-medium leading-none dark:text-white">
+                          {instructor.name}
+                        </p>
+                        <p className="text-sm text-muted-foreground dark:text-gray-400">
+                          {instructor.student_count} students
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
+                <CardHeader>
+                  <CardTitle className="dark:text-white">Top by Sessions</CardTitle>
+                  <CardDescription className="dark:text-gray-400">
+                    Instructors with most sessions conducted
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  {instructorStats.top_instructors_by_sessions && instructorStats.top_instructors_by_sessions.slice(0, 5).map((instructor, index) => (
+                    <div key={instructor.id} className="flex items-center gap-4">
+                      <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                        <span className="text-sm font-semibold text-green-800 dark:text-green-200">
+                          #{index + 1}
+                        </span>
+                      </div>
+                      <div className="grid gap-1 flex-1">
+                        <p className="text-sm font-medium leading-none dark:text-white">
+                          {instructor.name}
+                        </p>
+                        <p className="text-sm text-muted-foreground dark:text-gray-400">
+                          {instructor.session_count} sessions
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
+                <CardHeader>
+                  <CardTitle className="dark:text-white">Top by Payments</CardTitle>
+                  <CardDescription className="dark:text-gray-400">
+                    Instructors with highest payment amounts
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  {instructorStats.top_instructors_by_payments && instructorStats.top_instructors_by_payments.slice(0, 5).map((instructor, index) => (
+                    <div key={instructor.id} className="flex items-center gap-4">
+                      <div className="h-8 w-8 rounded-full bg-yellow-100 dark:bg-yellow-900 flex items-center justify-center">
+                        <span className="text-sm font-semibold text-yellow-800 dark:text-yellow-200">
+                          #{index + 1}
+                        </span>
+                      </div>
+                      <div className="grid gap-1 flex-1">
+                        <p className="text-sm font-medium leading-none dark:text-white">
+                          {instructor.name}
+                        </p>
+                        <p className="text-sm text-muted-foreground dark:text-gray-400">
+                          ${instructor.total_amount}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
             <div className="col-span-3">
               <Card>
@@ -478,24 +650,32 @@ export function AdminDashboard() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {dashboardData.last_4_driving_sessions.map((session) => (
-                        <TableRow key={session.id} className="bg-secondary/30">
-                          <TableCell>
-                            <div className="font-medium">
-                              {session.instructor.name}
-                            </div>
-                          </TableCell>
-                          <TableCell className="hidden sm:table-cell">
-                            {session.session_date}
-                          </TableCell>
-                          <TableCell className="hidden sm:table-cell">
-                            {session.session_start_time}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {renderSelectedAvatars(session.pairs)}
+                      {dashboardData.last_4_driving_sessions && dashboardData.last_4_driving_sessions.length > 0 ? (
+                        dashboardData.last_4_driving_sessions.map((session) => (
+                          <TableRow key={session.id} className="bg-secondary/30">
+                            <TableCell>
+                              <div className="font-medium">
+                                {session.instructor.name}
+                              </div>
+                            </TableCell>
+                            <TableCell className="hidden sm:table-cell">
+                              {session.session_date}
+                            </TableCell>
+                            <TableCell className="hidden sm:table-cell">
+                              {session.session_start_time}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {renderSelectedAvatars(session.pairs)}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                            No recent driving sessions found
                           </TableCell>
                         </TableRow>
-                      ))}
+                      )}
                     </TableBody>
                   </Table>
                 </CardContent>
@@ -507,25 +687,31 @@ export function AdminDashboard() {
                   <CardTitle>Recent Students</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-8">
-                  {dashboardData.recently_added_students.map((student) => (
-                    <div key={student.id} className="flex items-center gap-4">
-                      <Avatar className="hidden h-9 w-9 sm:flex">
-                        <AvatarImage src="/avatars/01.png" alt="Avatar" />
-                        <AvatarFallback>
-                          {student.first_name.charAt(0)}
-                          {student.last_name.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="grid gap-1">
-                        <p className="text-sm font-medium leading-none">
-                          {student.first_name} {student.last_name}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {student.email}
-                        </p>
+                  {dashboardData.recently_added_students && dashboardData.recently_added_students.length > 0 ? (
+                    dashboardData.recently_added_students.map((student) => (
+                      <div key={student.id} className="flex items-center gap-4">
+                        <Avatar className="hidden h-9 w-9 sm:flex">
+                          <AvatarImage src="/avatars/01.png" alt="Avatar" />
+                          <AvatarFallback>
+                            {student.first_name.charAt(0)}
+                            {student.last_name.charAt(0)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="grid gap-1">
+                          <p className="text-sm font-medium leading-none">
+                            {student.first_name} {student.last_name}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {student.email}
+                          </p>
+                        </div>
                       </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No recent students found
                     </div>
-                  ))}
+                  )}
                 </CardContent>
               </Card>
             </div>

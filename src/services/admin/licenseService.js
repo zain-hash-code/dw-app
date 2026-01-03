@@ -2,6 +2,8 @@ import axiosInstance from "@/utils/axios";
 
 export const fetchLicenses = async (filters = {}) => {
     try {
+        console.log('📥 Fetching licenses with filters:', filters);
+        
         // Build query parameters
         const queryParams = new URLSearchParams();
 
@@ -9,86 +11,108 @@ export const fetchLicenses = async (filters = {}) => {
             queryParams.append('search', filters.search);
         }
 
-        if (filters.instructor_id) {
-            queryParams.append('instructor_id', filters.instructor_id);
-        }
-
-        if (filters.page) {
-            queryParams.append('page', filters.page);
-        }
-
-        if (filters.per_page) {
-            queryParams.append('per_page', filters.per_page);
+        if (filters.ordering) {
+            queryParams.append('ordering', filters.ordering);
         }
 
         const queryString = queryParams.toString();
-        const url = `/api/admin/licenses${queryString ? `?${queryString}` : ''}`;
+        const url = `/admin/licenses${queryString ? `?${queryString}` : ''}`;
 
         const response = await axiosInstance.get(url);
-        return response.data || response
+        console.log('✅ Licenses fetched:', response.data);
+        return response.data;
     } catch (error) {
-        console.error("Error fetching licenses:", error);
+        console.error("❌ Error fetching licenses:", error);
+        throw error;
+    }
+};
+
+export const fetchActiveLicenses = async () => {
+    try {
+        console.log('📥 Fetching active licenses');
+        const response = await axiosInstance.get(`/admin/licenses/active`);
+        console.log('✅ Active licenses fetched:', response.data);
+        return response.data;
+    } catch (error) {
+        console.error("❌ Error fetching active licenses:", error);
         throw error;
     }
 };
 
 export const createLicense = async (licenseData) => {
     try {
-        const response = await axiosInstance.post(`/api/admin/licenses`, licenseData);
+        console.log('📝 Creating license:', licenseData);
+        const response = await axiosInstance.post(`/admin/licenses`, licenseData);
+        console.log('✅ License created:', response.data);
         return response.data;
     } catch (error) {
-        console.error("Error creating license:", error);
+        console.error("❌ Error creating license:", error);
         throw error;
     }
 };
 
 export const updateLicense = async (id, licenseData) => {
     try {
-        const response = await axiosInstance.put(`/api/admin/licenses/${id}`, licenseData);
+        console.log('📤 Updating license:', id, licenseData);
+        const response = await axiosInstance.put(`/admin/licenses/${id}`, licenseData);
+        console.log('✅ License updated:', response.data);
         return response.data;
     } catch (error) {
-        console.error("Error updating license:", error);
-        throw error;
-    }
-};
-
-export const updateLicenseStatus = async (id, status) => {
-    try {
-        const response = await axiosInstance.patch(`/api/admin/licenses/${id}/status`, { status });
-        return response.data;
-    } catch (error) {
-        console.error("Error updating license status:", error);
+        console.error("❌ Error updating license:", error);
         throw error;
     }
 };
 
 export const deleteLicense = async (id) => {
     try {
-        const response = await axiosInstance.delete(`/api/admin/licenses/${id}`);
+        console.log('🗑️ Deleting license:', id);
+        const response = await axiosInstance.delete(`/admin/licenses/${id}`);
+        console.log('✅ License deleted');
         return response.data;
     } catch (error) {
-        console.error("Error deleting license:", error);
+        console.error("❌ Error deleting license:", error);
         throw error;
     }
 };
 
 export const getLicense = async (id) => {
     try {
-        const response = await axiosInstance.get(`/api/admin/licenses/${id}`);
+        console.log('📥 Fetching license:', id);
+        const response = await axiosInstance.get(`/admin/licenses/${id}`);
+        console.log('✅ License fetched:', response.data);
         return response.data;
     } catch (error) {
-        console.error("Error fetching license:", error);
+        console.error("❌ Error fetching license:", error);
         throw error;
     }
 };
 
-
 export const getInstructorLicenses = async (instructor_id, filters = {}) => {
     try {
-        const response = await axiosInstance.get(`/api/admin/licenses/instructor/${instructor_id}`, { params: filters });
-        return response.data || response.data;
+        console.log('📥 Fetching licenses for instructor:', instructor_id, 'with filters:', filters);
+        const response = await axiosInstance.get(`/admin/instructors/${instructor_id}/licenses`, { params: filters });
+        console.log('✅ Instructor licenses fetched:', response.data);
+        return response.data;
     } catch (error) {
-        console.error("Error fetching instructor licenses:", error);
+        console.error("❌ Error fetching instructor licenses:", error);
+        throw error;
+    }
+};
+
+/**
+ * Update license status
+ * @param {string} id - License ID
+ * @param {string} status - New status
+ * @returns {Promise} - Promise with updated license data
+ */
+export const updateLicenseStatus = async (id, status) => {
+    try {
+        console.log('📝 Updating license status:', id, status);
+        const response = await axiosInstance.patch(`/admin/licenses/${id}/status`, { status });
+        console.log('✅ License status updated:', response.data);
+        return response.data;
+    } catch (error) {
+        console.error("❌ Error updating license status:", error);
         throw error;
     }
 };

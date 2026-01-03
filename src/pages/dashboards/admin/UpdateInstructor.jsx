@@ -23,18 +23,9 @@ import {
   fetchInstructorForEdit,
   updateInstructor,
 } from "@/services/admin/instructorService";
-// TODO: API endpoint not available yet - commenting out until backend is ready
-// import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
 import { MultiSelect } from "@/components/ui/multi-select"; // Import MultiSelect
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import EditFormLoading from "@/components/custom/loading/EditFormLoading";
 
 const UpdateInstructor = () => {
@@ -43,8 +34,6 @@ const UpdateInstructor = () => {
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true); // State for initial data loading
-  const [cities, setCities] = useState([]); // State to store cities
-  const [availableCalendars, setAvailableCalendars] = useState([]); // State to store available calendars
   const isEdit = Boolean(id);
   const [paymentType, setPaymentType] = useState(""); // State for payment type
   const [hourlyRate, setHourlyRate] = useState(0); // State for hourly rate
@@ -66,12 +55,11 @@ const UpdateInstructor = () => {
       password_confirmation: z.string().optional(),
       plate_number: z.string().optional(),
       license_number: z.string().optional(),
-      city: z.array(z.number()).optional(),
-      student_type: z.array(z.enum(["0", "1"])),
+      city: z.array(z.string()).optional(), // Changed from z.number() to z.string()
+      student_type: z.array(z.enum(["BEHIND_THE_WHEEL", "ONE_ON_ONE", "REFRESHER", "RE_EXAM"])).optional(), // Updated enum values
       payment_type: z.string().optional(),
       hourly_rate: z.number().optional(),
       payment_percentage: z.number().optional(),
-      calendar_id: z.string().optional(),
     })
     .refine((data) => data.password === data.password_confirmation, {
       message: "Passwords must match",
@@ -90,7 +78,7 @@ const UpdateInstructor = () => {
       }
     );
 
-  console.log(cities);
+  console.log("Form data for instructor");
   const {
     register,
     handleSubmit,
@@ -114,33 +102,18 @@ const UpdateInstructor = () => {
       payment_type: "",
       hourly_rate: 0.0,
       payment_percentage: 0.0,
-      calendar_id: "",
     },
   });
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // TODO: API endpoint not available yet - commenting out until backend is ready
-        // const citiesData = await fetchCities();
-        // setCities(
-        //   citiesData.map((city) => ({ value: city.id, label: city.name }))
-        // ); // Map cities to MultiSelect format
-        setCities([]); // Set empty array for now
-
         if (isEdit) {
           const result = await fetchInstructorForEdit(id);
           console.log("fetched instructor for edit - full result:", result);
           
           if (result) {
-            // Set available calendars if they exist in the response
-            if (result.available_calendars) {
-              setAvailableCalendars(result.available_calendars);
-            }
-
             // Handle different possible response structures
-            // Structure 1: Direct response with user object
-            // Structure 2: Response wrapped in instructorProfile
             const instructorData = result.instructorProfile || result;
             
             console.log("instructorData:", instructorData);
@@ -172,10 +145,10 @@ const UpdateInstructor = () => {
             // Get license_number
             const license_number = instructorData.license_number || "";
             
-            // Get city
+            // Get city - handle array of strings
             const city = Array.isArray(instructorData.city) ? instructorData.city : [];
             
-            // Get student_type
+            // Get student_type - handle array of strings
             const student_type = Array.isArray(instructorData.student_type) ? instructorData.student_type : [];
             
             // Get payment_type
@@ -196,9 +169,6 @@ const UpdateInstructor = () => {
                 ? parseFloat(instructorData.payment_percentage)
                 : parseFloat(instructorData.payment_percentage);
             }
-            
-            // Get calendar_id
-            const calendar_id = result.calendar_id || instructorData.calendar_id || "";
 
             const formData = {
               name: name || "",
@@ -212,12 +182,12 @@ const UpdateInstructor = () => {
               payment_type: payment_type || "",
               hourly_rate: hourly_rate || 0.0,
               payment_percentage: payment_percentage || 0.0,
-              calendar_id: calendar_id || "",
             };
             
             console.log("Form data to reset:", formData);
-            console.log("Name value:", name);
-            console.log("Email value:", email);
+            console.log("City value:", city);
+            console.log("Student type value:", student_type);
+            console.log("Payment type value:", payment_type);
             
             // Reset form with the data - use setTimeout to ensure form is ready
             setTimeout(() => {
@@ -235,7 +205,6 @@ const UpdateInstructor = () => {
               setValue("payment_type", payment_type || "", { shouldValidate: false });
               setValue("hourly_rate", hourly_rate || 0.0, { shouldValidate: false });
               setValue("payment_percentage", payment_percentage || 0.0, { shouldValidate: false });
-              setValue("calendar_id", calendar_id || "", { shouldValidate: false });
             }, 100);
 
             // Set payment type state
@@ -459,11 +428,20 @@ const UpdateInstructor = () => {
                   <div className="md:col-span-2">
                     <Label htmlFor="city">City</Label>
                     <MultiSelect
-                      options={cities}
+                      options={[
+                        { value: "alexandria-va", label: "Alexandria, VA" },
+                        { value: "arlington-va", label: "Arlington, VA" },
+                        { value: "fredericksburg-va", label: "Fredericksburg, VA" },
+                        { value: "fairfax-va", label: "Fairfax, VA" },
+                        { value: "vienna-va", label: "Vienna, VA" },
+                        { value: "mclean-va", label: "McLean, VA" },
+                        { value: "tysons-va", label: "Tysons, VA" },
+                        { value: "falls-church-va", label: "Falls Church, VA" },
+                      ]}
                       onValueChange={(value) => setValue("city", value)}
                       defaultValue={
                         Array.isArray(watch("city")) ? watch("city") : []
-                      } // Ensure defaultValue is an array
+                      }
                       placeholder="Select City"
                       id="city"
                     />
@@ -473,40 +451,20 @@ const UpdateInstructor = () => {
                     <Label htmlFor="student_type">Student Type</Label>
                     <MultiSelect
                       options={[
-                        { value: "0", label: "Behind The Wheel" },
-                        { value: "1", label: "One-on-One" },
+                        { value: "BEHIND_THE_WHEEL", label: "Behind The Wheel" },
+                        { value: "ONE_ON_ONE", label: "One-on-One" },
+                        { value: "REFRESHER", label: "Refresher" },
+                        { value: "RE_EXAM", label: "Re-Exam" },
                       ]}
                       onValueChange={(value) => setValue("student_type", value)}
                       defaultValue={
                         Array.isArray(watch("student_type"))
                           ? watch("student_type")
                           : []
-                      } // Ensure defaultValue is an array
+                      }
                       placeholder="Select Student Type"
                       id="student_type"
                     />
-                  </div>
-                  {/* Calendar */}
-                  <div className="md:col-span-2">
-                    <Label htmlFor="calendar_id">Calendar</Label>
-                    <Select
-                      value={watch("calendar_id") || "none"}
-                      onValueChange={(value) =>
-                        setValue("calendar_id", value === "none" ? "" : value)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a calendar" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">No Calendar</SelectItem>
-                        {availableCalendars.map((calendar) => (
-                          <SelectItem key={calendar.id} value={calendar.id}>
-                            {calendar.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                   </div>
                   {/* Payment Type */}
                   <div className="md:col-span-2">
@@ -517,6 +475,7 @@ const UpdateInstructor = () => {
                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">Select Payment Type</option>
+                      <option value="SquareUp">Square Up</option>
                       <option value="Percentage">Percentage</option>
                       <option value="Hourly">Hourly</option>
                     </select>

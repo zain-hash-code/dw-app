@@ -23,55 +23,57 @@ import { Separator } from "@/components/ui/separator";
 
 const SkeletonDemo = ({ columnsCount, rowsCount }) => {
   return (
-    <div className="space-y-4">
-      {/* Desktop skeleton */}
-      <div className="hidden md:block rounded-lg border border-border overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              {Array.from({ length: columnsCount }).map((_, index) => (
-                <TableHead key={index} className="h-12">
-                  <Skeleton className="h-4 w-full" />
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {Array.from({ length: rowsCount }).map((_, rowIndex) => (
-              <TableRow key={rowIndex}>
-                {Array.from({ length: columnsCount }).map((_, colIndex) => (
-                  <TableCell key={colIndex} className="h-16">
+    <div className="w-full max-w-full overflow-hidden">
+      <div className="space-y-4">
+        {/* Desktop skeleton */}
+        <div className="hidden md:block rounded-lg border border-border overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50">
+                {Array.from({ length: columnsCount }).map((_, index) => (
+                  <TableHead key={index} className="h-12">
                     <Skeleton className="h-4 w-full" />
-                  </TableCell>
+                  </TableHead>
                 ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+            </TableHeader>
+            <TableBody>
+              {Array.from({ length: rowsCount }).map((_, rowIndex) => (
+                <TableRow key={rowIndex}>
+                  {Array.from({ length: columnsCount }).map((_, colIndex) => (
+                    <TableCell key={colIndex} className="h-16">
+                      <Skeleton className="h-4 w-full" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
 
-      {/* Mobile skeleton */}
-      <div className="md:hidden space-y-3">
-        {Array.from({ length: rowsCount }).map((_, rowIndex) => (
-          <Card key={rowIndex} className="overflow-hidden">
-            <CardContent className="p-4 space-y-3">
-              {Array.from({ length: Math.min(4, columnsCount) }).map(
-                (_, colIndex) => (
-                  <div key={colIndex} className="space-y-2">
-                    <Skeleton className="h-3 w-20" />
-                    <Skeleton className="h-4 w-full" />
-                  </div>
-                )
-              )}
-              <Separator className="my-3" />
-              <div className="flex gap-2">
-                <Skeleton className="h-8 w-16" />
-                <Skeleton className="h-8 w-16" />
-                <Skeleton className="h-8 w-16" />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        {/* Mobile skeleton */}
+        <div className="md:hidden space-y-3">
+          {Array.from({ length: rowsCount }).map((_, rowIndex) => (
+            <Card key={rowIndex} className="overflow-hidden">
+              <CardContent className="p-4 space-y-3">
+                {Array.from({ length: Math.min(4, columnsCount) }).map(
+                  (_, colIndex) => (
+                    <div key={colIndex} className="space-y-2">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-4 w-full" />
+                    </div>
+                  )
+                )}
+                <Separator className="my-3" />
+                <div className="flex gap-2 flex-wrap">
+                  <Skeleton className="h-8 w-16" />
+                  <Skeleton className="h-8 w-16" />
+                  <Skeleton className="h-8 w-16" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -186,7 +188,7 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
                   <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                     {header}
                   </div>
-                  <div className="text-sm font-medium text-foreground">
+                  <div className="text-sm font-medium text-foreground break-words">
                     {renderCellContent(cell, true)}
                   </div>
                 </div>
@@ -218,114 +220,116 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Desktop Table */}
-      <div className="hidden md:block">
-        <div className="rounded-lg border border-border overflow-hidden bg-card">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow
-                  key={headerGroup.id}
-                  className="bg-muted/50 hover:bg-muted/50"
-                >
-                  {headerGroup.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      className={`
-                        px-4 py-3 font-semibold text-muted-foreground
-                        ${
-                          header.column.columnDef.header === "Actions"
-                            ? "w-[1%] whitespace-nowrap text-right"
-                            : getHeaderAlignment(header.column.columnDef)
-                        }
-                      `}
-                    >
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row, index) => (
+    <div className="w-full max-w-full overflow-hidden">
+      <div className="space-y-4">
+        {/* Desktop Table */}
+        <div className="hidden md:block">
+          <div className="rounded-lg border border-border overflow-x-auto bg-card">
+            <Table className="min-w-full">
+              <TableHeader>
+                {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                    className="hover:bg-muted/50 transition-colors border-b border-border/50 last:border-b-0"
+                    key={headerGroup.id}
+                    className="bg-muted/50 hover:bg-muted/50"
                   >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
+                    {headerGroup.headers.map((header) => (
+                      <TableHead
+                        key={header.id}
                         className={`
-                          px-4 py-4
+                          px-4 py-3 font-semibold text-muted-foreground whitespace-nowrap
                           ${
-                            cell.column.columnDef.header === "Actions"
-                              ? "w-[1%] whitespace-nowrap"
-                              : ""
+                            header.column.columnDef.header === "Actions"
+                              ? "w-[1%] text-right"
+                              : getHeaderAlignment(header.column.columnDef)
                           }
                         `}
                       >
-                        <div className="text-sm">
-                          {renderCellContent(cell, false)}
-                        </div>
-                      </TableCell>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )}
+                      </TableHead>
                     ))}
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-32 text-center text-muted-foreground"
-                  >
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <div className="text-lg font-medium">
-                        No results found
+                ))}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows?.length ? (
+                  table.getRowModel().rows.map((row, index) => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() && "selected"}
+                      className="hover:bg-muted/50 transition-colors border-b border-border/50 last:border-b-0"
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell
+                          key={cell.id}
+                          className={`
+                            px-4 py-4 whitespace-nowrap
+                            ${
+                              cell.column.columnDef.header === "Actions"
+                                ? "w-[1%]"
+                                : ""
+                            }
+                          `}
+                        >
+                          <div className="text-sm">
+                            {renderCellContent(cell, false)}
+                          </div>
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className="h-32 text-center text-muted-foreground"
+                    >
+                      <div className="flex flex-col items-center justify-center space-y-2">
+                        <div className="text-lg font-medium">
+                          No results found
+                        </div>
+                        <div className="text-sm">
+                          Try adjusting your search criteria
+                        </div>
                       </div>
-                      <div className="text-sm">
-                        Try adjusting your search criteria
-                      </div>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
-      </div>
 
-      {/* Mobile Cards */}
-      <div className="md:hidden space-y-4">
-        {table.getRowModel().rows?.length ? (
-          table
-            .getRowModel()
-            .rows.map((row, index) => renderMobileCard(row, index))
-        ) : (
-          <Card className="overflow-hidden">
-            <CardContent className="p-8 text-center">
-              <div className="space-y-2">
-                <div className="text-lg font-medium text-muted-foreground">
-                  No results found
+        {/* Mobile Cards */}
+        <div className="md:hidden space-y-4">
+          {table.getRowModel().rows?.length ? (
+            table
+              .getRowModel()
+              .rows.map((row, index) => renderMobileCard(row, index))
+          ) : (
+            <Card className="overflow-hidden">
+              <CardContent className="p-8 text-center">
+                <div className="space-y-2">
+                  <div className="text-lg font-medium text-muted-foreground">
+                    No results found
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    Try adjusting your search criteria
+                  </div>
                 </div>
-                <div className="text-sm text-muted-foreground">
-                  Try adjusting your search criteria
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
 
-      {/* Pagination */}
-      <div className="flex justify-center pt-4">
-        <DataTablePagination table={table} />
+        {/* Pagination */}
+        <div className="flex justify-center pt-4">
+          <DataTablePagination table={table} />
+        </div>
       </div>
     </div>
   );
@@ -333,6 +337,11 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
 
 // Helper function to determine header alignment
 const getHeaderAlignment = (columnDef) => {
+  // Check if meta.align is explicitly set
+  if (columnDef.meta?.align) {
+    return `text-${columnDef.meta.align}`;
+  }
+  
   const header = columnDef.header.toLowerCase();
   if (
     typeof columnDef.cell === "number" ||

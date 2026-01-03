@@ -23,8 +23,11 @@ import Sidebar from "@/components/custom/admin/Sidebar";
 import { useToast } from "@/components/ui/use-toast";
 import {
   fetchInstructor,
-  fetchInstructorPayments, // Change to this
-  addInstructorPayment, // Add these as needed
+  fetchInstructorPayments,
+  fetchInstructorStudents, // Add this
+  fetchInstructorDocuments, // Add this
+  fetchInstructorDrivingSessions, // Add this
+  addInstructorPayment,
   updateInstructorPayment,
   deleteInstructorPayment,
   filterInstructorPayments,
@@ -136,85 +139,164 @@ export function ViewInstructor() {
     const fetchData = async () => {
       try {
         const data = await fetchInstructor(id);
-        console.log("Data", data);
-        setInstructor(data.instructorProfile);
+        console.log("✅ Instructor fetched:", data);
+        
+        // Django API returns flat structure, not nested in instructorProfile
+        setInstructor(data);
 
-        const paymentsData = await fetchInstructorPayments(
-          data.instructorProfile.user_id
-        ); // Fetch payments
-        console.log(paymentsData);
-        setPayments(paymentsData);
+        // Fetch payments using instructor ID (not user_id)
+        const paymentsData = await fetchInstructorPayments(id);
+        console.log('✅ Payments fetched:', paymentsData);
+        
+        // Handle paginated response
+        const payments = paymentsData.results || paymentsData;
+        setPayments(payments);
 
-        const uniqueStudents = [
-          ...new Map(
-            data.instructorProfile.driving_sessions.flatMap((item) =>
-              item.pairs.flatMap((pair) => [
-                [pair.student.id, pair.student],
-                [pair.observing_student.id, pair.observing_student],
-              ])
-            )
-          ).values(),
-        ];
-        setStudents(
-          uniqueStudents.map((student) => ({
-            value: student.id,
-            label: `${student.first_name} ${student.last_name}`,
-          }))
-        );
-        setStudentsData(data.students);
-        const drivingSessionsData = data.instructorProfile.driving_sessions.map(
-          (item) => ({
+        // Fetch instructor's students
+        try {
+          const studentsResponse = await fetchInstructorStudents(id);
+          console.log('✅ Students fetched:', studentsResponse);
+          const students = studentsResponse.results || [];
+          setStudentsData(students);
+          setStudents(
+            students.map((student) => ({
+              value: student.id,
+              label: `${student.first_name} ${student.last_name}`,
+            }))
+          );
+        } catch (studentsError) {
+          console.warn('Could not fetch students:', studentsError);
+          setStudentsData([]);
+          setStudents([]);
+        }
+
+        // Fetch instructor's documents
+        try {
+          const documentsResponse = await fetchInstructorDocuments(id, {
+            ordering: '-created'
+          });
+          console.log('✅ Documents fetched:', documentsResponse);
+          const documents = documentsResponse.results || [];
+          
+          // Transform documents data to match the expected format
+          const documentsData = documents.map((item) => ({
             id: item.id,
-            session_date: item.session_date,
-            session_start_time: item.session_start_time,
-            instructor: item.instructor,
-            pairs: item.pairs,
-            payment_method: item.payment_method,
-          })
-        );
-        setData(drivingSessionsData);
-        const documentsData = data.student_documents.map((item) => ({
-          id: item.id,
-          document_name: item.document_name,
-          document_type: documentTypeMapping[item.document_type] || "Unknown",
-          student_name: item.student
-            ? `${item.student.first_name} ${item.student.last_name}`
-            : "N/A",
-          file_path: item.unsigned_document_path,
-          signed_document_path: item.signed_document_path,
-          generated_at: format(new Date(item.created_at), "PPPpp"),
-          instructor_id: item.instructor.id,
-        }));
-        setPreparerName(data.instructor_id);
-        setDocumentsData(documentsData);
-        setDashboardData({
-          total_students: data.total_students,
-          total_driving_sessions: data.total_driving_sessions,
-          pending_students: data.pending_students,
-          completed_students: data.completed_students,
-          total_payments: data.total_payments,
-          total_payments_month: data.total_payments_month,
-          total_payments_year: data.total_payments_year,
-          instructor_rate_payments: data.instructor_rate_payments,
+            document_name: item.doc_type_display || item.doc_type || "Document",
+            document_type: item.doc_type_display || item.doc_type || "Unknown",
+            student_name: item.student_name || 
+              (item.student ? `${item.student.first_name} ${item.student.last_name}` : "N/A"),
+            student_id: item.student_id || item.student?.id,
+            file_path: item.file_path,
+            generated_at: item.created ? format(new Date(item.created), "PPPpp") : "N/A",
+          }));
+          
+          setDocumentsData(documentsData);
+        } catch (documentsError) {
+          console.warn('Could not fetch documents:', documentsError);
+          setDocumentsData([]);
+        }
+
+        // Fetch instructor's driving sessions
+        try {
+          const sessionsResponse = await fetchInstructorDrivingSessions(id, {
+            ordering: '-session_date,-created'
+          });
+          console.log('✅ Driving sessions fetched:', sessionsResponse);
+          const sessions = sessionsResponse.results || [];
+          
+          // Transform sessions data to match the expected format
+          const sessionsData = sessions.map((item) => {
+            // Get the earliest start time from pairs
+            let sessionStartTime = 'N/A';
+            if (item.pairs && item.pairs.length > 0) {
+              const startTimes = item.pairs
+                .map(pair => pair.start_time)
+                .filter(time => time) // Remove null/undefined times
+                .sort(); // Sort to get earliest time
+              
+              if (startTimes.length > 0) {
+                sessionStartTime = startTimes[0];
+              }
+            }
+
+            return {
+              id: item.id,
+              session_date: item.session_date,
+              session_start_time: sessionStartTime,
+              instructor: item.instructor_email || item.instructor?.email || 'N/A',
+              pairs: item.pairs || [],
+            };
+          });
+          
+          // Sort in descending order by session_date (newest first)
+          sessionsData.sort((a, b) => {
+            const dateA = new Date(a.session_date);
+            const dateB = new Date(b.session_date);
+            return dateB - dateA;
+          });
+          
+          setData(sessionsData);
+        } catch (sessionsError) {
+          console.warn('Could not fetch driving sessions:', sessionsError);
+          setData([]);
+        }
+        
+        // Note: There's a global instructor stats API at /admin/instructors/stats
+        // but it provides statistics for ALL instructors, not for a specific instructor.
+        // For individual instructor stats, we calculate from the fetched data above.
+        
+        // Calculate dashboard statistics from the fetched data
+        const currentDate = new Date();
+        const currentMonth = currentDate.getMonth();
+        const currentYear = currentDate.getFullYear();
+        
+        // Calculate payments stats
+        const paymentsThisMonth = payments.filter(payment => {
+          const paymentDate = new Date(payment.created);
+          return paymentDate.getMonth() === currentMonth && paymentDate.getFullYear() === currentYear;
         });
-        setFilteredRatePayment(data.instructor_rate_payments || 0);
+        
+        const paymentsThisYear = payments.filter(payment => {
+          const paymentDate = new Date(payment.created);
+          return paymentDate.getFullYear() === currentYear;
+        });
+        
+        const totalPaymentsMonth = paymentsThisMonth.reduce((sum, payment) => sum + parseFloat(payment.amount || 0), 0);
+        const totalPaymentsYear = paymentsThisYear.reduce((sum, payment) => sum + parseFloat(payment.amount || 0), 0);
+        
+        // Calculate student stats
+        const totalStudents = students.length;
+        const activeStudents = students.filter(student => student.status === 'ACTIVE').length;
+        const pendingStudents = students.filter(student => student.status === 'PENDING').length;
+        
+        setDashboardData({
+          total_students: totalStudents,
+          total_driving_sessions: 0, // Would need separate API call to get sessions
+          pending_students: pendingStudents,
+          completed_students: activeStudents, // Using active as completed for now
+          total_payments: totalPaymentsYear,
+          total_payments_month: totalPaymentsMonth,
+          total_payments_year: totalPaymentsYear,
+          instructor_rate_payments: 0, // Would need separate calculation
+        });
+        setFilteredRatePayment(0);
 
         setFilteredStudentCounts({
-          total_students: data.total_students || 0,
-          completed_students: data.completed_students || 0,
-          pending_students: data.pending_students || 0,
+          total_students: totalStudents,
+          completed_students: activeStudents,
+          pending_students: pendingStudents,
         });
 
-        // Fetch instructor licenses
+        // Fetch instructor licenses using instructor ID
         await fetchInstructorLicenses({
-          instructor_id: data.instructorProfile.user_id,
+          instructor_id: id,
         });
       } catch (error) {
-        console.log(error);
+        console.error('❌ Error fetching instructor details:', error);
         setError("Failed to fetch instructor details.");
         toast({
           title: "Error",
-          description: "Failed to fetch instructor details.",
+          description: error.response?.data?.detail || error.message || "Failed to fetch instructor details.",
           variant: "destructive",
         });
       } finally {
@@ -388,7 +470,7 @@ export function ViewInstructor() {
       notes: "",
       payment_date: "",
       payment_type: "",
-      user_id: instructor.user_id,
+      instructor_id: id, // Use instructor ID instead of user_id
     });
     setIsModalPaymentOpen(true);
   };
@@ -398,30 +480,62 @@ export function ViewInstructor() {
     setIsModalPaymentOpen(true);
   };
 
-  const handleStudentFilterChange = (selectedValues) => {
+  const handleStudentFilterChange = async (selectedValues) => {
     setSelectedStudents(selectedValues);
     if (selectedValues.length > 0) {
+      // Filter the existing data based on selected students
       const filteredData = data.filter((session) =>
-        session.pairs.some(
-          (pair) =>
-            selectedValues.includes(pair.student.id) ||
-            selectedValues.includes(pair.observing_student.id)
-        )
+        session.pairs.some((pair) => {
+          const student1Id = pair.student1?.id || pair.student?.id;
+          const student2Id = pair.student2?.id || pair.observing_student?.id;
+          return selectedValues.includes(student1Id) || selectedValues.includes(student2Id);
+        })
       );
       setData(filteredData);
     } else {
       // Fetch all sessions again if no students are selected
-      fetchInstructor(id).then((result) => {
-        const drivingSessionsData =
-          result.instructorProfile.driving_sessions.map((item) => ({
+      try {
+        const sessionsResponse = await fetchInstructorDrivingSessions(id, {
+          ordering: '-session_date,-created'
+        });
+        const sessions = sessionsResponse.results || [];
+        
+        // Transform sessions data to match the expected format
+        const sessionsData = sessions.map((item) => {
+          // Get the earliest start time from pairs
+          let sessionStartTime = 'N/A';
+          if (item.pairs && item.pairs.length > 0) {
+            const startTimes = item.pairs
+              .map(pair => pair.start_time)
+              .filter(time => time) // Remove null/undefined times
+              .sort(); // Sort to get earliest time
+            
+            if (startTimes.length > 0) {
+              sessionStartTime = startTimes[0];
+            }
+          }
+
+          return {
             id: item.id,
             session_date: item.session_date,
-            session_start_time: item.session_start_time,
-            instructor: item.instructor,
-            pairs: item.pairs,
-          }));
-        setData(drivingSessionsData);
-      });
+            session_start_time: sessionStartTime,
+            instructor: item.instructor_email || item.instructor?.email || 'N/A',
+            pairs: item.pairs || [],
+          };
+        });
+        
+        // Sort in descending order by session_date (newest first)
+        sessionsData.sort((a, b) => {
+          const dateA = new Date(a.session_date);
+          const dateB = new Date(b.session_date);
+          return dateB - dateA;
+        });
+        
+        setData(sessionsData);
+      } catch (error) {
+        console.error('Error fetching sessions:', error);
+        setData([]);
+      }
     }
   };
   const handleFilterPayments = async () => {
@@ -550,11 +664,8 @@ export function ViewInstructor() {
     fetchInstructorLicenses({
       page: newPage,
       pageSize: licensePageSize,
-      instructor_id: instructor.instructor_id,
+      instructor_id: id, // Use the instructor ID from URL params
     });
-    setInstructorLicensesLoading(true);
-
-    setInstructorLicensesLoading(false);
   };
 
   const handleLicensePageSizeChange = (newPageSize) => {
@@ -563,11 +674,8 @@ export function ViewInstructor() {
     fetchInstructorLicenses({
       page: 1,
       pageSize: newPageSize,
-      instructor_id: instructor.instructor_id,
+      instructor_id: id, // Use the instructor ID from URL params
     });
-    setInstructorLicensesLoading(true);
-
-    setInstructorLicensesLoading(false);
   };
 
   // Add this new function to fetch instructor licenses
@@ -575,34 +683,59 @@ export function ViewInstructor() {
     try {
       setInstructorLicensesLoading(true);
      
-      const licenses = await getInstructorLicenses(
-        instructor?.instructor_id || filters.instructor_id,
+      const response = await getInstructorLicenses(
+        instructor?.id || filters.instructor_id || id,
         filters
       );
-      setTotalLicensePages(licenses.last_page || 1);
-      setCurrentLicensePage(licenses.current_page || 1);
-      setLicensePageSize(licenses.per_page || 10);
+      
+      console.log('📋 License response:', response);
+      
+      // Handle paginated response structure
+      const licenses = response.results || response.data || response;
+      const licensesArray = Array.isArray(licenses) ? licenses : [];
+      
+      // Update pagination info if available
+      if (response.next !== undefined) {
+        // Django pagination structure
+        setTotalLicensePages(Math.ceil((response.count || licensesArray.length) / (filters.pageSize || 10)));
+        setCurrentLicensePage(filters.page || 1);
+      } else if (response.last_page) {
+        // Legacy pagination structure
+        setTotalLicensePages(response.last_page || 1);
+        setCurrentLicensePage(response.current_page || 1);
+      }
+      
+      setLicensePageSize(filters.pageSize || 10);
+      
+      // Map license data to match the documented API structure
       setInstructorLicenses(
-        licenses.data.map((item) => ({
+        licensesArray.map((item) => ({
           id: item.id,
-          license_number: item.license_number,
-          assignedTo: item.assigned_to,
-          instructor: item.instructor.name,
-          fromDate: item.from_date,
-          toDate: item.to_date,
+          number: item.number || item.license_number, // Support both field names
           status: item.status,
-          license_batch_id: item.license_batch_id,
-          createdAt: item.created_at,
-          updatedAt: item.updated_at,
+          issued_at: item.issued_at,
+          expires_at: item.expires_at,
+          assigned_at: item.assigned_at,
+          notes: item.notes,
+          assigned_student_id: item.assigned_student_id,
+          assigned_student_name: item.assigned_student_name,
+          created: item.created,
+          modified: item.modified,
+          // Legacy fields for backward compatibility
+          license_number: item.number || item.license_number,
+          createdAt: item.created,
+          updatedAt: item.modified,
+          license_batch_id: item.license_batch_id, // May not exist in new API
         }))
       );
     } catch (error) {
-      console.error("Failed to fetch instructor licenses", error);
+      console.error("❌ Failed to fetch instructor licenses", error);
       toast({
         title: "Error",
-        description: "Failed to fetch instructor licenses",
+        description: error.response?.data?.detail || error.message || "Failed to fetch instructor licenses",
         variant: "destructive",
       });
+      setInstructorLicenses([]); // Set empty array on error
     } finally {
       setInstructorLicensesLoading(false);
     }
@@ -611,26 +744,48 @@ export function ViewInstructor() {
   // Add the columns definition for instructor licenses table
   const instructorLicensesColumns = [
     {
-      accessorKey: "license_number",
+      accessorKey: "number",
       header: "License Number",
+      cell: ({ row }) => (
+        <div className="font-medium">
+          {row.original.number || row.original.license_number || 'N/A'}
+        </div>
+      ),
     },
-
     {
       accessorKey: "status",
       header: "Status",
       cell: ({ row }) => {
         try {
-          switch (row.original.status) {
-            case 1:
-              return <div className="text-green-600 font-medium">Active</div>;
-            case 2:
-              return <div className="text-blue-600 font-medium">Assigned</div>;
-            case 3:
-              return <div className="text-red-600 font-medium">Voided</div>;
-            case 4:
-              return <div className="text-orange-600 font-medium">Expired</div>;
-            default:
-              return <div className="text-gray-600">Unknown</div>;
+          const status = row.original.status;
+          // Handle both string and numeric status values
+          if (typeof status === 'string') {
+            switch (status.toLowerCase()) {
+              case 'active':
+                return <div className="text-green-600 font-medium">Active</div>;
+              case 'assigned':
+                return <div className="text-blue-600 font-medium">Assigned</div>;
+              case 'voided':
+                return <div className="text-red-600 font-medium">Voided</div>;
+              case 'expired':
+                return <div className="text-orange-600 font-medium">Expired</div>;
+              default:
+                return <div className="text-gray-600">{status}</div>;
+            }
+          } else {
+            // Legacy numeric status handling
+            switch (status) {
+              case 1:
+                return <div className="text-green-600 font-medium">Active</div>;
+              case 2:
+                return <div className="text-blue-600 font-medium">Assigned</div>;
+              case 3:
+                return <div className="text-red-600 font-medium">Voided</div>;
+              case 4:
+                return <div className="text-orange-600 font-medium">Expired</div>;
+              default:
+                return <div className="text-gray-600">Unknown</div>;
+            }
           }
         } catch (error) {
           console.error("Error rendering license status", error);
@@ -639,45 +794,69 @@ export function ViewInstructor() {
       },
     },
     {
-      accessorKey: "createdAt",
-      header: "Created At",
+      accessorKey: "issued_at",
+      header: "Issued Date",
       cell: ({ row }) => {
         try {
+          const issuedAt = row.original.issued_at;
           return (
             <div>
-              {row.original.createdAt
-                ? row.original.createdAt.split("T")[0]
-                : "N/A"}
+              {issuedAt ? new Date(issuedAt).toLocaleDateString() : "N/A"}
             </div>
           );
         } catch (error) {
-          console.error("Error rendering created at date", error);
+          console.error("Error rendering issued date", error);
           return <div>Error</div>;
         }
       },
     },
     {
-      accessorKey: "license_batch_id",
-      header: "Batch",
+      accessorKey: "expires_at",
+      header: "Expires Date",
       cell: ({ row }) => {
         try {
+          const expiresAt = row.original.expires_at;
           return (
             <div>
-              {row.original.license_batch_id ? (
-                <Link
-                  to={`/admin/license-batches/${row.original.license_batch_id}/detail`}
-                >
-                  <Button variant="primary" className="bg-primary text-white p-2 m-0">
-                    View Batch Details
-                  </Button>
-                </Link>
-              ) : (
-                "N/A"
-              )}
+              {expiresAt ? new Date(expiresAt).toLocaleDateString() : "N/A"}
             </div>
           );
         } catch (error) {
-          console.error("Error rendering batch link", error);
+          console.error("Error rendering expires date", error);
+          return <div>Error</div>;
+        }
+      },
+    },
+    {
+      accessorKey: "assigned_student_name",
+      header: "Assigned Student",
+      cell: ({ row }) => {
+        try {
+          const studentName = row.original.assigned_student_name;
+          return (
+            <div>
+              {studentName || "Not Assigned"}
+            </div>
+          );
+        } catch (error) {
+          console.error("Error rendering assigned student", error);
+          return <div>Error</div>;
+        }
+      },
+    },
+    {
+      accessorKey: "created",
+      header: "Created At",
+      cell: ({ row }) => {
+        try {
+          const created = row.original.created || row.original.createdAt;
+          return (
+            <div>
+              {created ? new Date(created).toLocaleDateString() : "N/A"}
+            </div>
+          );
+        } catch (error) {
+          console.error("Error rendering created at date", error);
           return <div>Error</div>;
         }
       },
@@ -725,14 +904,20 @@ export function ViewInstructor() {
   const handleViewDocument = async (documentId) => {
     try {
       const response = await fetchDocumentUrl(documentId);
-      const url = response.url;
-      window.open(url, "_blank");
+      console.log('📄 Document URL response:', response);
+      const url = response.download_url; // Use download_url from the API response
+      if (url) {
+        // Open the document directly - works for both PDFs and other file types
+        window.open(url, "_blank");
+      } else {
+        throw new Error('No download URL in response');
+      }
     } catch (error) {
       console.error("Failed to view document", error);
       toast({
         title: "Error",
-        description: "Failed to view document.",
-        status: "error",
+        description: error.response?.data?.detail || error.message || "Failed to view document.",
+        variant: "destructive",
       });
     }
   };
@@ -741,32 +926,61 @@ export function ViewInstructor() {
     {
       accessorKey: "first_name",
       header: "First Name",
+      meta: {
+        align: "left"
+      },
+      cell: ({ row }) => (
+        <div className="font-medium text-left">
+          {row.original.first_name}
+        </div>
+      ),
     },
     {
       accessorKey: "last_name",
       header: "Last Name",
+      meta: {
+        align: "left"
+      },
+      cell: ({ row }) => (
+        <div className="font-medium text-left">
+          {row.original.last_name}
+        </div>
+      ),
     },
     {
       accessorKey: "email",
       header: "Email",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-600 dark:text-gray-300">
+          {row.original.email}
+        </div>
+      ),
     },
     {
       accessorKey: "phone",
       header: "Phone Number",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-600 dark:text-gray-300">
+          {row.original.phone}
+        </div>
+      ),
     },
     {
       accessorKey: "payment_method",
       header: "Payment Method",
+      meta: {
+        align: "left"
+      },
       cell: ({ row }) => {
         const paymentMethods = row.original.payment_method
           ? row.original.payment_method.split(",")
           : ["N/A"];
 
         return (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 justify-start">
             {paymentMethods.map((method, index) => (
-              <Badge key={index} variant="success">
-                {method}
+              <Badge key={index} variant="secondary" className="text-xs">
+                {method.trim()}
               </Badge>
             ))}
           </div>
@@ -776,10 +990,11 @@ export function ViewInstructor() {
     {
       accessorKey: "certificate_number",
       header: "Certificate Number",
-      cell: ({ row }) =>
-        row.original.certificate_number
-          ? row.original.certificate_number
-          : " - ",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-600 dark:text-gray-300">
+          {row.original.certificate_number || "-"}
+        </div>
+      ),
     },
     {
       id: "actions",
@@ -792,9 +1007,9 @@ export function ViewInstructor() {
           navigate(`/admin/students/edit/${row.original.id}`);
 
         return (
-          <div className="flex space-x-2">
-            <Button onClick={handleView}>View</Button>
-            <Button variant="outline" onClick={handleEdit}>
+          <div className="flex items-center space-x-2">
+            <Button size="sm" onClick={handleView}>View</Button>
+            <Button size="sm" variant="outline" onClick={handleEdit}>
               Edit
             </Button>
           </div>
@@ -807,18 +1022,41 @@ export function ViewInstructor() {
     {
       accessorKey: "document_name",
       header: "Document Name",
+      meta: {
+        align: "left"
+      },
+      cell: ({ row }) => (
+        <div className="font-medium text-left">
+          {row.original.document_name}
+        </div>
+      ),
     },
     {
       accessorKey: "document_type",
       header: "Document Type",
+      cell: ({ row }) => (
+        <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+          {row.original.document_type}
+        </div>
+      ),
     },
     {
       accessorKey: "student_name",
       header: "Student Name",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-900 dark:text-gray-100">
+          {row.original.student_name}
+        </div>
+      ),
     },
     {
       accessorKey: "generated_at",
       header: "Generated At",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-600 dark:text-gray-300">
+          {row.original.generated_at}
+        </div>
+      ),
     },
     {
       id: "actions",
@@ -828,29 +1066,40 @@ export function ViewInstructor() {
         const handleDownload = async () => {
           try {
             setDownloadLoading(row.original.id);
-            await downloadStudentDocument(row.original.file_path);
+            await downloadStudentDocument(row.original.id); // Use document ID, not file path
             setDownloadLoading(null);
+            toast({
+              title: "Success",
+              description: "Document download started.",
+            });
           } catch (error) {
             toast({
               title: "Error",
-              description: "Failed to download document.",
-              status: "error",
+              description: error.response?.data?.detail || error.message || "Failed to download document.",
+              variant: "destructive",
             });
             setDownloadLoading(null);
           }
         };
 
         return (
-          <div className="flex space-x-2">
+          <div className="flex items-center space-x-2">
             <Button
-              size="icon"
+              size="sm"
+              variant="outline"
               onClick={() => handleViewDocument(row.original.id)}
+              className="h-8 w-8 p-0"
             >
               <Eye className="h-4 w-4" />
             </Button>
-            <Button size="icon" onClick={handleDownload}>
+            <Button 
+              size="sm" 
+              variant="outline" 
+              onClick={handleDownload}
+              className="h-8 w-8 p-0"
+            >
               {downloadLoading === row.original.id ? (
-                <Spinner size={24} className="mx-auto" />
+                <Spinner size={16} className="mx-auto" />
               ) : (
                 <Download className="h-4 w-4" />
               )}
@@ -865,10 +1114,23 @@ export function ViewInstructor() {
     {
       accessorKey: "session_date",
       header: "Session Date",
+      meta: {
+        align: "left"
+      },
+      cell: ({ row }) => (
+        <div className="font-medium text-left">
+          {row.original.session_date}
+        </div>
+      ),
     },
     {
       accessorKey: "session_start_time",
       header: "Session Start Time",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-600 dark:text-gray-300">
+          {row.original.session_start_time}
+        </div>
+      ),
     },
     {
       accessorKey: "pairs",
@@ -884,8 +1146,8 @@ export function ViewInstructor() {
           navigate(`/admin/driving-sessions/edit/${row.original.id}`);
 
         return (
-          <div className="flex space-x-2">
-            <Button variant="outline" onClick={handleEdit}>
+          <div className="flex justify-start">
+            <Button variant="outline" size="sm" onClick={handleEdit}>
               Edit
             </Button>
           </div>
@@ -916,8 +1178,6 @@ export function ViewInstructor() {
       accessorKey: "actions",
       header: "Actions",
       cell: ({ row }) => {
-        const handleEdit = () =>
-          navigate(`/admin/driving-sessions/edit/${row.original.id}`);
         const handleDelete = async () => {
           if (window.confirm("Are you sure you want to delete this payment?")) {
             try {
@@ -956,11 +1216,31 @@ export function ViewInstructor() {
   ];
 
   const renderSelectedAvatars = (pairs) => {
-    const maxVisible = 6;
-    const students = pairs.flatMap((pair) => [
-      pair.student,
-      pair.observing_student,
-    ]);
+    if (!pairs || pairs.length === 0) {
+      return (
+        <div className="flex items-center justify-center py-2">
+          <span className="text-sm text-gray-500">No students</span>
+        </div>
+      );
+    }
+
+    const maxVisible = 4; // Reduced for better table fit
+    const students = pairs.flatMap((pair) => {
+      try {
+        const result = [];
+        // Django API structure: student1 and student2
+        if (pair.student1) result.push(pair.student1);
+        if (pair.student2) result.push(pair.student2);
+        // Legacy structure support
+        if (pair.student) result.push(pair.student);
+        if (pair?.observing_student) result.push(pair.observing_student);
+        return result;
+      } catch (error) {
+        console.error("Error processing student pairs:", error);
+        return [];
+      }
+    });
+    
     const uniqueStudents = [
       ...new Map(students.map((student) => [student.id, student])).values(),
     ];
@@ -968,24 +1248,27 @@ export function ViewInstructor() {
     const extraCount = uniqueStudents.length - maxVisible;
 
     return (
-      <div className="flex -space-x-0.5 h-auto">
-        {visibleStudents.map((student) => (
-          <div
-            key={student.id}
-            className="h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white flex items-center justify-center"
-          >
-            <span className="text-sm font-semibold text-gray-900">
-              {student.first_name.charAt(0)}
-            </span>
-          </div>
-        ))}
-        {extraCount > 0 && (
-          <div className="h-8 w-8 rounded-full bg-gray-200 ring-2 ring-white flex items-center justify-center">
-            <span className="text-sm font-semibold text-gray-900">
-              +{extraCount} more
-            </span>
-          </div>
-        )}
+      <div className="flex items-center justify-start py-2">
+        <div className="flex -space-x-1">
+          {visibleStudents.map((student) => (
+            <div
+              key={student.id}
+              className="h-8 w-8 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center shadow-sm"
+              title={`${student.first_name} ${student.last_name}`}
+            >
+              <span className="text-xs font-semibold text-blue-800 uppercase">
+                {student.first_name?.charAt(0) || '?'}
+              </span>
+            </div>
+          ))}
+          {extraCount > 0 && (
+            <div className="h-8 w-8 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center shadow-sm">
+              <span className="text-xs font-semibold text-gray-600">
+                +{extraCount}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
     );
   };
@@ -1026,8 +1309,8 @@ export function ViewInstructor() {
       <Sidebar />
       <div className="flex flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6 max-w-full overflow-hidden">
+          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full max-w-full">
             <Card x-chunk="dashboard-01-chunk-0">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
@@ -1278,7 +1561,7 @@ export function ViewInstructor() {
             </Card>
           </div>
 
-          <div className="w-full">
+          <div className="w-full max-w-full overflow-hidden">
             <Card className="xl:col-span-2">
               <CardHeader className="flex flex-row items-center">
                 <div className="grid gap-2">
@@ -1286,14 +1569,14 @@ export function ViewInstructor() {
                   <CardDescription>View instructor details</CardDescription>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="overflow-hidden">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                   <div>
                     <Label htmlFor="name">Name</Label>
                     <Input
                       type="text"
                       id="name"
-                      value={instructor.user.name}
+                      value={instructor.user ? `${instructor.user.first_name || ''} ${instructor.user.last_name || ''}`.trim() : 'N/A'}
                       disabled
                     />
                   </div>
@@ -1302,7 +1585,7 @@ export function ViewInstructor() {
                     <Input
                       type="email"
                       id="email"
-                      value={instructor.user.email}
+                      value={instructor.user?.email || 'N/A'}
                       disabled
                     />
                   </div>
@@ -1311,7 +1594,7 @@ export function ViewInstructor() {
                     <Input
                       type="text"
                       id="phone_number"
-                      value={instructor.phone_number}
+                      value={instructor.phone || 'N/A'}
                       disabled
                     />
                   </div>
@@ -1320,7 +1603,7 @@ export function ViewInstructor() {
                     <Input
                       type="text"
                       id="plate_number"
-                      value={instructor.plate_number}
+                      value={instructor.plate_number || 'N/A'}
                       disabled
                     />
                   </div>
@@ -1333,36 +1616,39 @@ export function ViewInstructor() {
                       disabled
                     />
                   </div>
-                  <div className="col-12">
-                    <Label htmlFor="city">City</Label>
+                  <div>
+                    <Label htmlFor="hourly_rate">Hourly Rate</Label>
                     <Input
-                      className="w-full"
                       type="text"
-                      id="city"
-                      value={
-                        instructor.city_names
-                          ? Object.values(instructor.city_names).join(", ")
-                          : "N/A"
-                      }
+                      id="hourly_rate"
+                      value={instructor.hourly_rate ? `$${instructor.hourly_rate}` : 'N/A'}
                       disabled
                     />
                   </div>
-
                   <div>
-                    <Label htmlFor="city">Student Type</Label>
+                    <Label htmlFor="payment_percentage">Payment Percentage</Label>
                     <Input
                       type="text"
-                      id="student_type"
-                      value={
-                        instructor?.student_type == 0 &&
-                        instructor?.student_type == 1
-                          ? "One on One, Behind the Wheel"
-                          : instructor?.student_type == 0
-                          ? "Behind the Wheel"
-                          : instructor?.student_type == 1
-                          ? "One on One"
-                          : "N/A"
-                      }
+                      id="payment_percentage"
+                      value={instructor.payment_percentage ? `${instructor.payment_percentage}%` : 'N/A'}
+                      disabled
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="payment_type">Payment Type</Label>
+                    <Input
+                      type="text"
+                      id="payment_type"
+                      value={instructor.payment_type || 'N/A'}
+                      disabled
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="status">Status</Label>
+                    <Input
+                      type="text"
+                      id="status"
+                      value={instructor.status || (instructor.user?.is_active ? 'Active' : 'Inactive')}
                       disabled
                     />
                   </div>
@@ -1371,16 +1657,18 @@ export function ViewInstructor() {
             </Card>
           </div>
 
-          <div className="w-full mt-4">
+          <div className="w-full max-w-full overflow-hidden mt-4">
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle>{instructor.user.name}'s Students</CardTitle>
+                  <CardTitle>
+                    {instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : 'Instructor'}'s Students
+                  </CardTitle>
                   <CardDescription className="hidden md:block">
                     Viewing all the students assigned to this instructor
                   </CardDescription>
                 </div>
-                <div className="flex items-center space-x-4">
+                <div className="flex flex-col sm:flex-row items-center gap-4">
                   <div className="grid w-full max-w-sm items-center gap-1.5">
                     <Input
                       type="text"
@@ -1390,8 +1678,8 @@ export function ViewInstructor() {
                       onChange={handleSearchChange}
                     />
                   </div>
-                  <Button asChild size="sm" className="gap-1">
-                    <Link to="/admin/students/create">
+                  <Button asChild size="sm" className="gap-1 whitespace-nowrap">
+                    <Link to={`/admin/students/create?instructor_id=${id}`}>
                       <BadgePlus className="h-4 w-4 mr-1" />
                       Create Student
                     </Link>
@@ -1399,7 +1687,7 @@ export function ViewInstructor() {
                 </div>
               </CardHeader>
 
-              <CardContent>
+              <CardContent className="overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={studentColumns}
@@ -1412,11 +1700,13 @@ export function ViewInstructor() {
             </Card>
           </div>
 
-          <div className="w-full mt-4">
+          <div className="w-full max-w-full overflow-hidden mt-4">
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle>{instructor.user.name}'s Documents</CardTitle>
+                  <CardTitle>
+                    {instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : 'Instructor'}'s Documents
+                  </CardTitle>
                   <CardDescription className="hidden md:block">
                     Viewing all the documents generated by this instructor
                   </CardDescription>
@@ -1424,7 +1714,7 @@ export function ViewInstructor() {
                 <div className="flex items-center space-x-4">
                   <Dialog>
                     <DialogTrigger asChild>
-                      <Button>Generate Monthly Report</Button>
+                      <Button className="whitespace-nowrap">Generate Monthly Report</Button>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-[425px]">
                       <DialogHeader>
@@ -1469,7 +1759,7 @@ export function ViewInstructor() {
                 </div>
               </CardHeader>
 
-              <CardContent>
+              <CardContent className="overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={documentColumns}
@@ -1481,26 +1771,26 @@ export function ViewInstructor() {
             </Card>
           </div>
 
-          <div className="w-full mt-4">
+          <div className="w-full max-w-full overflow-hidden mt-4">
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
                   <CardTitle>
-                    {instructor.user.name}'s Driving Sessions
+                    {instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : 'Instructor'}'s Driving Sessions
                   </CardTitle>
                   <CardDescription className="hidden md:block">
                     Manage driving sessions & their details
                   </CardDescription>
                 </div>
-                <div className="flex items-center space-x-4">
+                <div className="flex flex-col sm:flex-row items-center gap-4">
                   <MultiSelect
                     options={students}
                     onValueChange={handleStudentFilterChange}
                     placeholder="Select students to filter"
                     defaultValue={selectedStudents}
-                    className="w-[300px]"
+                    className="w-full sm:w-[300px]"
                   />
-                  <Button asChild size="sm" className="gap-1">
+                  <Button asChild size="sm" className="gap-1 whitespace-nowrap">
                     <Link to="/admin/driving-sessions/create">
                       <BadgePlus className="h-4 w-4 mr-1" />
                       Create Session
@@ -1509,7 +1799,7 @@ export function ViewInstructor() {
                 </div>
               </CardHeader>
 
-              <CardContent>
+              <CardContent className="overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={columns}
@@ -1522,26 +1812,26 @@ export function ViewInstructor() {
             </Card>
           </div>
 
-          <div className="w-full mt-4">
+          <div className="w-full max-w-full overflow-hidden mt-4">
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle>{instructor.user.name}'s Payments</CardTitle>
+                  <CardTitle>{instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : 'Instructor'}'s Payments</CardTitle>
                   <CardDescription className="hidden md:block">
                     Manage payments & their details
                   </CardDescription>
                 </div>
-                <div className="flex items-center space-x-4">
+                <div className="flex flex-col sm:flex-row items-center gap-4">
                   <MultiSelect
                     options={students}
                     onValueChange={handleStudentFilterChange}
                     placeholder="Select students to filter"
                     defaultValue={selectedStudents}
-                    className="w-[300px]"
+                    className="w-full sm:w-[300px]"
                   />
                   <Button
                     size="sm"
-                    className="ml-auto gap-1"
+                    className="gap-1 whitespace-nowrap"
                     onClick={openCreatePaymentModal}
                   >
                     <BadgePlus className="h-4 w-4 mr-1" />
@@ -1550,7 +1840,7 @@ export function ViewInstructor() {
                 </div>
               </CardHeader>
 
-              <CardContent>
+              <CardContent className="overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={paymentColumns}
@@ -1574,17 +1864,34 @@ export function ViewInstructor() {
           </div>
 
           {/* Instructor Licenses */}
-          <div className="w-full mt-4">
+          <div className="w-full max-w-full overflow-hidden mt-4">
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle>{instructor.user.name}'s Licenses</CardTitle>
+                  <CardTitle>{instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : 'Instructor'}'s Licenses</CardTitle>
                   <CardDescription className="hidden md:block">
                     Viewing all the licenses assigned to this instructor
                   </CardDescription>
                 </div>
+                <div className="flex items-center space-x-4">
+                  <Button
+                    size="sm"
+                    className="gap-1 whitespace-nowrap"
+                    onClick={() => {
+                      // TODO: Implement create license modal or navigation
+                      console.log('Create license for instructor:', id);
+                      toast({
+                        title: "Feature Coming Soon",
+                        description: "License creation will be available soon.",
+                      });
+                    }}
+                  >
+                    <BadgePlus className="h-4 w-4 mr-1" />
+                    Create License
+                  </Button>
+                </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="overflow-hidden">
                 <ServerSideDataTable
                   link={`/verifications/`}
                   columns={instructorLicensesColumns}

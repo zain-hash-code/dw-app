@@ -89,10 +89,10 @@ export function StudentPicker({
         .sort()
         .map((letter) => (
           <div key={letter} className="relative">
-            <div className="sticky top-0 z-10 border-y border-b-gray-200 border-t-gray-100 bg-gray-50 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-900">
+            <div className="sticky top-0 z-10 border-y border-b-gray-200 dark:border-b-gray-600 border-t-gray-100 dark:border-t-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100">
               <h3>{letter}</h3>
             </div>
-            <ul role="list" className="divide-y divide-gray-100">
+            <ul role="list" className="divide-y divide-gray-100 dark:divide-gray-700">
               {groupedStudents[letter]
                 .map((student) => {
                   try {
@@ -110,14 +110,14 @@ export function StudentPicker({
                         className="flex justify-between items-center px-3 py-5"
                       >
                         <li className="flex gap-x-4">
-                          <div className="h-12 w-12 flex justify-center items-center rounded-full bg-gray-200">
-                            <Label>{firstName.charAt(0)}</Label>
+                          <div className="h-12 w-12 flex justify-center items-center rounded-full bg-gray-200 dark:bg-gray-700">
+                            <Label className="text-gray-900 dark:text-gray-100">{firstName.charAt(0)}</Label>
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold leading-6 text-gray-900">
+                            <p className="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100">
                               {firstName} {lastName}
                             </p>
-                            <p className="mt-1 truncate text-xs leading-5 text-gray-500">
+                            <p className="mt-1 truncate text-xs leading-5 text-gray-500 dark:text-gray-400">
                               {email}
                             </p>
                           </div>

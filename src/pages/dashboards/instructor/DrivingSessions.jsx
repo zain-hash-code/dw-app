@@ -155,10 +155,23 @@ export function DrivingSessions() {
     {
       accessorKey: "session_date",
       header: "Session Date",
+      meta: {
+        align: "left"
+      },
+      cell: ({ row }) => (
+        <div className="font-medium text-left">
+          {row.original.session_date}
+        </div>
+      ),
     },
     {
       accessorKey: "session_start_time",
       header: "Session Start Time",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-600">
+          {row.original.session_start_time}
+        </div>
+      ),
     },
     {
       accessorKey: "pairs",
@@ -202,10 +215,14 @@ export function DrivingSessions() {
 
   const renderSelectedAvatars = (pairs) => {
     if (!pairs || pairs.length === 0) {
-      return <span className="text-sm text-gray-500">No students</span>;
+      return (
+        <div className="flex items-center justify-center py-2">
+          <span className="text-sm text-gray-500">No students</span>
+        </div>
+      );
     }
 
-    const maxVisible = 6;
+    const maxVisible = 4; // Reduced for better table fit
     const students = pairs.flatMap((pair) => {
       try {
         const result = [];
@@ -229,25 +246,27 @@ export function DrivingSessions() {
     const extraCount = uniqueStudents.length - maxVisible;
 
     return (
-      <div className="flex -space-x-0.5 h-auto">
-        {visibleStudents.map((student) => (
-          <div
-            key={student.id}
-            className="h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white flex items-center justify-center"
-            title={`${student.first_name} ${student.last_name}`}
-          >
-            <span className="text-sm font-semibold text-gray-900">
-              {student.first_name?.charAt(0) || '?'}
-            </span>
-          </div>
-        ))}
-        {extraCount > 0 && (
-          <div className="h-8 w-8 rounded-full bg-gray-200 ring-2 ring-white flex items-center justify-center">
-            <span className="text-sm font-semibold text-gray-900">
-              +{extraCount}
-            </span>
-          </div>
-        )}
+      <div className="flex items-center justify-start py-2">
+        <div className="flex -space-x-1">
+          {visibleStudents.map((student) => (
+            <div
+              key={student.id}
+              className="h-8 w-8 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center shadow-sm"
+              title={`${student.first_name} ${student.last_name}`}
+            >
+              <span className="text-xs font-semibold text-blue-800 uppercase">
+                {student.first_name?.charAt(0) || '?'}
+              </span>
+            </div>
+          ))}
+          {extraCount > 0 && (
+            <div className="h-8 w-8 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center shadow-sm">
+              <span className="text-xs font-semibold text-gray-600">
+                +{extraCount}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
     );
   };

@@ -1,157 +1,249 @@
 import axios from "@/utils/axios"; // Ensure correct path to your axiosInstance
 
 export function fetchStudents(params) {
+  console.log('📥 Fetching students with params:', params);
   return axios
-    .get("/api/admin/students", { params })
-    .then((response) => response.data)
+    .get("/admin/students", { params })
+    .then((response) => {
+      console.log('✅ Students fetched:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error fetching students:', error);
       throw error;
     });
 }
 
 export function deleteStudent(studentId) {
+  console.log('🗑️ Deleting student:', studentId);
   return axios
-    .delete(`/api/admin/students/${studentId}`)
-    .then((response) => response.data)
+    .delete(`/admin/students/${studentId}`)
+    .then((response) => {
+      console.log('✅ Student deleted');
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error deleting student:', error);
       throw error;
     });
 }
 
 export function processCheckRevenueStatus(studentId) {
+  console.log('💰 Checking revenue status for student:', studentId);
   return axios
-    .get(`/api/admin/students/${studentId}/check-revenue-status`)
-    .then((response) => response.data)
+    .get(`/admin/students/${studentId}/check-revenue`)
+    .then((response) => {
+      console.log('✅ Revenue status checked:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error checking revenue status:', error);
       throw error;
     });
 }
 
-export const syncStudentPackages = async (studentId, packageIds) => {
+export const syncStudentPackages = async (studentId, packages) => {
+  console.log('🔄 Syncing packages for student:', studentId, packages);
   return axios
-    .post(`/api/admin/students/${studentId}/sync-packages`, { packageIds })
-    .then((response) => response.data)
+    .post(`/admin/students/${studentId}/sync-packages`, { packages })
+    .then((response) => {
+      console.log('✅ Packages synced:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error syncing packages:', error);
       throw error;
     });
 };
 
 export function createStudent(studentData) {
+  console.log('📝 Creating student:', studentData);
   return axios
-    .post("/api/admin/students", studentData)
-    .then((response) => response.data)
+    .post("/admin/students", studentData)
+    .then((response) => {
+      console.log('✅ Student created:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error creating student:', error);
       throw error;
     });
 }
 
 export function fetchStudent(id) {
+  console.log('📥 Fetching student:', id);
   return axios
-    .get(`/api/admin/students/${id}`)
-    .then((response) => response.data)
+    .get(`/admin/students/${id}`)
+    .then((response) => {
+      console.log('✅ Student fetched:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error fetching student:', error);
       throw error;
     });
 }
 
 export function updateStudent(id, studentData) {
+  console.log('📤 Updating student:', id, studentData);
   return axios
-    .put(`/api/admin/students/${id}`, studentData)
-    .then((response) => response.data)
+    .put(`/admin/students/${id}`, studentData)
+    .then((response) => {
+      console.log('✅ Student updated:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error updating student:', error);
       throw error;
     });
 }
 
 export function generatePDFReport(studentId) {
+  console.log('📄 Generating PDF report for student:', studentId);
   return axios
-    .get(`/api/students/${studentId}/generate-report`, {
+    .get(`/students/${studentId}/generate-report`, {
       responseType: "blob",
     })
-    .then((response) => response.data)
+    .then((response) => {
+      console.log('✅ PDF report generated');
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error generating PDF report:', error);
       throw error;
     });
 }
 
 export function exportStudents() {
+  console.log('📊 Exporting students data');
   return axios
-    .get("/api/admin/students-export", {
+    .get("/admin/students/export", {
       responseType: "blob",
     })
-    .then((response) => response.data)
+    .then((response) => {
+      console.log('✅ Students data exported');
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error exporting students:', error);
       throw error;
     });
 }
 
 export function fetchAllStudents() {
+  console.log('📥 Fetching all students');
   return axios
-    .get("/api/admin/students/all")
-    .then((response) => response.data)
+    .get("/admin/students/all")
+    .then((response) => {
+      console.log('✅ All students fetched:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error fetching all students:', error);
       throw error;
     });
 }
 
 export function searchStudents(query) {
+  console.log('🔍 Searching students with query:', query);
   return axios
-    .get(`/api/admin/search-students/${query}`)
-    .then((response) => response.data)
+    .get(`/admin/students/search/${encodeURIComponent(query)}`)
+    .then((response) => {
+      console.log('✅ Students search completed:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error searching students:', error);
       throw error;
     });
 }
 
-export function mergeStudents(currentStudentId, existingStudentId) {
+export function mergeStudents(sourceId, targetId) {
+  console.log('🔄 Merging students:', sourceId, 'into', targetId);
   return axios
-    .post(`/api/admin/merge-students`, {
-      currentStudentId,
-      existingStudentId,
-      mergeType: "students",
+    .post(`/admin/students/merge`, {
+      source_id: sourceId,
+      target_id: targetId,
     })
-    .then((response) => response.data)
+    .then((response) => {
+      console.log('✅ Students merged:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error merging students:', error);
       throw error;
     });
 }
 
 export function getBothStudents() {
+  console.log('📥 Fetching both active and deleted students');
   return axios
-    .get("/api/admin/get-both-students")
-    .then((response) => response.data)
+    .get("/admin/students/both")
+    .then((response) => {
+      console.log('✅ Both students fetched:', response.data);
+      return response.data;
+    })
     .catch((error) => {
+      console.error('❌ Error fetching both students:', error);
       throw error;
     });
 }
 
 export async function signContract(studentId) {
   try {
+    console.log('✍️ Signing contract for student:', studentId);
     const response = await axios.get(
-      `/api/admin/students/${studentId}/sign-contract`
+      `/admin/students/${studentId}/sign-contract`
     );
+    console.log('✅ Contract signed:', response.data);
     return response.data;
   } catch (error) {
-    console.error("Error signing contract:", error);
+    console.error("❌ Error signing contract:", error);
     throw error;
   }
 }
-export async function sendContractEmail(studentId, email, contractUrl) {
+
+export async function sendContractEmail(studentId) {
   try {
+    console.log('📧 Sending contract email to student:', studentId);
     const response = await axios.post(
-      `/api/admin/students/send-contract-email`,
-      { studentId, email, contractUrl }
+      `/admin/students/send-contract-email`,
+      { student_id: studentId }
     );
+    console.log('✅ Contract email sent:', response.data);
     return response.data;
   } catch (error) {
-    console.error("Error sending contract email:", error);
+    console.error("❌ Error sending contract email:", error);
     throw error;
   }
 }
 
 export function sendStudentScheduleAsIcs(studentId, role = "admin") {
-  const base = role === "instructor" ? "/api/instructor" : "/api/admin";
+  console.log('📅 Sending schedule to student:', studentId, 'as', role);
+  const base = role === "instructor" ? "/instructor" : "/admin";
   return axios
     .post(`${base}/students/${encodeURIComponent(studentId)}/send-schedule`)
-    .then((r) => r.data);
+    .then((response) => {
+      console.log('✅ Schedule sent:', response.data);
+      return response.data;
+    })
+    .catch((error) => {
+      console.error('❌ Error sending schedule:', error);
+      throw error;
+    });
+}
+
+// Add new function for calendar students endpoint
+export function fetchStudentsForCalendar() {
+  console.log('📅 Fetching students for calendar view');
+  return axios
+    .get("/admin/students/calendar")
+    .then((response) => {
+      console.log('✅ Calendar students fetched:', response.data);
+      return response.data;
+    })
+    .catch((error) => {
+      console.error('❌ Error fetching calendar students:', error);
+      throw error;
+    });
 }
