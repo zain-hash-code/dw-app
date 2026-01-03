@@ -138,18 +138,41 @@ export function Documents() {
     {
       accessorKey: "document_name",
       header: "Document Name",
+      meta: {
+        align: "left"
+      },
+      cell: ({ row }) => (
+        <div className="font-medium text-left">
+          {row.original.document_name}
+        </div>
+      ),
     },
     {
       accessorKey: "document_type",
       header: "Document Type",
+      cell: ({ row }) => (
+        <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+          {row.original.document_type}
+        </div>
+      ),
     },
     {
       accessorKey: "student_name",
       header: "Student Name",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-900">
+          {row.original.student_name}
+        </div>
+      ),
     },
     {
       accessorKey: "generated_at",
       header: "Generated At",
+      cell: ({ row }) => (
+        <div className="text-sm text-gray-600">
+          {row.original.generated_at}
+        </div>
+      ),
     },
     {
       id: "actions",

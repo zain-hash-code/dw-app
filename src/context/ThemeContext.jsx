@@ -5,10 +5,21 @@ const ThemeContext = createContext({
   toggleTheme: () => {},
 });
 
+// Get the current module from the URL path
+const getCurrentModule = () => {
+  if (typeof window !== 'undefined') {
+    const path = window.location.pathname;
+    if (path.startsWith('/admin')) return 'admin';
+    if (path.startsWith('/instructor')) return 'instructor';
+  }
+  return 'instructor'; // default fallback
+};
+
 // Initialize theme from localStorage on module load
 let initialTheme = 'light';
 if (typeof window !== 'undefined') {
-  initialTheme = localStorage.getItem('instructor-theme') || 'light';
+  const module = getCurrentModule();
+  initialTheme = localStorage.getItem(`${module}-theme`) || 'light';
   // Apply theme immediately to avoid flash
   if (initialTheme === 'dark') {
     document.documentElement.classList.add('dark');
@@ -24,9 +35,10 @@ export const useTheme = () => {
     return {
       theme: initialTheme,
       toggleTheme: () => {
+        const module = getCurrentModule();
         const newTheme = initialTheme === 'light' ? 'dark' : 'light';
         document.documentElement.classList.toggle('dark', newTheme === 'dark');
-        localStorage.setItem('instructor-theme', newTheme);
+        localStorage.setItem(`${module}-theme`, newTheme);
         initialTheme = newTheme;
       },
     };
@@ -44,8 +56,9 @@ export const ThemeProvider = ({ children }) => {
     } else {
       root.classList.remove('dark');
     }
-    // Save to localStorage
-    localStorage.setItem('instructor-theme', theme);
+    // Save to localStorage with module-specific key
+    const module = getCurrentModule();
+    localStorage.setItem(`${module}-theme`, theme);
     initialTheme = theme;
   }, [theme]);
 

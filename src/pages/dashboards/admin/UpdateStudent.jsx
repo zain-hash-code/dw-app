@@ -14,7 +14,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, Check, ChevronsUpDown } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -49,7 +49,7 @@ import { MultiPackages } from "@/components/ui/multi-packages";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { fetchPackages } from "@/services/admin/packageService";
+// Removed fetchPackages import - using hardcoded packages like instructor module
 import {
   Dialog,
   DialogContent,
@@ -64,6 +64,7 @@ import { getInstructorsAndContractors } from "../../../services/admin/instructor
 const UpdateStudent = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
 
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
@@ -86,6 +87,9 @@ const UpdateStudent = () => {
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [showConfirmButton, setShowConfirmButton] = useState(false);
   const [revenueStatus, setRevenueStatus] = useState(null);
+  
+  // Get instructor_id from URL parameters (for create mode from ViewInstructor page)
+  const instructorIdFromUrl = searchParams.get('instructor_id');
   const formSchema = z.object({
     first_name: z
       .string()
@@ -109,6 +113,15 @@ const UpdateStudent = () => {
   });
 
   console.log(selectedPackages);
+
+  // Hardcoded package types from backend PackageTypeChoices (same as instructor module)
+  const PACKAGE_TYPES = [
+    { id: "TeenBTW", name: "Teen Behind the Wheel", price: "500.00" },
+    { id: "AdultBTW", name: "Adult Behind the Wheel", price: "500.00" },
+    { id: "ReExamLessons", name: "Re-Exam Lessons", price: "100.00" },
+    { id: "Refresher", name: "Refresher Course", price: "300.00" },
+    { id: "OneOnOne", name: "One-on-One Lessons", price: "300.00" },
+  ];
 
   const handleInstructorChange = (instructorId) => {
     console.log(instructorId);
@@ -147,13 +160,12 @@ const UpdateStudent = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await fetchPackages();
-        console.log("res pack", res);
-        setPackages(res);
+        // Set hardcoded packages (same as instructor module)
+        setPackages(PACKAGE_TYPES);
 
         if (isEdit) {
           const result = await fetchStudent(id);
-          console.log(result.certificate_number);
+          console.log('📥 Student data received:', result);
           if (result) {
             reset({
               first_name: result.first_name,
@@ -163,11 +175,11 @@ const UpdateStudent = () => {
               date_of_birth: result.date_of_birth
                 ? format(new Date(result.date_of_birth), "yyyy-MM-dd")
                 : "",
-              learner_permit_number: result.learner_permit_number || "",
+              learner_permit_number: result.permit_number || "", // Fixed: use permit_number from API
               guardian_name: result.guardian_name || "",
               middle_name: result.middle_name || "",
-              issue_date: result.issue_date
-                ? format(new Date(result.issue_date), "yyyy-MM-dd")
+              issue_date: result.permit_issue_date // Fixed: use permit_issue_date from API
+                ? format(new Date(result.permit_issue_date), "yyyy-MM-dd")
                 : "",
               instructor_id: result.instructor_id || "",
               certificate_number: result.certificate_number || "",
@@ -178,20 +190,20 @@ const UpdateStudent = () => {
               zip_code: result.zip_code || "",
             });
 
-            // Mark the selected packages
+            // Mark the selected packages - use package_type instead of id
             if (result.packages) {
-              const selectedPkgIds = result.packages.map((pkg) => pkg.id);
-              setSelectedPackages(selectedPkgIds);
-              setInitialPackages(selectedPkgIds); // Set initial packages
+              const selectedPkgTypes = result.packages.map((pkg) => pkg.package_type);
+              setSelectedPackages(selectedPkgTypes);
+              setInitialPackages(selectedPkgTypes);
+              console.log('📦 Selected package types:', selectedPkgTypes);
             }
 
             setSelectedInstructor(result.instructor_id);
 
-            if (result.payment_method) {
-              const selectedPaymentMethods = result.payment_method.map(
-                (method) => method
-              );
-              setSelectedPaymentMethods(selectedPaymentMethods);
+            // Handle payment methods - use payment_methods array from API
+            if (result.payment_methods && Array.isArray(result.payment_methods)) {
+              setSelectedPaymentMethods(result.payment_methods);
+              console.log('💳 Selected payment methods:', result.payment_methods);
             }
           }
         }
@@ -217,6 +229,23 @@ const UpdateStudent = () => {
           license_number: item.license_number || "N/A",
         }));
         setInstructors(instructorsData);
+        
+        // Auto-select instructor if provided in URL parameters (for create mode from ViewInstructor)
+        if (instructorIdFromUrl && !isEdit) {
+          console.log('🎯 Auto-selecting instructor from URL:', instructorIdFromUrl);
+          const matchingInstructor = instructorsData.find(inst => inst.id === instructorIdFromUrl);
+          if (matchingInstructor) {
+            setSelectedInstructor(matchingInstructor.user_id);
+            setValue("instructor_id", matchingInstructor.user_id);
+            console.log('✅ Auto-selected instructor:', matchingInstructor.name);
+            toast({
+              title: "Instructor Pre-selected",
+              description: `${matchingInstructor.name} has been automatically selected.`,
+            });
+          } else {
+            console.warn('⚠️ Instructor not found for ID:', instructorIdFromUrl);
+          }
+        }
       } catch (error) {
         console.error("Failed to fetch instructors", error);
         toast({
@@ -228,7 +257,7 @@ const UpdateStudent = () => {
 
     getInstructors();
     fetchData();
-  }, [id, reset, isEdit]);
+  }, [id, reset, isEdit, instructorIdFromUrl]);
 
   const handlePaymentMethodsChange = (value) => {
     console.log();
@@ -291,9 +320,38 @@ const UpdateStudent = () => {
 
   const onSubmit = async (data) => {
     setLoading(true);
-    data.packages = selectedPackages;
+    
+    // Prepare packages data for Django API (same format as instructor module)
+    const packagesData = selectedPackages.map(pkgId => {
+      const pkg = PACKAGE_TYPES.find(p => p.id === pkgId);
+      return {
+        package_type: pkgId, // Use the ID which is the package_type value
+        price: pkg?.price || "0.00"
+      };
+    });
+    
+    data.packages = packagesData;
     data.has_paid = hasPaid; // Add hasPaid to form data
-    data.payment_method = selectedPaymentMethods;
+    
+    // Add payment methods with mapping (same as instructor module)
+    if (selectedPaymentMethods && selectedPaymentMethods.length > 0) {
+      // Map UI payment methods to backend expected values
+      const mappedPaymentMethods = selectedPaymentMethods.map(method => {
+        switch (method) {
+          case "Square Up":
+            return "Square";
+          case "Cheque":
+            return "Check";
+          case "Manual":
+            return "Cash";
+          case "By Hand": // Keep for backward compatibility
+            return "Cash";
+          default:
+            return method; // Venmo, Zelle, etc. remain the same
+        }
+      });
+      data.payment_method = mappedPaymentMethods;
+    }
     try {
       let response;
       if (isEdit) {
@@ -309,7 +367,13 @@ const UpdateStudent = () => {
           description: "Student created successfully.",
         });
       }
-      navigate("/admin/students"); // Redirect on success
+      
+      // Navigate back to instructor view if coming from instructor page, otherwise go to students list
+      if (instructorIdFromUrl && !isEdit) {
+        navigate(`/admin/instructors/view/${instructorIdFromUrl}`);
+      } else {
+        navigate("/admin/students");
+      }
     } catch (error) {
       console.error("Failed to create/update student", error);
       toast({
@@ -499,7 +563,7 @@ const UpdateStudent = () => {
                   {/* Learner Permit Number */}
                   <div className="col-span-2">
                     <Label htmlFor="learner_permit_number">
-                      Learner's Permit Number *
+                      Learner's Permit Number
                     </Label>
                     <Input
                       {...register("learner_permit_number")}
@@ -677,7 +741,7 @@ const UpdateStudent = () => {
                   </div>
 
                   {/* Packages MultiSelect */}
-                  <div className="col-span-2 space-y-4">
+                  <div className="col-span-4 md:col-span-2 space-y-4">
                     <div>
                       <Label htmlFor="packages">Packages</Label>
                       <MultiPackages
@@ -699,16 +763,16 @@ const UpdateStudent = () => {
                   </div>
 
                   {/* Add payment methods */}
-                  <div className="col-span-2 space-y-4">
+                  <div className="col-span-4 md:col-span-2 space-y-4">
                     <div>
-                      <Label htmlFor="packages">Payment Method</Label>
+                      <Label htmlFor="payment_method">Payment Method</Label>
                       <MultiSelect
                         options={[
                           { value: "Venmo", label: "Venmo" },
                           { value: "Zelle", label: "Zelle" },
-                          { value: "Square Up", label: "Credit/Debit Card" },
+                          { value: "Square Up", label: "Credit Card" },
                           { value: "Cheque", label: "Cheque" },
-                          { value: "By Hand", label: "By Hand" },
+                          { value: "Manual", label: "Manual (by hand)" },
                         ]}
                         onValueChange={(value) => {
                           handlePaymentMethodsChange(value);
@@ -717,22 +781,23 @@ const UpdateStudent = () => {
                         defaultValue={selectedPaymentMethods}
                       />
                     </div>
-                    {/* Payment Checkbox */}
-                    {showPaymentCheckbox && (
-                      <div className="col-span-2 flex items-center gap-2">
-                        <Checkbox
-                          id="hasPaid"
-                          checked={hasPaid}
-                          onCheckedChange={(checked) => setHasPaid(checked)}
-                        />
-                        <Label htmlFor="hasPaid">
-                          Payment received through Zelle, Venmo, or Square
-                          (Note: This action will not generate a new Revenue
-                          entry).
-                        </Label>
-                      </div>
-                    )}
                   </div>
+
+                  {/* Payment Checkbox - moved outside for better mobile layout */}
+                  {showPaymentCheckbox && (
+                    <div className="col-span-4 flex items-center gap-2">
+                      <Checkbox
+                        id="hasPaid"
+                        checked={hasPaid}
+                        onCheckedChange={(checked) => setHasPaid(checked)}
+                      />
+                      <Label htmlFor="hasPaid">
+                        Payment received through Zelle, Venmo, or Square
+                        (Note: This action will not generate a new Revenue
+                        entry).
+                      </Label>
+                    </div>
+                  )}
 
                   {/* Submit Button */}
                   <div className="col-span-4 mt-4 flex justify-end gap-2">

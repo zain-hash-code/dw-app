@@ -57,10 +57,10 @@ const Sidebar = () => {
 
   return (
     <>
-      <div className="hidden border-r bg-white md:block sticky left-0 inset-y-0    h-screen">
+      <div className="hidden border-r bg-white dark:bg-gray-900 dark:border-gray-800 md:block sticky left-0 inset-y-0 h-screen transition-colors duration-200">
         <div className="flex h-full flex-col gap-2 sticky top-0">
-          <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-            <Link to="/" className="flex items-center gap-2 font-semibold">
+          <div className="flex h-14 items-center border-b dark:border-gray-800 px-4 lg:h-[60px] lg:px-6">
+            <Link to="/" className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
               <img src={Logo} className="h-8 w-8" />
               <h2>Drive Well</h2>
             </Link>
@@ -71,29 +71,19 @@ const Sidebar = () => {
                 to="/admin/dashboard"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname === "/admin/dashboard"
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Home className="h-4 w-4" />
                 Dashboard
               </Link>
-              {/* <Link
-                to="/admin/students"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
-                  location.pathname.startsWith("/admin/students")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
-                }`}
-              >
-                <GraduationCap className="h-4 w-4" /> Students
-              </Link> */}
               <Link
                 to="/admin/instructors"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/instructors")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <UserRoundCog className="h-4 w-4" /> Instructors
@@ -103,8 +93,8 @@ const Sidebar = () => {
                 to="/admin/driving-sessions"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/driving-sessions")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <TrafficCone className="h-4 w-4" />
@@ -115,8 +105,8 @@ const Sidebar = () => {
                 to="/admin/one-on-one-sessions"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/one-on-one-sessions")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <TimerReset className="h-4 w-4" /> 1 on 1 Sessions
@@ -126,8 +116,8 @@ const Sidebar = () => {
                 to="/admin/documents"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/documents")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <FileStack className="h-4 w-4" />
@@ -137,8 +127,8 @@ const Sidebar = () => {
                 to="/admin/packages"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/packages")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Flame className="h-4 w-4" /> Packages
@@ -147,8 +137,8 @@ const Sidebar = () => {
                 to="/admin/bookkeeping"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/bookkeeping")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <DollarSign className="h-4 w-4" /> Bookkeeping
@@ -157,8 +147,8 @@ const Sidebar = () => {
                 to="/admin/pending-students"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/pending-students")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <UserCog className="h-4 w-4" /> Pending Students
@@ -167,8 +157,8 @@ const Sidebar = () => {
                 to="/admin/contractors"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/contractors")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <HardHat className="h-4 w-4" /> Contractors
@@ -177,8 +167,8 @@ const Sidebar = () => {
                 to="/admin/email-logs"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/email-logs")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Mail className="h-4 w-4" /> Email Logs
@@ -188,8 +178,8 @@ const Sidebar = () => {
                 to="/admin/cities"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/cities")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <LandPlot className="h-4 w-4" /> Cities
@@ -199,8 +189,8 @@ const Sidebar = () => {
                 to="/admin/fluentform-logs"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/fluentform-logs")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <History className="h-4 w-4" /> FluentForm Logs
@@ -210,8 +200,8 @@ const Sidebar = () => {
                 to="/admin/signed-contracts"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/signed-contracts")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <FileText className="h-4 w-4" /> Signed Contracts
@@ -221,8 +211,8 @@ const Sidebar = () => {
                 to="/admin/reschedule-submissions"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/reschedule-submissions")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <CalendarCogIcon className="h-4 w-4" /> Reschedule Submissions
@@ -232,8 +222,8 @@ const Sidebar = () => {
                 to="/admin/license-bundles"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/license-bundles")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <IdCard className="h-4 w-4" /> Licenses Bundles
@@ -243,8 +233,8 @@ const Sidebar = () => {
                 to="/admin/calendars"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary ${
                   location.pathname.startsWith("/admin/calendars")
-                    ? "bg-muted text-primary"
-                    : "text-muted-foreground"
+                    ? "bg-muted dark:bg-gray-800 text-primary dark:text-blue-400"
+                    : "text-muted-foreground dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
                 <Calendar className="h-4 w-4" /> Calendars

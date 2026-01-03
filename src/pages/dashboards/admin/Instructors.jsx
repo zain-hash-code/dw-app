@@ -39,75 +39,118 @@ export function Instructors() {
     const getInstructors = async () => {
       try {
         setLoading(true);
-        const result = await fetchInstructors();
-        console.log(result);
+        const result = await fetchInstructors({ ordering: '-created' });
+        console.log('📋 Instructors API response:', result);
 
-        const instructorsData = result.map((item) => ({
+        // Django API returns paginated response with results array
+        const instructors = result.results || result;
+        
+        const instructorsData = instructors.map((item) => ({
           id: item.id,
-          name: item.user.name,
-          email: item.user.email,
-          status: item.user.status,
-          phone_number: item.phone_number || "N/A",
+          name: `${item.user?.first_name || ''} ${item.user?.last_name || ''}`.trim() || 'N/A',
+          email: item.user?.email || 'N/A',
+          status: item.status || 'Active',
+          is_active: item.user?.is_active !== undefined ? item.user.is_active : true,
+          phone_number: item.phone || item.user?.phone || "N/A",
           plate_number: item.plate_number || "N/A",
           license_number: item.license_number || "N/A",
+          hourly_rate: item.hourly_rate || "0.00",
+          payment_percentage: item.payment_percentage || "0.00",
+          payment_type: item.payment_type || "N/A",
           user: item.user,
         }));
         setData(instructorsData);
 
-        console.log(instructorsData);
+        console.log('✅ Processed instructors data:', instructorsData);
         setLoading(false);
       } catch (error) {
-        console.error("Failed to fetch instructors", error);
+        console.error("❌ Failed to fetch instructors", error);
         toast({
           title: "Failed to fetch instructors",
-          status: "error",
+          description: error.response?.data?.detail || error.message,
+          variant: "destructive",
         });
+        setLoading(false);
       }
     };
 
     getInstructors();
-  }, []);
+  }, [toast]);
 
   const handleDelete = async (instructorId) => {
     if (window.confirm("Are you sure you want to delete this instructor?")) {
       try {
         await deleteInstructor(instructorId);
-        window.alert("Instructor disabled successfully");
-        const updatedData = data.filter(
-          (instructor) => instructor.id !== instructorId
-        );
-        setData(updatedData);
         toast({
-          title: "Instructor disabled successfully",
-          description: "Instructor disabled successfully.",
-          variant: "success",
+          title: "Instructor deleted successfully",
+          description: "The instructor has been removed from the system.",
         });
-        window.location.reload();
+        // Refresh the list
+        const result = await fetchInstructors({ ordering: '-created' });
+        const instructors = result.results || result;
+        const instructorsData = instructors.map((item) => ({
+          id: item.id,
+          name: `${item.user?.first_name || ''} ${item.user?.last_name || ''}`.trim() || 'N/A',
+          email: item.user?.email || 'N/A',
+          status: item.status || 'Active',
+          is_active: item.user?.is_active !== undefined ? item.user.is_active : true,
+          phone_number: item.phone || item.user?.phone || "N/A",
+          plate_number: item.plate_number || "N/A",
+          license_number: item.license_number || "N/A",
+          hourly_rate: item.hourly_rate || "0.00",
+          payment_percentage: item.payment_percentage || "0.00",
+          payment_type: item.payment_type || "N/A",
+          user: item.user,
+        }));
+        setData(instructorsData);
       } catch (error) {
-        console.error("Failed to disable instructor", error);
-        window.alert("Failed to disable instructor");
+        console.error("Failed to delete instructor", error);
+        const errorMessage = error.response?.data?.error || 
+                            error.response?.data?.detail || 
+                            error.message || 
+                            "Failed to delete instructor";
+        toast({
+          title: "Error",
+          description: errorMessage,
+          variant: "destructive",
+        });
       }
     }
   };
 
   const handleEnable = async (instructorId) => {
-    if (window.confirm("Are you sure you want to enable this instructor?")) {
+    if (window.confirm("Are you sure you want to activate this instructor?")) {
       try {
         await enableInstructor(instructorId);
-        window.alert("Instructor enabled successfully");
-        const updatedData = data.filter(
-          (instructor) => instructor.id !== instructorId
-        );
-        setData(updatedData);
         toast({
-          title: "Instructor enabled successfully",
-          description: "Instructor enabled successfully.",
-          variant: "success",
+          title: "Instructor activated successfully",
+          description: "The instructor has been activated.",
         });
-        window.location.reload();
+        // Refresh the list
+        const result = await fetchInstructors({ ordering: '-created' });
+        const instructors = result.results || result;
+        const instructorsData = instructors.map((item) => ({
+          id: item.id,
+          name: `${item.user?.first_name || ''} ${item.user?.last_name || ''}`.trim() || 'N/A',
+          email: item.user?.email || 'N/A',
+          status: item.status || 'Active',
+          is_active: item.user?.is_active !== undefined ? item.user.is_active : true,
+          phone_number: item.phone || item.user?.phone || "N/A",
+          plate_number: item.plate_number || "N/A",
+          license_number: item.license_number || "N/A",
+          hourly_rate: item.hourly_rate || "0.00",
+          payment_percentage: item.payment_percentage || "0.00",
+          payment_type: item.payment_type || "N/A",
+          user: item.user,
+        }));
+        setData(instructorsData);
       } catch (error) {
-        console.error("Failed to enable instructor", error);
-        window.alert("Failed to enable instructor");
+        console.error("Failed to activate instructor", error);
+        toast({
+          title: "Error",
+          description: error.response?.data?.detail || error.message || "Failed to activate instructor",
+          variant: "destructive",
+        });
       }
     }
   };
@@ -120,6 +163,7 @@ export function Instructors() {
     {
       accessorKey: "email",
       header: "Email",
+      meta: { hideOnMobile: true },
     },
     {
       accessorKey: "phone_number",
@@ -128,20 +172,39 @@ export function Instructors() {
     {
       accessorKey: "plate_number",
       header: "Plate Number",
+      meta: { hideOnMobile: true },
     },
     {
       accessorKey: "license_number",
       header: "License Number",
+      meta: { hideOnMobile: true },
     },
     {
       accessorKey: "status",
       header: "Status",
+      meta: { align: "left" },
       cell: ({ row }) => {
+        const status = row.original.status;
+        const isActive = row.original.is_active;
+        
+        // Determine display status
+        let displayStatus = 'Unknown';
+        let variant = 'secondary';
+        
+        if (status === 'Active' && isActive) {
+          displayStatus = 'Active';
+          variant = 'default';
+        } else if (status === 'Inactive' || !isActive) {
+          displayStatus = 'Inactive';
+          variant = 'secondary';
+        } else if (status === 'Suspended') {
+          displayStatus = 'Suspended';
+          variant = 'destructive';
+        }
+        
         return (
           <div className="flex space-x-2">
-            <Badge variant="secondary">
-              {row.original.status == 1 ? "Active" : "Disabled"}
-            </Badge>
+            <Badge variant={variant}>{displayStatus}</Badge>
           </div>
         );
       },
@@ -158,19 +221,22 @@ export function Instructors() {
         const handleView = () =>
           navigate(`/admin/instructors/view/${row.original.id}`);
 
+        const isActive = row.original.is_active;
+        const status = row.original.status;
+
         return (
-          <div className="flex space-x-2">
-            <Button onClick={handleView}>View</Button>
-            <Button variant="outline" onClick={handleEdit}>
+          <div className="flex space-x-2 lg:flex-nowrap flex-wrap">
+            <Button size="sm" onClick={handleView}>View</Button>
+            <Button size="sm" variant="outline" onClick={handleEdit}>
               Edit
             </Button>
-            {row.original.user.status === 0 && (
-              <Button className="bg-emerald-500" onClick={handleEnableClick}>
+            {(!isActive || status === 'Inactive') && (
+              <Button size="sm" className="bg-emerald-500" onClick={handleEnableClick}>
                 Enable
               </Button>
             )}
-            {row.original.user.status === 1 && (
-              <Button variant="destructive" onClick={handleDeleteClick}>
+            {isActive && status === 'Active' && (
+              <Button size="sm" variant="destructive" onClick={handleDeleteClick}>
                 Delete
               </Button>
             )}
@@ -186,7 +252,7 @@ export function Instructors() {
       <div className="flex flex-col">
         <Topbar />
         <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="w-full">
+          <div className="w-full max-w-full overflow-hidden">
             <Card className="xl:col-span-2">
               <CardHeader className="flex flex-row items-center">
                 <div className="grid gap-2">
@@ -202,7 +268,7 @@ export function Instructors() {
                   </Link>
                 </Button>
               </CardHeader>
-              <CardContent>
+              <CardContent className="overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={columns}

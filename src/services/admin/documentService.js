@@ -1,8 +1,8 @@
 import axios from "@/utils/axios"; // Ensure correct path to your axiosInstance
 
-export const fetchStudentDocuments = async () => {
+export const fetchStudentDocuments = async (params = {}) => {
   try {
-    const response = await axios.get("/api/admin/documents");
+    const response = await axios.get("/admin/documents", { params });
     return response.data;
   } catch (error) {
     console.error("Error fetching student documents:", error);
@@ -10,29 +10,61 @@ export const fetchStudentDocuments = async () => {
   }
 };
 
-export const downloadStudentDocument = async (filePath) => {
+export const downloadStudentDocument = async (documentId) => {
   try {
-    const response = await axios.get("/api/admin/documents/download", {
-      params: { path: filePath },
-      responseType: "blob", // Important for file download
-    });
-
-    const url = window.URL.createObjectURL(new Blob([response.data]));
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", filePath.split("/").pop());
-    document.body.appendChild(link);
-    link.click();
+    // Get the document download URL and metadata
+    const urlResponse = await axios.get(`/admin/documents/${documentId}/download`);
+    const downloadUrl = urlResponse.data.download_url;
+    
+    if (downloadUrl) {
+      // Fetch the file as a blob to ensure proper download behavior
+      const fileResponse = await fetch(downloadUrl);
+      
+      if (!fileResponse.ok) {
+        throw new Error(`Failed to fetch document: ${fileResponse.statusText}`);
+      }
+      
+      const blob = await fileResponse.blob();
+      
+      // Extract filename from URL or use a default
+      const urlParts = downloadUrl.split('/');
+      const filename = urlParts[urlParts.length - 1] || 'document';
+      
+      // Create blob URL and trigger download
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.setAttribute("download", filename);
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      
+      // Clean up
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } else {
+      throw new Error("No download URL received");
+    }
   } catch (error) {
     console.error("Error downloading document:", error);
     throw error;
   }
 };
 
-export const generateMonthlyReport = async (month, year, preparerName) => {
+export const generateMonthlyReport = async (month, year, preparerName, selectedInstructor = null) => {
   try {
+    const params = new URLSearchParams({
+      month,
+      year,
+      preparerName
+    });
+    
+    if (selectedInstructor) {
+      params.append('instructor', selectedInstructor);
+    }
+    
     const response = await axios.get(
-      `/api/admin/generate-report?month=${month}&year=${year}&preparerName=${preparerName}`,
+      `/admin/generate-report?${params.toString()}`,
       {
         responseType: "blob",
       }
@@ -52,7 +84,7 @@ export const generateMonthlyReport = async (month, year, preparerName) => {
 
 export function fetchDocumentUrl(documentId) {
   return axios
-    .get(`/api/admin/documents/${documentId}/url`)
+    .get(`/admin/documents/${documentId}/download`)
     .then((response) => response.data)
     .catch((error) => {
       throw error;

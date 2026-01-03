@@ -33,6 +33,7 @@ import {
   fetchDrivingSession,
   updateDrivingSession,
   fetchPrerequisites,
+  fetchPrerequisitesForInstructor,
   fetchDrivingSessionForEdit,
 } from "@/services/admin/drivingSessionService";
 import Spinner from "@/components/ui/spinner";
@@ -106,30 +107,44 @@ const UpdateDrivingSession = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const { instructors, students } = await fetchPrerequisites();
-        setInstructors(instructors);
-        setStudents(students);
-
+        
+        let instructors, students;
+        
         if (isEdit) {
-          const result = await fetchDrivingSessionForEdit(id);
-          if (result) {
-            reset(result);
-            setSelectedInstructor(result.instructor_id);
-            setSelectedDate(new Date(result.session_date));
-            // Ensure the session start time is in the format HH:MM
-            const formattedSessionStartTime = result.session_start_time.slice(
-              0,
-              5
-            );
-            setSessionStartTime(formattedSessionStartTime);
-            console.log(formattedSessionStartTime);
-            // Extract unique student IDs from pairs with null check for observing_id
+          // First fetch the driving session to get the instructor ID
+          const sessionResult = await fetchDrivingSessionForEdit(id);
+          if (sessionResult) {
+            // Use optimized API call - only fetch students assigned to this instructor
+            const prerequisites = await fetchPrerequisitesForInstructor(sessionResult.instructor_id);
+            instructors = prerequisites.instructors;
+            students = prerequisites.students;
+            
+            // Set session data
+            reset(sessionResult);
+            setSelectedInstructor(sessionResult.instructor_id);
+            setSelectedDate(new Date(sessionResult.session_date));
+            
+            // For session start time, use the earliest start time from pairs
+            if (sessionResult.pairs && sessionResult.pairs.length > 0) {
+              const startTimes = sessionResult.pairs
+                .map(pair => pair.start_time)
+                .filter(time => time)
+                .sort();
+              
+              if (startTimes.length > 0) {
+                // Convert from HH:MM:SS to HH:MM format
+                const formattedSessionStartTime = startTimes[0].slice(0, 5);
+                setSessionStartTime(formattedSessionStartTime);
+              }
+            }
+            
+            // Extract unique student IDs from pairs with null check for student2
             const studentIds = Array.from(
               new Set(
-                result.pairs.flatMap((pair) => {
+                sessionResult.pairs.flatMap((pair) => {
                   const ids = [];
-                  if (pair.student_id) ids.push(pair.student_id);
-                  if (pair.observing_id) ids.push(pair.observing_id);
+                  if (pair.student1?.id) ids.push(pair.student1.id);
+                  if (pair.student2?.id) ids.push(pair.student2.id);
                   return ids;
                 })
               )
@@ -137,25 +152,64 @@ const UpdateDrivingSession = () => {
 
             setSelectedStudents(studentIds);
             setPairs(
-              result.pairs.map((pair) => ({
-                driver: pair.student_id,
-                drivingTimeFrom: pair.drives_time_from,
-                drivingTimeTo: pair.drives_time_to,
-                observer: pair.observing_id,
-                observingTimeFrom: pair.observes_time_from,
-                observingTimeTo: pair.observes_time_to,
+              sessionResult.pairs.map((pair) => ({
+                driver: pair.student1?.id,
+                drivingTimeFrom: pair.start_time,
+                drivingTimeTo: pair.end_time,
+                observer: pair.student2?.id,
+                observingTimeFrom: pair.start_time, // Backend doesn't separate observing times
+                observingTimeTo: pair.end_time,
               }))
             );
           }
+        } else {
+          // For create mode, fetch all instructors and students
+          const prerequisites = await fetchPrerequisites();
+          instructors = prerequisites.instructors;
+          students = prerequisites.students;
         }
+        
+        // Transform instructors to add name field
+        const transformedInstructors = instructors.map(instructor => ({
+          ...instructor,
+          name: instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : instructor.email || 'Unknown'
+        }));
+        
+        setInstructors(transformedInstructors);
+        setStudents(students);
+
         setLoading(false);
       } catch (err) {
         console.error(err.message);
+        setLoading(false);
       }
     };
 
     fetchData();
   }, [id, reset, isEdit]);
+
+  // Helper function to convert 12-hour format to 24-hour format
+  const convertTo24Hour = (time12h) => {
+    if (!time12h) return '';
+    
+    // If already in 24-hour format, return as is
+    if (!/AM|PM/i.test(time12h)) {
+      return time12h;
+    }
+    
+    const [time, modifier] = time12h.split(' ');
+    let [hours, minutes] = time.split(':');
+    
+    if (hours === '12') {
+      hours = '00';
+    }
+    
+    if (modifier.toUpperCase() === 'PM') {
+      hours = parseInt(hours, 10) + 12;
+    }
+    
+    return `${hours.toString().padStart(2, '0')}:${minutes}:00`;
+  };
 
   const onSubmit = async () => {
     if (!sessionStartTime) {
@@ -205,20 +259,21 @@ const UpdateDrivingSession = () => {
     setLoading(true);
     try {
       const sessionData = {
-        session_date: format(selectedDate, "MM/dd/yy"),
-        instructor_id: selectedInstructor,
-        session_start_time: formattedSessionStartTime,
-        students: selectedStudents,
+        session_date: format(selectedDate, "yyyy-MM-dd"), // Backend expects YYYY-MM-DD format
+        notes: "", // Add notes field if needed
         pairs: pairs.map((pair) => ({
-          driver: pair.driver,
-          drivingTimeFrom: pair.drivingTimeFrom,
-          drivingTimeTo: pair.drivingTimeTo,
-          observer: pair.observer,
-          observingTimeFrom: pair.observingTimeFrom,
-          observingTimeTo: pair.observingTimeTo,
+          student1_id: pair.driver,
+          student2_id: pair.observer,
+          start_time: convertTo24Hour(pair.drivingTimeFrom),
+          end_time: convertTo24Hour(pair.drivingTimeTo),
+          notes: pair.notes || "",
         })),
-        status: 1, // Or any other default value you want to set
       };
+
+      // Add instructor_id for create operations
+      if (!isEdit) {
+        sessionData.instructor_id = selectedInstructor;
+      }
 
       console.log(sessionData);
 
@@ -374,10 +429,10 @@ const UpdateDrivingSession = () => {
           return (
             <li
               key={index}
-              className="relative grid grid-cols-8 gap-x-6 items-center justify-center px-4 py-5 hover:bg-gray-50 sm:px-6"
+              className="relative flex flex-col lg:grid lg:grid-cols-8 gap-4 lg:gap-x-6 items-start lg:items-center justify-center px-4 py-5 hover:bg-gray-50 dark:hover:bg-gray-800 sm:px-6 max-w-full overflow-hidden"
             >
-              {/* Driver Combobox */}
-              <div className="col-span-2">
+              {/* Driver Section - Mobile: Full width, Desktop: 2 columns */}
+              <div className="w-full lg:col-span-2">
                 <Label htmlFor={`driver-${index}`}>Driver</Label>
                 <Popover
                   open={openDriver[index]}
@@ -453,15 +508,16 @@ const UpdateDrivingSession = () => {
                 </Popover>
               </div>
 
-              <div className="col-span-2 justify-center items-center flex flex-col gap-y-2">
+              {/* Driver's Time Section - Mobile: Full width, Desktop: 2 columns */}
+              <div className="w-full lg:col-span-2 justify-center items-center flex flex-col gap-y-2">
                 <Label htmlFor={`driver-${index}`}>Driver's Time</Label>
                 <Badge className="text-sm" variant="secondary">
                   {pair.drivingTimeFrom} - {pair.drivingTimeTo}
                 </Badge>
               </div>
 
-              {/* Observes Combobox */}
-              <div className="col-span-2">
+              {/* Observer Section - Mobile: Full width, Desktop: 2 columns */}
+              <div className="w-full lg:col-span-2">
                 <Label htmlFor={`observer-${index}`}>Observes</Label>
                 <Popover
                   open={openObserver[index]}
@@ -537,7 +593,8 @@ const UpdateDrivingSession = () => {
                 </Popover>
               </div>
 
-              <div className="col-span-2 justify-center items-center flex flex-col gap-y-2">
+              {/* Observation Time Section - Mobile: Full width, Desktop: 2 columns */}
+              <div className="w-full lg:col-span-2 justify-center items-center flex flex-col gap-y-2">
                 <Label htmlFor={`driver-${index}`}>Observation Time</Label>
                 <Badge className="text-sm" variant="secondary">
                   {pair.observingTimeFrom} - {pair.observingTimeTo}
@@ -568,20 +625,20 @@ const UpdateDrivingSession = () => {
       const extraCount = validStudents.length - maxVisible;
 
       return (
-        <div className="flex -space-x-0.5 h-auto">
+        <div className="flex flex-wrap -space-x-0.5 h-auto max-w-full overflow-hidden">
           {visibleStudents.map((student) => (
             <div
               key={student.id}
-              className="h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white flex items-center justify-center"
+              className="h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600 ring-2 ring-white dark:ring-gray-800 flex items-center justify-center"
             >
-              <span className="text-sm font-semibold text-gray-900">
+              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                 {student.first_name.charAt(0)}
               </span>
             </div>
           ))}
           {extraCount > 0 && (
-            <div className="h-8 w-8 rounded-full bg-gray-200 ring-2 ring-white flex items-center justify-center">
-              <span className="text-sm font-semibold text-gray-900">
+            <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 ring-2 ring-white dark:ring-gray-800 flex items-center justify-center">
+              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                 +{extraCount} more
               </span>
             </div>
@@ -590,7 +647,7 @@ const UpdateDrivingSession = () => {
       );
     } catch (error) {
       console.error("Error rendering avatars:", error);
-      return <div className="flex -space-x-0.5 h-auto"></div>;
+      return <div className="flex flex-wrap -space-x-0.5 h-auto max-w-full overflow-hidden"></div>;
     }
   };
 
@@ -619,12 +676,12 @@ const UpdateDrivingSession = () => {
       <div className="flex flex-col">
         <Topbar />
 
-        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
-          <form onSubmit={handleSubmit(onSubmit)} className="w-full space-y-6">
-            <div className="w-full space-y-6">
-              <Card className="xl:col-span-2">
-                <CardHeader className="flex pb-2">
-                  <div className="flex items-center justify-between">
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 max-w-full overflow-hidden">
+          <form onSubmit={handleSubmit(onSubmit)} className="w-full space-y-6 max-w-full overflow-hidden">
+            <div className="w-full space-y-6 max-w-full overflow-hidden">
+              <Card className="xl:col-span-2 max-w-full overflow-hidden">
+                <CardHeader className="flex pb-2 max-w-full overflow-hidden">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 max-w-full overflow-hidden">
                     <div className="grid gap-2">
                       <div>
                         <CardTitle>General Information</CardTitle>
@@ -634,15 +691,15 @@ const UpdateDrivingSession = () => {
                       </CardDescription>
                     </div>
 
-                    <div>
-                      <Button type="submit">
+                    <div className="whitespace-nowrap">
+                      <Button type="submit" className="whitespace-nowrap">
                         <SaveAll className="w-4 h-4 mr-2" />
                         Save Session
                       </Button>
                     </div>
                   </div>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="max-w-full overflow-hidden">
                   <div className="mb-4">
                     {errorMessages.length > 0 && (
                       <Alert variant="destructive">
@@ -653,9 +710,9 @@ const UpdateDrivingSession = () => {
                     )}
                   </div>
 
-                  <div className="grid md:grid-cols-6 grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-full">
                     {/* Session Date */}
-                    <div className="col-span-2">
+                    <div className="w-full">
                       <Label htmlFor="session_date">Session Date</Label>
                       <div>
                         <Popover>
@@ -688,7 +745,7 @@ const UpdateDrivingSession = () => {
                     </div>
 
                     {/* Instructor Combobox */}
-                    <div className="col-span-2">
+                    <div className="w-full">
                       <Label htmlFor="instructor_id">Instructor</Label>
                       <Popover
                         open={openInstructor}
@@ -739,13 +796,8 @@ const UpdateDrivingSession = () => {
                                     />
                                     <h4>
                                       {instructor.name}{" "}
-                                      <span className="text-black/40">
-                                        (
-                                        {
-                                          instructor.instructor_profile
-                                            .license_number
-                                        }
-                                        )
+                      <span className="text-black/40 dark:text-gray-400">
+                                        ({instructor.license_number || 'No License'})
                                       </span>
                                     </h4>
                                   </CommandItem>
@@ -763,7 +815,7 @@ const UpdateDrivingSession = () => {
                     </div>
 
                     {/* Driving Time From */}
-                    <div className="col-span-2">
+                    <div className="w-full">
                       <Label htmlFor="drives_time_from">
                         Session Starts From
                       </Label>
@@ -784,8 +836,8 @@ const UpdateDrivingSession = () => {
                 </CardContent>
               </Card>
 
-              <Card className="xl:col-span-2">
-                <CardHeader className="flex flex-row justify-between">
+              <Card className="xl:col-span-2 max-w-full overflow-hidden">
+                <CardHeader className="flex flex-col sm:flex-row justify-between gap-4 max-w-full overflow-hidden">
                   <div className="flex items-center justify-between">
                     <div className="grid gap-2">
                       <div>
@@ -796,7 +848,7 @@ const UpdateDrivingSession = () => {
                       </CardDescription>
                     </div>
                   </div>
-                  <div className="flex flex-row items-center gap-x-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 max-w-full overflow-hidden">
                     {renderSelectedAvatars()}
                     <StudentPicker
                       students={students}
@@ -807,8 +859,8 @@ const UpdateDrivingSession = () => {
                 </CardHeader>
               </Card>
 
-              <Card className="xl:col-span-2">
-                <CardHeader className="flex flex-row justify-between items-center">
+              <Card className="xl:col-span-2 max-w-full overflow-hidden">
+                <CardHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 max-w-full overflow-hidden">
                   <div className="grid gap-2">
                     <div>
                       <CardTitle>Pairings</CardTitle>
@@ -821,26 +873,27 @@ const UpdateDrivingSession = () => {
                     type="button"
                     variant="outline"
                     onClick={generatePairs}
+                    className="whitespace-nowrap"
                   >
                     Generate Pairing{" "}
-                    <Sparkles className="w-4 h-4 ml-2 text-black/60" />
+                    <Sparkles className="w-4 h-4 ml-2 text-black/60 dark:text-gray-400" />
                   </Button>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="max-w-full overflow-hidden">
                   <ul
                     role="list"
-                    className="divide-y divide-gray-100 overflow-hidden bg-white shadow-sm ring-1 ring-gray-900/5 sm:rounded-xl"
+                    className="divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-900/5 dark:ring-gray-700/50 sm:rounded-xl"
                   >
                     {pairs.length > 0 ? (
                       renderPairs()
                     ) : (
                       <button
                         type="button"
-                        className="relative block w-full rounded-lg border-2 border-dashed border-gray-300 p-12 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                        className="relative block w-full rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 p-12 text-center hover:border-gray-400 dark:hover:border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                       >
-                        <Workflow className="mx-auto h-12 w-12 text-gray-400 font-normal" />
-                        <span className="mt-2 block text-sm font-normal text-gray-900">
-                          Click <strong>"Generate Pairing"</strong> to create
+                        <Workflow className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 font-normal" />
+                        <span className="mt-2 block text-sm font-normal text-gray-900 dark:text-gray-100">
+                          Click <strong>Generate Pairing</strong> to create
                           student pairs
                         </span>
                       </button>
