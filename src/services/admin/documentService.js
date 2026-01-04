@@ -51,33 +51,23 @@ export const downloadStudentDocument = async (documentId) => {
   }
 };
 
-export const generateMonthlyReport = async (month, year, preparerName, selectedInstructor = null) => {
+export const generateMonthlyReport = async (month, year, instructorId) => {
   try {
-    const params = new URLSearchParams({
-      month,
-      year,
-      preparerName
-    });
+    const requestData = {
+      month: parseInt(month),
+      year: parseInt(year),
+      instructor_id: instructorId,
+    };
     
-    if (selectedInstructor) {
-      params.append('instructor', selectedInstructor);
-    }
+    console.log('📊 Generating monthly report with data:', requestData);
     
-    const response = await axios.get(
-      `/admin/generate-report?${params.toString()}`,
-      {
-        responseType: "blob",
-      }
-    );
-
-    // Check if the response is a blob or an error
-    // if (response.headers["content-type"] === "application/pdf") {
-      return response.data; // Return the blob data if it's a PDF
-    // } else {
-      // throw new Error("Unexpected response type");
-    // }
+    const response = await axios.post('/admin/generate-report', requestData);
+    
+    console.log('✅ Monthly report generated:', response.data);
+    
+    return response.data;
   } catch (error) {
-    console.error("Error generating monthly report:", error);
+    console.error("❌ Error generating monthly report:", error);
     throw error;
   }
 };

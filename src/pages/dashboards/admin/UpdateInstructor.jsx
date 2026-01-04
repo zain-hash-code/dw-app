@@ -35,7 +35,8 @@ const UpdateInstructor = () => {
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true); // State for initial data loading
   const isEdit = Boolean(id);
-  const [paymentType, setPaymentType] = useState(""); // State for payment type
+  const [paymentType, setPaymentType] = useState(""); // State for payment method (SquareUp, Venmo, etc.)
+  const [paymentStructure, setPaymentStructure] = useState(""); // State for payment structure (Hourly vs Percentage)
   const [hourlyRate, setHourlyRate] = useState(0); // State for hourly rate
   const [paymentPercentage, setPaymentPercentage] = useState(0); // State for payment percentage
 
@@ -45,11 +46,6 @@ const UpdateInstructor = () => {
         .string()
         .min(2, { message: "Name must be at least 2 characters." }),
       email: z.string().email({ message: "Invalid email address." }),
-      google_address: z
-        .string()
-        .email({ message: "Invalid Google email address." })
-        .optional()
-        .or(z.literal("")),
       phone_number: z.string().optional(),
       password: z.string().optional(),
       password_confirmation: z.string().optional(),
@@ -57,7 +53,8 @@ const UpdateInstructor = () => {
       license_number: z.string().optional(),
       city: z.array(z.string()).optional(), // Changed from z.number() to z.string()
       student_type: z.array(z.enum(["BEHIND_THE_WHEEL", "ONE_ON_ONE", "REFRESHER", "RE_EXAM"])).optional(), // Updated enum values
-      payment_type: z.string().optional(),
+      payment_type: z.string().optional(), // Payment method (SquareUp, Venmo, etc.)
+      payment_structure: z.string().optional(), // Payment structure (Hourly vs Percentage)
       hourly_rate: z.number().optional(),
       payment_percentage: z.number().optional(),
     })
@@ -91,7 +88,6 @@ const UpdateInstructor = () => {
     defaultValues: {
       name: "",
       email: "",
-      google_address: "",
       phone_number: "",
       password: "",
       password_confirmation: "",
@@ -99,7 +95,8 @@ const UpdateInstructor = () => {
       license_number: "",
       city: [],
       student_type: [],
-      payment_type: "",
+      payment_type: "", // Payment method
+      payment_structure: "", // Payment structure
       hourly_rate: 0.0,
       payment_percentage: 0.0,
     },
@@ -133,9 +130,6 @@ const UpdateInstructor = () => {
             // Get email
             const email = instructorData.email || instructorData.user?.email || "";
             
-            // Get google_address
-            const google_address = instructorData.google_address || instructorData.user?.google_address || "";
-            
             // Get phone_number
             const phone_number = instructorData.phone || instructorData.phone_number || instructorData.user?.phone || "";
             
@@ -151,8 +145,16 @@ const UpdateInstructor = () => {
             // Get student_type - handle array of strings
             const student_type = Array.isArray(instructorData.student_type) ? instructorData.student_type : [];
             
-            // Get payment_type
+            // Get payment_type (payment method)
             const payment_type = instructorData.payment_type || "";
+            
+            // Determine payment structure based on existing data
+            let payment_structure = "";
+            if (instructorData.hourly_rate && parseFloat(instructorData.hourly_rate) > 0) {
+              payment_structure = "Hourly";
+            } else if (instructorData.payment_percentage && parseFloat(instructorData.payment_percentage) > 0) {
+              payment_structure = "Percentage";
+            }
             
             // Get hourly_rate (parse string to number)
             let hourly_rate = 0.0;
@@ -173,13 +175,13 @@ const UpdateInstructor = () => {
             const formData = {
               name: name || "",
               email: email || "",
-              google_address: google_address || "",
               phone_number: phone_number || "",
               plate_number: plate_number || "",
               city: city || [],
               license_number: license_number || "",
               student_type: student_type || [],
               payment_type: payment_type || "",
+              payment_structure: payment_structure || "",
               hourly_rate: hourly_rate || 0.0,
               payment_percentage: payment_percentage || 0.0,
             };
@@ -196,25 +198,29 @@ const UpdateInstructor = () => {
               // Also set values individually to ensure they're applied
               setValue("name", name || "", { shouldValidate: false });
               setValue("email", email || "", { shouldValidate: false });
-              setValue("google_address", google_address || "", { shouldValidate: false });
               setValue("phone_number", phone_number || "", { shouldValidate: false });
               setValue("plate_number", plate_number || "", { shouldValidate: false });
               setValue("city", city || [], { shouldValidate: false });
               setValue("license_number", license_number || "", { shouldValidate: false });
               setValue("student_type", student_type || [], { shouldValidate: false });
               setValue("payment_type", payment_type || "", { shouldValidate: false });
+              setValue("payment_structure", payment_structure || "", { shouldValidate: false });
               setValue("hourly_rate", hourly_rate || 0.0, { shouldValidate: false });
               setValue("payment_percentage", payment_percentage || 0.0, { shouldValidate: false });
             }, 100);
 
-            // Set payment type state
+            // Set payment type and structure states
             if (payment_type) {
               setPaymentType(payment_type);
             }
+            
+            if (payment_structure) {
+              setPaymentStructure(payment_structure);
+            }
 
-            if (payment_type === "Hourly" && hourly_rate) {
+            if (payment_structure === "Hourly" && hourly_rate) {
               setHourlyRate(hourly_rate);
-            } else if (payment_type === "Percentage" && payment_percentage) {
+            } else if (payment_structure === "Percentage" && payment_percentage) {
               setPaymentPercentage(payment_percentage);
             }
           }
@@ -230,17 +236,30 @@ const UpdateInstructor = () => {
   }, [id, reset, isEdit]);
 
   const onSubmit = async (data) => {
-    console.log(data);
+    console.log("Original form data:", data);
     setLoading(true);
     try {
+      // Map form fields to API expected format
+      const apiData = {
+        ...data,
+        full_name: data.name, // Map name to full_name for API
+        phone: data.phone_number, // Map phone_number to phone for API
+      };
+      
+      // Remove the original fields to avoid conflicts
+      delete apiData.name;
+      delete apiData.phone_number;
+      
+      console.log("API data to send:", apiData);
+      
       if (isEdit) {
-        await updateInstructor(id, data);
+        await updateInstructor(id, apiData);
         toast({
           title: "Success",
           description: "Instructor updated successfully.",
         });
       } else {
-        await createInstructor(data);
+        await createInstructor(apiData);
         toast({
           title: "Success",
           description: "Instructor created successfully.",
@@ -259,11 +278,18 @@ const UpdateInstructor = () => {
     }
   };
 
-  // Handler for payment type change
+  // Handler for payment method change (SquareUp, Venmo, etc.)
   const handlePaymentTypeChange = (e) => {
     const value = e.target.value;
     setPaymentType(value);
     setValue("payment_type", value);
+  };
+
+  // Handler for payment structure change (Hourly vs Percentage)
+  const handlePaymentStructureChange = (e) => {
+    const value = e.target.value;
+    setPaymentStructure(value);
+    setValue("payment_structure", value);
 
     if (value === "Hourly") {
       setPaymentPercentage(0);
@@ -271,6 +297,12 @@ const UpdateInstructor = () => {
     } else if (value === "Percentage") {
       setHourlyRate(0);
       setValue("hourly_rate", 0);
+    } else {
+      // Clear both if no structure selected
+      setHourlyRate(0);
+      setPaymentPercentage(0);
+      setValue("hourly_rate", 0);
+      setValue("payment_percentage", 0);
     }
   };
 
@@ -358,16 +390,6 @@ const UpdateInstructor = () => {
                       required
                       type="email"
                       id="email"
-                    />
-                  </div>
-                  {/* Google Address */}
-                  <div className="md:col-span-2">
-                    <Label htmlFor="google_address">Google Address</Label>
-                    <Input
-                      {...register("google_address")}
-                      placeholder="Google Email Address"
-                      type="email"
-                      id="google_address"
                     />
                   </div>
                   {/* Password */}
@@ -466,23 +488,38 @@ const UpdateInstructor = () => {
                       id="student_type"
                     />
                   </div>
-                  {/* Payment Type */}
+                  {/* Payment Method */}
                   <div className="md:col-span-2">
-                    <Label htmlFor="payment_type">Payment Type</Label>
+                    <Label htmlFor="payment_type">Payment Method</Label>
                     <select
                       value={paymentType}
                       onChange={handlePaymentTypeChange}
                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <option value="">Select Payment Type</option>
-                      <option value="SquareUp">Square Up</option>
-                      <option value="Percentage">Percentage</option>
-                      <option value="Hourly">Hourly</option>
+                      <option value="">Select Payment Method</option>
+                      <option value="SquareUp">SquareUp</option>
+                      <option value="Venmo">Venmo</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Check">Check</option>
                     </select>
                   </div>
 
-                  {/* Hourly Rate - Only shown when Payment Type is Hourly */}
-                  {paymentType === "Hourly" && (
+                  {/* Payment Structure */}
+                  <div className="md:col-span-2">
+                    <Label htmlFor="payment_structure">Payment Structure</Label>
+                    <select
+                      value={paymentStructure}
+                      onChange={handlePaymentStructureChange}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="">Select Payment Structure</option>
+                      <option value="Hourly">Hourly Rate</option>
+                      <option value="Percentage">Percentage</option>
+                    </select>
+                  </div>
+
+                  {/* Hourly Rate - Only shown when Payment Structure is Hourly */}
+                  {paymentStructure === "Hourly" && (
                     <div className="md:col-span-2">
                       <Label htmlFor="hourly_rate">Hourly Rate ($)</Label>
                       <Input
@@ -497,7 +534,8 @@ const UpdateInstructor = () => {
                     </div>
                   )}
 
-                  {paymentType === "Percentage" && (
+                  {/* Payment Percentage - Only shown when Payment Structure is Percentage */}
+                  {paymentStructure === "Percentage" && (
                     <div className="md:col-span-2">
                       <Label htmlFor="payment_percentage">
                         Payment Percentage (%)

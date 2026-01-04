@@ -45,7 +45,7 @@ const FilterInstructorRates = ({ onFilter, onClear }) => {
   return (
     <div>
       <Button onClick={() => setIsModalOpen(true)} size="icon">
-        <Filter className="h-3 w-3 text-white" />
+        <Filter className="h-3 w-3" />
       </Button>
 
       <Modal

@@ -188,7 +188,11 @@ export function DrivingSessions() {
       header: "Session Date",
       cell: ({ row }) => {
         const date = new Date(row.original.session_date);
-        return date.toLocaleDateString();
+        return (
+          <div className="text-left font-medium">
+            {date.toLocaleDateString()}
+          </div>
+        );
       },
     },
     {
