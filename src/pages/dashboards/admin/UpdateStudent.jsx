@@ -13,17 +13,16 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, Check, ChevronsUpDown } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   createStudent,
+  createStudentForInstructor,
   fetchStudent,
   updateStudent,
-  syncStudentPackages,
-  processCheckRevenueStatus,
 } from "@/services/admin/studentService";
 import { fetchInstructors } from "@/services/admin/instructorService";
 import Spinner from "@/components/ui/spinner";
@@ -31,34 +30,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { useToast } from "@/components/ui/use-toast";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { MultiPackages } from "@/components/ui/multi-packages";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Removed fetchPackages import - using hardcoded packages like instructor module
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { getInstructorsAndContractors } from "../../../services/admin/instructorService";
 
 const UpdateStudent = () => {
@@ -71,22 +48,14 @@ const UpdateStudent = () => {
   const isEdit = Boolean(id);
   const [packages, setPackages] = useState([]);
   const [initialPackages, setInitialPackages] = useState([]);
-  const [openPackage, setOpenPackage] = useState(false);
   const [selectedPackages, setSelectedPackages] = useState([]);
-  const [openInstructor, setOpenInstructor] = useState(false);
   const [selectedInstructor, setSelectedInstructor] = useState("");
   const [instructors, setInstructors] = useState([]);
   const [hasPaid, setHasPaid] = useState(false);
-   const [isSyncing, setIsSyncing] = useState(false);
-
   const [showPaymentCheckbox, setShowPaymentCheckbox] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [selectedPaymentMethods, setSelectedPaymentMethods] = useState([]);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [revenueCount, setRevenueCount] = useState(null);
-  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
-  const [showConfirmButton, setShowConfirmButton] = useState(false);
-  const [revenueStatus, setRevenueStatus] = useState(null);
+  const [studentData, setStudentData] = useState(null); // Add state to store student data
   
   // Get instructor_id from URL parameters (for create mode from ViewInstructor page)
   const instructorIdFromUrl = searchParams.get('instructor_id');
@@ -123,13 +92,6 @@ const UpdateStudent = () => {
     { id: "OneOnOne", name: "One-on-One Lessons", price: "300.00" },
   ];
 
-  const handleInstructorChange = (instructorId) => {
-    console.log(instructorId);
-    setSelectedInstructor(instructorId);
-    setValue("instructor_id", instructorId);
-    setOpenInstructor(false);
-  };
-
   const {
     register,
     handleSubmit,
@@ -158,7 +120,51 @@ const UpdateStudent = () => {
   });
 
   useEffect(() => {
-    const fetchData = async () => {
+    const getInstructors = async () => {
+      try {
+        const result = await getInstructorsAndContractors();
+        console.log('👥 Instructors fetched:', result);
+
+        const instructorsData = result.map((item) => ({
+          id: item.id,
+          user_id: item.user_id,
+          name: item.user ? `${item.user.first_name || ''} ${item.user.last_name || ''}`.trim() : 'Unknown Instructor',
+          email: item.user?.email || 'N/A',
+          phone_number: item.phone_number || "N/A",
+          plate_number: item.plate_number || "N/A",
+          license_number: item.license_number || "N/A",
+        }));
+        setInstructors(instructorsData);
+        
+        // Auto-select instructor if provided in URL parameters (for create mode from ViewInstructor)
+        if (instructorIdFromUrl && !isEdit) {
+          console.log('🎯 Auto-selecting instructor from URL:', instructorIdFromUrl);
+          const matchingInstructor = instructorsData.find(inst => inst.id === instructorIdFromUrl);
+          if (matchingInstructor) {
+            setSelectedInstructor(matchingInstructor.id); // Use instructor.id directly
+            setValue("instructor_id", matchingInstructor.id);
+            console.log('✅ Auto-selected instructor:', matchingInstructor.name);
+            toast({
+              title: "Instructor Pre-selected",
+              description: `${matchingInstructor.name} has been automatically selected.`,
+            });
+          } else {
+            console.warn('⚠️ Instructor not found for ID:', instructorIdFromUrl);
+          }
+        }
+
+        return instructorsData; // Return the instructors data for use in fetchData
+      } catch (error) {
+        console.error("Failed to fetch instructors", error);
+        toast({
+          title: "Failed to fetch instructors",
+          status: "error",
+        });
+        return [];
+      }
+    };
+
+    const fetchData = async (instructorsData) => {
       try {
         // Set hardcoded packages (same as instructor module)
         setPackages(PACKAGE_TYPES);
@@ -167,6 +173,7 @@ const UpdateStudent = () => {
           const result = await fetchStudent(id);
           console.log('📥 Student data received:', result);
           if (result) {
+            setStudentData(result); // Store student data in state
             reset({
               first_name: result.first_name,
               last_name: result.last_name,
@@ -198,12 +205,41 @@ const UpdateStudent = () => {
               console.log('📦 Selected package types:', selectedPkgTypes);
             }
 
-            setSelectedInstructor(result.instructor_id);
-
             // Handle payment methods - use payment_methods array from API
             if (result.payment_methods && Array.isArray(result.payment_methods)) {
               setSelectedPaymentMethods(result.payment_methods);
               console.log('💳 Selected payment methods:', result.payment_methods);
+            }
+
+            // Handle instructor - use instructor object from API response
+            if (result.instructor) {
+              console.log('👨‍🏫 Instructor from API:', result.instructor);
+              // Find the instructor in our instructors list by matching the instructor ID
+              const matchingInstructor = instructorsData.find(inst => inst.id === result.instructor.id);
+              if (matchingInstructor) {
+                setSelectedInstructor(matchingInstructor.id); // Use instructor.id directly
+                setValue("instructor_id", matchingInstructor.id);
+                console.log('✅ Matched instructor:', matchingInstructor.name);
+              } else {
+                console.warn('⚠️ Could not find matching instructor in list');
+                // If we can't find the instructor in our list, we can still show the name
+                // but we need to add it to our instructors list temporarily
+                const tempInstructor = {
+                  id: result.instructor.id,
+                  user_id: result.instructor.id, // Use instructor ID as user_id for now
+                  name: `${result.instructor.first_name || ''} ${result.instructor.last_name || ''}`.trim() || result.instructor.name,
+                  email: result.instructor.email,
+                  phone_number: result.instructor.phone || "N/A",
+                  plate_number: "N/A",
+                  license_number: "N/A",
+                };
+                setInstructors(prev => [...prev, tempInstructor]);
+                setSelectedInstructor(result.instructor.id);
+                setValue("instructor_id", result.instructor.id);
+              }
+            } else if (result.instructor_id) {
+              // Fallback to instructor_id if instructor object is not available
+              setSelectedInstructor(result.instructor_id);
             }
           }
         }
@@ -214,108 +250,18 @@ const UpdateStudent = () => {
       }
     };
 
-    const getInstructors = async () => {
-      try {
-        const result = await getInstructorsAndContractors();
-        console.log(result);
-
-        const instructorsData = result.map((item) => ({
-          id: item.id,
-          user_id: item.user_id,
-          name: item.user.name,
-          email: item.user.email,
-          phone_number: item.phone_number || "N/A",
-          plate_number: item.plate_number || "N/A",
-          license_number: item.license_number || "N/A",
-        }));
-        setInstructors(instructorsData);
-        
-        // Auto-select instructor if provided in URL parameters (for create mode from ViewInstructor)
-        if (instructorIdFromUrl && !isEdit) {
-          console.log('🎯 Auto-selecting instructor from URL:', instructorIdFromUrl);
-          const matchingInstructor = instructorsData.find(inst => inst.id === instructorIdFromUrl);
-          if (matchingInstructor) {
-            setSelectedInstructor(matchingInstructor.user_id);
-            setValue("instructor_id", matchingInstructor.user_id);
-            console.log('✅ Auto-selected instructor:', matchingInstructor.name);
-            toast({
-              title: "Instructor Pre-selected",
-              description: `${matchingInstructor.name} has been automatically selected.`,
-            });
-          } else {
-            console.warn('⚠️ Instructor not found for ID:', instructorIdFromUrl);
-          }
-        }
-      } catch (error) {
-        console.error("Failed to fetch instructors", error);
-        toast({
-          title: "Failed to fetch instructors",
-          status: "error",
-        });
-      }
+    // First get instructors, then fetch student data
+    const initializeData = async () => {
+      const instructorsData = await getInstructors();
+      await fetchData(instructorsData);
     };
 
-    getInstructors();
-    fetchData();
+    initializeData();
   }, [id, reset, isEdit, instructorIdFromUrl]);
 
   const handlePaymentMethodsChange = (value) => {
     console.log();
     setSelectedPaymentMethods(value);
-  };
-
-   const handleSyncPackages = () => {
-    setIsDialogOpen(true);
-    setShowConfirmButton(false);
-    setRevenueCount(null);
-  };
-
-   const checkRevenueStatus = async () => {
-     setIsCheckingStatus(true);
-     try {
-       const result = await processCheckRevenueStatus(id);
-       if (typeof result === 'object' && 'message' in result && 'success' in result) {
-         // Handle the case where the API returns an object with message and success
-         setRevenueStatus(result.message);
-         setShowConfirmButton(result.success);
-       } else if (typeof result === 'number') {
-         // Handle the case where the API returns a number directly
-         setRevenueCount(result);
-         setShowConfirmButton(result > 0);
-       } else {
-         throw new Error('Unexpected response format');
-       }
-     } catch (error) {
-       console.error("Failed to check revenue status", error);
-       toast({
-         title: "Error",
-         description: "Failed to check revenue status.",
-         variant: "destructive",
-       });
-     } finally {
-       setIsCheckingStatus(false);
-     }
-   };
-
-  const confirmSyncPackages = async () => {
-    setIsSyncing(true);
-    try {
-      await syncStudentPackages(id, selectedPackages);
-      toast({
-        title: "Success",
-        description: "Packages synced successfully.",
-      });
-    } catch (error) {
-      console.error("Failed to sync packages", error);
-      toast({
-        title: "Error",
-        description: "Failed to sync packages.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSyncing(false);
-      setIsDialogOpen(false);
-    }
   };
 
   const onSubmit = async (data) => {
@@ -330,8 +276,33 @@ const UpdateStudent = () => {
       };
     });
     
-    data.packages = packagesData;
-    data.has_paid = hasPaid; // Add hasPaid to form data
+    // Map form fields to API expected format
+    const apiData = {
+      first_name: data.first_name,
+      last_name: data.last_name,
+      middle_name: data.middle_name || null,
+      email: data.email || null,
+      phone: data.phone || null,
+      date_of_birth: data.date_of_birth || null,
+      permit_number: data.learner_permit_number || null, // Map learner_permit_number to permit_number
+      permit_issue_date: data.issue_date || null, // Map issue_date to permit_issue_date
+      permit_expiration_date: data.permit_expiration_date || null,
+      city: data.city || null,
+      zip_code: data.zip_code || null,
+      guardian_name: data.guardian_name || null,
+      certificate_number: data.certificate_number || null,
+      packages: packagesData,
+    };
+    
+    // Add instructor_id from selected instructor or URL parameters
+    if (selectedInstructor) {
+      apiData.instructor_id = selectedInstructor;
+    } else if (instructorIdFromUrl) {
+      // If selectedInstructor is not set but we have instructor from URL, use that
+      apiData.instructor_id = instructorIdFromUrl;
+    }
+    
+    console.log("📤 Submitting student data with instructor:", apiData.instructor_id);
     
     // Add payment methods with mapping (same as instructor module)
     if (selectedPaymentMethods && selectedPaymentMethods.length > 0) {
@@ -350,29 +321,42 @@ const UpdateStudent = () => {
             return method; // Venmo, Zelle, etc. remain the same
         }
       });
-      data.payment_method = mappedPaymentMethods;
+      apiData.payment_methods = mappedPaymentMethods; // Use payment_methods (plural) not payment_method
     }
     try {
       let response;
       if (isEdit) {
-        response = await updateStudent(id, data);
+        response = await updateStudent(id, apiData);
         toast({
           title: "Success",
           description: "Student updated successfully.",
         });
       } else {
-        response = await createStudent(data);
+        // Use correct API endpoint based on whether instructor_id is provided
+        if (apiData.instructor_id) {
+          // Remove instructor_id from apiData since it goes in the URL path
+          const { instructor_id, ...studentDataWithoutInstructorId } = apiData;
+          response = await createStudentForInstructor(instructor_id, studentDataWithoutInstructorId);
+        } else {
+          response = await createStudent(apiData);
+        }
         toast({
           title: "Success",
           description: "Student created successfully.",
         });
       }
       
-      // Navigate back to instructor view if coming from instructor page, otherwise go to students list
-      if (instructorIdFromUrl && !isEdit) {
-        navigate(`/admin/instructors/view/${instructorIdFromUrl}`);
+      // Navigation logic after successful operation
+      if (isEdit) {
+        // For edit mode, stay on the same page - no navigation
+        console.log("✅ Student updated successfully, staying on current page");
       } else {
-        navigate("/admin/students");
+        // For create mode, navigate back to instructor view if coming from instructor page
+        if (instructorIdFromUrl) {
+          navigate(`/admin/instructors/view/${instructorIdFromUrl}`);
+        } else {
+          navigate("/admin/students");
+        }
       }
     } catch (error) {
       console.error("Failed to create/update student", error);
@@ -654,76 +638,30 @@ const UpdateStudent = () => {
                     />
                   </div>
 
-                  {/* Instructor Combobox */}
-                  <div className="col-span-2">
-                    <Label htmlFor="instructor_id">Instructor *</Label>
-                    <Popover
-                      open={openInstructor}
-                      onOpenChange={setOpenInstructor}
-                      className="w-full"
-                      required
-                    >
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          role="combobox"
-                          aria-expanded={openInstructor}
-                          className="w-full justify-between"
-                        >
-                          {selectedInstructor
-                            ? instructors.find(
-                                (instructor) =>
-                                  instructor.user_id === selectedInstructor
-                              )?.name
-                            : "Select instructor..."}
-                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        side="bottom"
-                        align="left"
-                        className="w-full max-h-[300px] overflow-auto p-0"
-                      >
-                        <Command>
-                          <CommandInput placeholder="Search instructor..." />
-                          <CommandEmpty>No instructor found.</CommandEmpty>
-                          <CommandGroup>
-                            <CommandList>
-                              {instructors.map((instructor) => (
-                                <CommandItem
-                                  key={instructor.user_id}
-                                  value={instructor.name}
-                                  onSelect={() =>
-                                    handleInstructorChange(instructor.user_id)
-                                  }
-                                >
-                                  <Check
-                                    className={cn(
-                                      "mr-2 h-4 w-4",
-                                      selectedInstructor === instructor.user_id
-                                        ? "opacity-100"
-                                        : "opacity-0"
-                                    )}
-                                  />
-                                  <h4>
-                                    {instructor.name}{" "}
-                                    <span className="text-black/40">
-                                      ({instructor.license_number})
-                                    </span>
-                                  </h4>
-                                </CommandItem>
-                              ))}
-                            </CommandList>
-                          </CommandGroup>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                    <input
-                      type="hidden"
-                      {...register("instructor_id")}
-                      value={selectedInstructor}
-                    />
-                  </div>
+                  {/* Show instructor name in edit mode or when auto-selected */}
+                  {(isEdit && studentData?.instructor) || (instructorIdFromUrl && !isEdit) ? (
+                    <div className="col-span-2">
+                      <Label htmlFor="instructor_display">Assigned Instructor</Label>
+                      <Input
+                        id="instructor_display"
+                        value={
+                          isEdit && studentData?.instructor 
+                            ? studentData.instructor.name 
+                            : instructors.find(inst => inst.id === instructorIdFromUrl)?.name || 'Loading...'
+                        }
+                        disabled
+                        className="bg-gray-50 dark:bg-gray-800"
+                      />
+                    </div>
+                  ) : null}
+
+                  {/* Hidden instructor field - automatically set from URL params */}
+                  <input
+                    type="hidden"
+                    {...register("instructor_id")}
+                    value={selectedInstructor}
+                  />
+
                   {errors.exampleRequired && (
                     <span>This field is required</span>
                   )}
@@ -801,16 +739,6 @@ const UpdateStudent = () => {
 
                   {/* Submit Button */}
                   <div className="col-span-4 mt-4 flex justify-end gap-2">
-                    {isEdit && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={handleSyncPackages}
-                        disabled={isSyncing}
-                      >
-                        {isSyncing ? <Spinner size={24} /> : "Sync Packages"}
-                      </Button>
-                    )}
                     <Button type="submit" disabled={loading}>
                       {loading ? <Spinner size={24} /> : "Submit"}
                     </Button>
@@ -821,34 +749,6 @@ const UpdateStudent = () => {
           </div>
         </main>
       </div>
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Sync Packages</DialogTitle>
-            <DialogDescription>
-              Check the status to see how many revenue entries will be created.
-            </DialogDescription>
-          </DialogHeader>
-          {revenueCount !== null && (
-            <p>Number of revenue entries to be created: {revenueCount}</p>
-          )}
-          {revenueStatus && <p>{revenueStatus}</p>}
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setIsDialogOpen(false)}>
-              Cancel
-            </Button>
-            {!showConfirmButton ? (
-              <Button onClick={checkRevenueStatus} disabled={isCheckingStatus}>
-                {isCheckingStatus ? <Spinner size={24} /> : "Check Status"}
-              </Button>
-            ) : (
-              <Button onClick={confirmSyncPackages} disabled={isSyncing}>
-                {isSyncing ? <Spinner size={24} /> : "Confirm"}
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };

@@ -25,8 +25,6 @@ import {
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
 import { MultiSelect } from "@/components/ui/multi-select"; // Import MultiSelect
-// TODO: API endpoint not available yet - commenting out until backend is ready
-// import { fetchCities } from "@/services/admin/cityService"; // Import fetchCities
 
 const UpdateContractor = () => {
   const navigate = useNavigate();
@@ -34,7 +32,6 @@ const UpdateContractor = () => {
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
   const isEdit = Boolean(id);
-  const [cities, setCities] = useState([]);
 
   const formSchema = z.object({
     name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -42,7 +39,8 @@ const UpdateContractor = () => {
     phone_number: z.string().optional(),
     plate_number: z.string().optional(),
     license_number: z.string().optional(),
-    city: z.array(z.number()).optional(),
+    hourly_rate: z.string().optional(),
+    payment_percentage: z.string().optional(),
     student_type: z.array(z.enum(["0", "1"])), // Validate as array of integers
   });
 
@@ -61,7 +59,8 @@ const UpdateContractor = () => {
       phone_number: "",
       plate_number: "",
       license_number: "",
-      city: [],
+      hourly_rate: "",
+      payment_percentage: "",
       student_type: [], // Default to empty array
     },
   });
@@ -69,33 +68,27 @@ const UpdateContractor = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // TODO: API endpoint not available yet - commenting out until backend is ready
-        // const citiesData = await fetchCities();
-        // setCities(
-        //   citiesData.map((city) => ({ value: city.id, label: city.name }))
-        // ); // Map cities to MultiSelect format
-        setCities([]); // Set empty array for now
         if (isEdit) {
           const result = await fetchContractor(id);
           console.log("res", result);
           if (result) {
+            // Map the API response structure to form fields
             reset({
-              name: result.contractor.name,
-              email: result.contractor.email,
-              phone_number:
-                result.contractor.instructor_profile.phone_number || "",
-              plate_number:
-                result.contractor.instructor_profile.plate_number || "",
-              license_number:
-                result.contractor.instructor_profile.license_number || "",
-              city: Array.isArray(result?.contractor?.instructor_profile?.city)
-                ? result.contractor.instructor_profile.city.map((city) => city)
+              name: `${result.user?.first_name || ''} ${result.user?.last_name || ''}`.trim(),
+              email: result.user?.email || "",
+              phone_number: result.user?.phone || result.phone || "",
+              plate_number: result.plate_number || "", // From contractor API response
+              license_number: result.license_number || "", // From contractor API response
+              hourly_rate: result.hourly_rate || "", // From contractor API response
+              payment_percentage: result.payment_percentage || "", // From contractor API response
+              student_type: Array.isArray(result.student_type)
+                ? result.student_type.map(type => {
+                    // Map student type strings to form values
+                    if (type === "BEHIND_THE_WHEEL") return "0";
+                    if (type === "ONE_ON_ONE") return "1";
+                    return type;
+                  })
                 : [],
-              student_type: Array.isArray(
-                result.contractor.instructor_profile.student_type
-              )
-                ? result.contractor.instructor_profile.student_type
-                : [], // Ensure student_type is an array
             });
           }
         }
@@ -112,13 +105,45 @@ const UpdateContractor = () => {
     console.log("data", data);
     try {
       if (isEdit) {
-        await updateContractor(id, data);
+        // For updates, send all form fields
+        const contractorData = {
+          full_name: data.name, // API expects full_name
+          phone: data.phone_number, // API expects phone
+          plate_number: data.plate_number || null, // API accepts plate_number
+          license_number: data.license_number || null, // API accepts license_number
+          hourly_rate: data.hourly_rate || "0.00", // API accepts hourly_rate
+          payment_percentage: data.payment_percentage || "0.00", // API accepts payment_percentage
+          student_type: data.student_type.map(type => {
+            if (type === "0") return "BEHIND_THE_WHEEL";
+            if (type === "1") return "ONE_ON_ONE";
+            return type;
+          }),
+        };
+        
+        await updateContractor(id, contractorData);
         toast({
           title: "Success",
           description: "Contractor updated successfully.",
         });
       } else {
-        await createContractor(data);
+        // For creation, map fields for API compatibility
+        const contractorData = {
+          full_name: data.name, // API expects full_name
+          email: data.email, // API expects email
+          phone: data.phone_number, // API expects phone
+          plate_number: data.plate_number || null, // API accepts plate_number
+          license_number: data.license_number || null, // API accepts license_number
+          hourly_rate: data.hourly_rate || "0.00", // API accepts hourly_rate
+          payment_percentage: data.payment_percentage || "0.00", // API accepts payment_percentage
+          // Map student_type values to API format
+          student_type: data.student_type.map(type => {
+            if (type === "0") return "BEHIND_THE_WHEEL";
+            if (type === "1") return "ONE_ON_ONE";
+            return type;
+          }),
+        };
+        
+        await createContractor(contractorData);
         toast({
           title: "Success",
           description: "Contractor created successfully.",
@@ -184,10 +209,10 @@ const UpdateContractor = () => {
 
                 <form
                   onSubmit={handleSubmit(onSubmit)}
-                  className="grid grid-cols-4 gap-4"
+                  className="grid grid-cols-1 md:grid-cols-6 gap-4"
                 >
                   {/* Name */}
-                  <div className="col-span-2">
+                  <div className="md:col-span-3">
                     <Label htmlFor="name">Name</Label>
                     <Input
                       {...register("name")}
@@ -197,7 +222,7 @@ const UpdateContractor = () => {
                     />
                   </div>
                   {/* Email */}
-                  <div className="col-span-2">
+                  <div className="md:col-span-3">
                     <Label htmlFor="email">Email *</Label>
                     <Input
                       {...register("email")}
@@ -209,7 +234,7 @@ const UpdateContractor = () => {
                   </div>
 
                   {/* Phone Number */}
-                  <div className="col-span-2">
+                  <div className="md:col-span-3">
                     <Label htmlFor="phone_number">Phone Number</Label>
                     <Input
                       {...register("phone_number")}
@@ -218,7 +243,7 @@ const UpdateContractor = () => {
                     />
                   </div>
                   {/* Plate Number */}
-                  <div className="col-span-2">
+                  <div className="md:col-span-3">
                     <Label htmlFor="plate_number">Plate Number</Label>
                     <Input
                       {...register("plate_number")}
@@ -227,7 +252,7 @@ const UpdateContractor = () => {
                     />
                   </div>
                   {/* License Number */}
-                  <div className="col-span-2">
+                  <div className="md:col-span-3">
                     <Label htmlFor="license_number">License Number</Label>
                     <Input
                       {...register("license_number")}
@@ -235,22 +260,33 @@ const UpdateContractor = () => {
                       id="license_number"
                     />
                   </div>
-                  {/* City */}
-                  <div className="col-span-2">
-                    <Label htmlFor="city">City</Label>
-                    <MultiSelect
-                      options={cities}
-                      onValueChange={(value) => setValue("city", value)}
-                      defaultValue={
-                        Array.isArray(watch("city")) ? watch("city") : []
-                      } // Ensure defaultValue is an array
-                      placeholder="Select City"
-                      id="city"
+                  {/* Hourly Rate */}
+                  <div className="md:col-span-3">
+                    <Label htmlFor="hourly_rate">Hourly Rate ($)</Label>
+                    <Input
+                      {...register("hourly_rate")}
+                      placeholder="0.00"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      id="hourly_rate"
                     />
                   </div>
-
+                  {/* Payment Percentage */}
+                  <div className="md:col-span-3">
+                    <Label htmlFor="payment_percentage">Payment Percentage (%)</Label>
+                    <Input
+                      {...register("payment_percentage")}
+                      placeholder="0.00"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      id="payment_percentage"
+                    />
+                  </div>
                   {/* Student Type */}
-                  <div className="col-span-2">
+                  <div className="md:col-span-3">
                     <Label htmlFor="student_type">Student Type</Label>
                     <MultiSelect
                       options={[
@@ -269,7 +305,7 @@ const UpdateContractor = () => {
                   </div>
 
                   {/* Submit Button */}
-                  <div className="col-span-4 mt-4 flex justify-end">
+                  <div className="col-span-1 md:col-span-6 mt-4 flex justify-end">
                     <Button type="submit" disabled={loading}>
                       {loading ? <Spinner size={24} /> : "Submit"}
                     </Button>

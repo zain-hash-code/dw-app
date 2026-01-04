@@ -22,8 +22,11 @@ import Sidebar from "@/components/custom/admin/Sidebar";
 import { useToast } from "@/components/ui/use-toast";
 import {
   fetchContractor,
+  fetchContractorStudents,
+  fetchContractorPayments,
   addContractorPayment,
   updateContractorPayment,
+  deleteContractorPayment,
 } from "@/services/admin/contractorService";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,11 +36,8 @@ import { Button } from "@/components/ui/button";
 import DataTable from "@/components/custom/dashboard/admin/DataTable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
-import {
-  deleteContractorPayment,
-  fetchContractorPayments,
-} from "@/services/admin/contractorService";
 import { PaymentModal } from "@/pages/dashboards/admin/PaymentModal";
+import CreateStudentModal from "@/components/custom/admin/CreateStudentModal";
 export function ViewContractor() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -60,27 +60,49 @@ export function ViewContractor() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [currentPayment, setCurrentPayment] = useState(null);
+  const [createStudentModalOpen, setCreateStudentModalOpen] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const data = await fetchContractor(id);
-        setContractor(data.contractor);
+        // Fetch contractor details using the correct API
+        const contractorData = await fetchContractor(id);
+        setContractor(contractorData);
+        console.log("Contractor Data", contractorData);
 
-        const paymentsData = await fetchContractorPayments(id);
+        // Fetch contractor's students using the dedicated API
+        const studentsResponse = await fetchContractorStudents(id);
+        const studentsData = studentsResponse.results || studentsResponse;
+        setStudentsData(studentsData);
+        setStudents(studentsData); // For backward compatibility
+
+        // Fetch contractor's payments
+        const paymentsResponse = await fetchContractorPayments(id);
+        const paymentsData = paymentsResponse.results || paymentsResponse;
         setPayments(paymentsData);
 
-        console.log("Contractor Data", data.contractor);
-        setStudents(data.contractor.student);
-        setStudentsData(data.contractor.students);
-        setPreparerName(data.contractor.contractor_id);
+        // Set dashboard data based on actual API response structure
         setDashboardData({
-          total_students: data.total_students,
-          total_payments: data.total_payments,
-          total_payments_month: data.total_payments_month,
-          total_payments_year: data.total_payments_year,
-          total_pending_students: data.total_pending_students,
+          total_students: studentsData.length,
+          total_payments: paymentsData.reduce((sum, payment) => sum + parseFloat(payment.amount || 0), 0).toFixed(2),
+          total_payments_month: paymentsData
+            .filter(payment => {
+              const paymentDate = new Date(payment.created);
+              const currentDate = new Date();
+              return paymentDate.getMonth() === currentDate.getMonth() && 
+                     paymentDate.getFullYear() === currentDate.getFullYear();
+            })
+            .reduce((sum, payment) => sum + parseFloat(payment.amount || 0), 0).toFixed(2),
+          total_payments_year: paymentsData
+            .filter(payment => {
+              const paymentDate = new Date(payment.created);
+              const currentDate = new Date();
+              return paymentDate.getFullYear() === currentDate.getFullYear();
+            })
+            .reduce((sum, payment) => sum + parseFloat(payment.amount || 0), 0).toFixed(2),
+          total_pending_students: studentsData.filter(student => student.status === 'Pending').length,
         });
+
       } catch (error) {
         console.log(error);
         setError("Failed to fetch contractor details.");
@@ -95,7 +117,7 @@ export function ViewContractor() {
     };
 
     fetchData();
-  }, [id]);
+  }, [id, toast]);
 
   const handleCreatePayment = () => {
     setCurrentPayment(null); // Ensure no payment is set for creation
@@ -111,6 +133,37 @@ export function ViewContractor() {
   const refreshPayments = async () => {
     const updatedPayments = await fetchContractorPayments(id);
     setPayments(updatedPayments);
+  };
+
+  const refreshStudents = async () => {
+    try {
+      const studentsResponse = await fetchContractorStudents(id);
+      const studentsData = studentsResponse.results || studentsResponse;
+      setStudentsData(studentsData);
+      setStudents(studentsData);
+      
+      // Update dashboard data
+      setDashboardData(prev => ({
+        ...prev,
+        total_students: studentsData.length,
+        total_pending_students: studentsData.filter(student => student.status === 'Pending').length,
+      }));
+    } catch (error) {
+      console.error("Failed to refresh students:", error);
+    }
+  };
+
+  const handleCreateStudent = () => {
+    setCreateStudentModalOpen(true);
+  };
+
+  const handleStudentCreated = (newStudent) => {
+    // Refresh the students list
+    refreshStudents();
+    toast({
+      title: "Student Created",
+      description: `${newStudent.first_name} ${newStudent.last_name} has been created and assigned to this contractor.`,
+    });
   };
 
   const handleSearchChange = (event) => {
@@ -226,10 +279,10 @@ export function ViewContractor() {
 
   const paymentColumns = [
     {
-      accessorKey: "payment_date",
+      accessorKey: "created",
       header: "Payment Date",
       cell: ({ row }) =>
-        format(new Date(row.original.payment_date), "yyyy-MM-dd"),
+        format(new Date(row.original.created), "yyyy-MM-dd"),
     },
     {
       accessorKey: "amount",
@@ -237,9 +290,9 @@ export function ViewContractor() {
       cell: ({ row }) => `$${row.original.amount.toFixed(2)}`,
     },
     {
-      accessorKey: "note",
-      header: "Note",
-      cell: ({ row }) => row.original.note || "N/A",
+      accessorKey: "notes",
+      header: "Notes",
+      cell: ({ row }) => row.original.notes || "N/A",
     },
     {
       id: "actions",
@@ -434,7 +487,7 @@ export function ViewContractor() {
                     <Input
                       type="text"
                       id="name"
-                      value={contractor.name} // Directly from the user object
+                      value={`${contractor.user?.first_name || ''} ${contractor.user?.last_name || ''}`.trim() || 'N/A'}
                       disabled
                     />
                   </div>
@@ -443,7 +496,7 @@ export function ViewContractor() {
                     <Input
                       type="email"
                       id="email"
-                      value={contractor.email}
+                      value={contractor.user?.email || 'N/A'}
                       disabled
                     />
                   </div>
@@ -452,54 +505,61 @@ export function ViewContractor() {
                     <Input
                       type="text"
                       id="phone_number"
-                      value={
-                        contractor.instructor_profile?.phone_number || "N/A"
-                      }
+                      value={contractor.user?.phone || contractor.phone || 'N/A'}
                       disabled
                     />
                   </div>
                   <div>
-                    <Label htmlFor="plate_number">Plate Number</Label>
+                    <Label htmlFor="hourly_rate">Hourly Rate</Label>
                     <Input
                       type="text"
-                      id="plate_number"
-                      value={
-                        contractor.instructor_profile?.plate_number || "N/A"
-                      }
+                      id="hourly_rate"
+                      value={contractor.hourly_rate ? `$${contractor.hourly_rate}` : 'N/A'}
                       disabled
                     />
                   </div>
                   <div>
-                    <Label htmlFor="license_number">License Number</Label>
+                    <Label htmlFor="payment_percentage">Payment Percentage</Label>
                     <Input
                       type="text"
-                      id="license_number"
-                      value={
-                        contractor.instructor_profile?.license_number || "N/A"
-                      }
+                      id="payment_percentage"
+                      value={contractor.payment_percentage ? `${contractor.payment_percentage}%` : 'N/A'}
                       disabled
                     />
                   </div>
                   <div>
-                    <Label htmlFor="city">City</Label>
+                    <Label htmlFor="payment_type">Payment Type</Label>
                     <Input
                       type="text"
-                      id="city"
-                      value={contractor.instructor_profile?.city || "N/A"}
+                      id="payment_type"
+                      value={contractor.payment_type || 'N/A'}
                       disabled
                     />
                   </div>
-
                   <div>
-                    <Label htmlFor="city">Student Type</Label>
+                    <Label htmlFor="student_type">Student Types</Label>
                     <Input
                       type="text"
                       id="student_type"
-                      value={
-                        contractor.instructor_profile.student_type == 1
-                          ? "One on One"
-                          : "Behind the Wheel"
-                      }
+                      value={contractor.student_type?.join(', ') || 'N/A'}
+                      disabled
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="status">Status</Label>
+                    <Input
+                      type="text"
+                      id="status"
+                      value={contractor.status || 'N/A'}
+                      disabled
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="is_active">Active</Label>
+                    <Input
+                      type="text"
+                      id="is_active"
+                      value={contractor.is_active ? 'Yes' : 'No'}
                       disabled
                     />
                   </div>
@@ -512,7 +572,7 @@ export function ViewContractor() {
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle>{contractor.name}'s Students</CardTitle>
+                  <CardTitle>{contractor.user?.first_name || 'Contractor'}'s Students</CardTitle>
                   <CardDescription className="hidden md:block">
                     Viewing all the students assigned to this contractor
                   </CardDescription>
@@ -527,11 +587,9 @@ export function ViewContractor() {
                       onChange={handleSearchChange}
                     />
                   </div>
-                  <Button asChild size="sm" className="gap-1">
-                    <Link to="/admin/students/create">
-                      <BadgePlus className="h-4 w-4 mr-1" />
-                      Create Student
-                    </Link>
+                  <Button size="sm" className="gap-1" onClick={handleCreateStudent}>
+                    <BadgePlus className="h-4 w-4 mr-1" />
+                    Create Student
                   </Button>
                 </div>
               </CardHeader>
@@ -553,7 +611,7 @@ export function ViewContractor() {
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle>{contractor.name}'s Payments</CardTitle>
+                  <CardTitle>{contractor.user?.first_name || 'Contractor'}'s Payments</CardTitle>
                   <CardDescription className="hidden md:block">
                     Viewing all the payments made to this contractor
                   </CardDescription>
@@ -587,7 +645,7 @@ export function ViewContractor() {
             <Card className="xl:col-span-2">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle>{contractor.name}'s Pending Students</CardTitle>
+                  <CardTitle>{contractor.user?.first_name || 'Contractor'}'s Pending Students</CardTitle>
                   <CardDescription className="hidden md:block">
                     Students waiting to be approved
                   </CardDescription>
@@ -597,7 +655,7 @@ export function ViewContractor() {
               <CardContent>
                 <DataTable
                   columns={pendingStudentColumns}
-                  data={contractor.pending_students || []}
+                  data={studentsData.filter(student => student.status === 'Pending') || []}
                   loading={loading}
                   filterColumn="first_name"
                   showFilter={true}
@@ -615,6 +673,13 @@ export function ViewContractor() {
         refreshPayments={refreshPayments}
         savePayment={(paymentData) => addContractorPayment(id, paymentData)} // Add contractor payment
         updatePayment={updateContractorPayment}
+      />
+
+      <CreateStudentModal
+        isOpen={createStudentModalOpen}
+        onClose={() => setCreateStudentModalOpen(false)}
+        contractorId={id}
+        onSuccess={handleStudentCreated}
       />
     </div>
   );

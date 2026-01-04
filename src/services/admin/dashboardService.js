@@ -29,3 +29,58 @@ export function fetchInstructorStats() {
       throw error;
     });
 }
+
+// Fetch recent driving sessions for dashboard
+export function fetchRecentDrivingSessions(limit = 4) {
+  return axios
+    .get(`/admin/driving-sessions`, { 
+      params: { 
+        ordering: '-session_date,-created'
+      } 
+    })
+    .then((response) => {
+      // Transform the response to match the expected format
+      const sessions = response.data.results || response.data || [];
+      // Ensure we only take the specified limit
+      const limitedSessions = sessions.slice(0, limit);
+      
+      return limitedSessions.map(session => ({
+        id: session.id,
+        instructor: {
+          name: session.instructor_email || 'Unknown Instructor'
+        },
+        session_date: session.session_date,
+        session_start_time: session.pairs && session.pairs.length > 0 
+          ? session.pairs[0].start_time 
+          : 'N/A',
+        pairs: session.pairs || []
+      }));
+    })
+    .catch((error) => {
+      console.error("Failed to fetch recent driving sessions:", error);
+      return []; // Return empty array on error
+    });
+}
+
+// Fetch recent students for dashboard (placeholder - update when endpoint is available)
+export function fetchRecentStudents(limit = 5) {
+  // This endpoint might not exist yet, return empty array for now
+  return Promise.resolve([]);
+  
+  // Uncomment when the endpoint is available:
+  // return axios
+  //   .get(`/admin/students`, { 
+  //     params: { 
+  //       ordering: '-created',
+  //       limit: limit
+  //     } 
+  //   })
+  //   .then((response) => {
+  //     const students = response.data.results || response.data || [];
+  //     return students;
+  //   })
+  //   .catch((error) => {
+  //     console.error("Failed to fetch recent students:", error);
+  //     return [];
+  //   });
+}

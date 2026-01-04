@@ -34,19 +34,34 @@ const Automation = () => {
         }
       } catch (error) {
         console.error("Failed to fetch automation status", error);
-        // Default to false on error
+        // Default to false on error - don't show error to user since this is a non-critical feature
         setAutomationEnabled(false);
       }
     };
 
-    fetchAutomationStatus();
+    // Only fetch automation status if the API endpoints are available
+    // For now, we'll skip this since the backend doesn't have these endpoints yet
+    // fetchAutomationStatus();
+    
+    // Set default state until backend endpoints are implemented
+    setAutomationEnabled(false);
   }, []);
 
   const handleProcessInstructorPayments = async () => {
     try {
       setIsProcessing(true);
-      await processInstructorPayments();
-      setIsProcessing(false);
+      
+      // TODO: Uncomment when backend endpoint is implemented
+      // await processInstructorPayments();
+      
+      console.log("Processing instructor payments...");
+      
+      // Simulate processing time
+      setTimeout(() => {
+        setIsProcessing(false);
+        console.log("Instructor payments processed (simulated)");
+      }, 2000);
+      
     } catch (error) {
       console.error("Failed to process instructor payments", error);
       setIsProcessing(false);
@@ -56,8 +71,13 @@ const Automation = () => {
   // Toggle automation status when switch is toggled
   const handleToggleAutomation = async () => {
     try {
+      // For now, just toggle the local state since backend endpoints don't exist yet
       setAutomationEnabled(!automationEnabled);
-      await toggleAutomationStatus();
+      
+      // TODO: Uncomment when backend endpoints are implemented
+      // await toggleAutomationStatus();
+      
+      console.log("Automation toggled to:", !automationEnabled);
     } catch (error) {
       console.error("Failed to toggle automation status", error);
       // Revert the state change on error

@@ -108,13 +108,13 @@ const MultiSelect = React.forwardRef(
             {...props}
             onClick={handleTogglePopover}
             className={cn(
-              "flex w-full p-1 rounded-md border min-h-10 h-auto items-center justify-between bg-inherit hover:bg-inherit",
+              "flex w-full p-1 rounded-md border min-h-10 h-auto items-center justify-between bg-inherit hover:bg-inherit overflow-hidden",
               className
             )}
           >
             {selectedValues.length > 0 ? (
-              <div className="flex justify-between items-center w-full">
-                <div className="flex flex-wrap items-center">
+              <div className="flex justify-between items-center w-full min-w-0">
+                <div className="flex flex-wrap items-center flex-1 min-w-0 mr-2">
                   {selectedValues.slice(0, maxCount).map((value) => {
                     const option = options.find((o) => o.value === value);
                     const IconComponent = option?.icon;
@@ -132,7 +132,7 @@ const MultiSelect = React.forwardRef(
                         )}
                         {option?.label}
                         <XCircle
-                          className="ml-2 h-4 w-4 cursor-pointer"
+                          className="ml-2 h-4 w-4 cursor-pointer flex-shrink-0"
                           onClick={(event) => {
                             event.stopPropagation();
                             toggleOption(value);
@@ -152,7 +152,7 @@ const MultiSelect = React.forwardRef(
                     >
                       {`+ ${selectedValues.length - maxCount} more`}
                       <XCircle
-                        className="ml-2 h-4 w-4 cursor-pointer"
+                        className="ml-2 h-4 w-4 cursor-pointer flex-shrink-0"
                         onClick={(event) => {
                           event.stopPropagation();
                           clearExtraOptions();
@@ -161,9 +161,9 @@ const MultiSelect = React.forwardRef(
                     </Badge>
                   )}
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-end flex-shrink-0 ml-2">
                   <XIcon
-                    className="h-4 mx-2 cursor-pointer text-muted-foreground"
+                    className="h-4 w-4 cursor-pointer text-muted-foreground flex-shrink-0"
                     onClick={(event) => {
                       event.stopPropagation();
                       handleClear();
@@ -171,17 +171,17 @@ const MultiSelect = React.forwardRef(
                   />
                   <Separator
                     orientation="vertical"
-                    className="flex min-h-6 h-full"
+                    className="flex min-h-6 h-full mx-1"
                   />
-                  <ChevronDown className="h-4 mx-2 cursor-pointer text-muted-foreground" />
+                  <ChevronDown className="h-4 w-4 cursor-pointer text-muted-foreground flex-shrink-0" />
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between w-full mx-auto">
-                <span className="text-sm text-muted-foreground mx-3">
+              <div className="flex items-center justify-between w-full">
+                <span className="text-sm text-muted-foreground mx-3 flex-1 truncate">
                   {placeholder}
                 </span>
-                <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
+                <ChevronDown className="h-4 w-4 cursor-pointer text-muted-foreground flex-shrink-0 mr-2" />
               </div>
             )}
           </Button>

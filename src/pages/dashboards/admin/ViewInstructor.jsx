@@ -94,7 +94,6 @@ export function ViewInstructor() {
   const [dashboardData, setDashboardData] = useState({});
   const [downloadLoading, setDownloadLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
-  const [preparerName, setPreparerName] = useState(null);
   const [selectedInstructor, setSelectedInstructor] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [payments, setPayments] = useState([]); // State for payments
@@ -966,23 +965,27 @@ export function ViewInstructor() {
       ),
     },
     {
-      accessorKey: "payment_method",
+      accessorKey: "payment_methods",
       header: "Payment Method",
       meta: {
         align: "left"
       },
       cell: ({ row }) => {
-        const paymentMethods = row.original.payment_method
-          ? row.original.payment_method.split(",")
-          : ["N/A"];
+        const paymentMethods = row.original.payment_methods || [];
 
         return (
           <div className="flex flex-wrap gap-1 justify-start">
-            {paymentMethods.map((method, index) => (
-              <Badge key={index} variant="secondary" className="text-xs">
-                {method.trim()}
+            {paymentMethods.length > 0 ? (
+              paymentMethods.map((method, index) => (
+                <Badge key={index} variant="secondary" className="text-xs">
+                  {method.trim()}
+                </Badge>
+              ))
+            ) : (
+              <Badge variant="secondary" className="text-xs">
+                N/A
               </Badge>
-            ))}
+            )}
           </div>
         );
       },
@@ -1277,28 +1280,32 @@ export function ViewInstructor() {
     const [year, month] = selectedDate.split("-");
     if (
       window.confirm(
-        "Are you sure you want to generate report for this student?"
+        "Are you sure you want to generate report for this instructor?"
       )
     ) {
       try {
-        // setLoadingPDFId(studentId); // Start loading
-        const response = await generateMonthlyReport(month, year, preparerName);
-        console.log("PDF Response", response);
+        setDownloadLoading(true);
+        const response = await generateMonthlyReport(month, year, id);
+        console.log("📊 Monthly report response:", response);
+        
         toast({
-          title: "PDF generated successfully",
-          description: "PDF generated successfully.",
+          title: "Report Generated Successfully",
+          description: `Monthly report for ${response.instructor_name || 'instructor'} has been generated.`,
         });
-        const blob = new Blob([response], { type: "application/pdf" });
-        saveAs(blob, `monthly-report-${month}_${year}.pdf`);
+        
+        // The API returns metadata about the generated report
+        // If you need to download the file, you would need to make another API call
+        // or the API should return a download URL
+        
       } catch (error) {
-        console.error("Failed to generate PDF", error);
+        console.error("Failed to generate monthly report", error);
         toast({
-          title: "Failed to generate PDF",
-          description: "Failed to generate PDF.",
-          variant: "error",
+          title: "Failed to Generate Report",
+          description: error.response?.data?.error || error.message || "An error occurred while generating the report.",
+          variant: "destructive",
         });
       } finally {
-        // setLoadingPDFId(null);
+        setDownloadLoading(false);
         setOpenDialog(false);
       }
     }
@@ -1396,7 +1403,7 @@ export function ViewInstructor() {
                   Filter Payments
                 </CardTitle>
                 <Button onClick={() => setIsModalOpen(true)} size="icon">
-                  <Filter className="h-3 w-3 text-white" />
+                  <Filter className="h-3 w-3" />
                 </Button>
                 <Modal
                   isOpen={isModalOpen}
@@ -1472,7 +1479,7 @@ export function ViewInstructor() {
                   onClick={() => setIsStudentFilterModalOpen(true)}
                   size="icon"
                 >
-                  <Filter className="h-3 w-3 text-white" />
+                  <Filter className="h-3 w-3" />
                 </Button>
                 <Modal
                   isOpen={isStudentFilterModalOpen}
@@ -1741,11 +1748,12 @@ export function ViewInstructor() {
                           type="button"
                           className="bg-gray-700 text-white"
                           onClick={handleGenerateReport}
+                          disabled={downloadLoading}
                         >
-                          {downloadLoading === 1 ? ( // Check specific row
+                          {downloadLoading ? (
                             <Spinner size={24} className="mx-auto" />
                           ) : (
-                            "Generate PDF"
+                            "Generate Report"
                           )}
                         </Button>
                         <DialogClose asChild>

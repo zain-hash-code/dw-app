@@ -70,17 +70,44 @@ export function createStudent(studentData) {
     });
 }
 
+export function createStudentForInstructor(instructorId, studentData) {
+  console.log('📝 Creating student for instructor:', instructorId, studentData);
+  return axios
+    .post(`/admin/instructors/${instructorId}/students`, studentData)
+    .then((response) => {
+      console.log('✅ Student created for instructor:', response.data);
+      return response.data;
+    })
+    .catch((error) => {
+      console.error('❌ Error creating student for instructor:', error);
+      throw error;
+    });
+}
+
 export function fetchStudent(id) {
   console.log('📥 Fetching student:', id);
+  // Use instructor endpoint as it includes embedded session and payment data
+  // TODO: Update to use admin endpoint when backend includes embedded data
   return axios
-    .get(`/admin/students/${id}`)
+    .get(`/instructor/students/${id}`)
     .then((response) => {
-      console.log('✅ Student fetched:', response.data);
+      console.log('✅ Student fetched with embedded data:', response.data);
       return response.data;
     })
     .catch((error) => {
       console.error('❌ Error fetching student:', error);
-      throw error;
+      // Fallback to admin endpoint if instructor endpoint fails
+      console.log('🔄 Falling back to admin endpoint...');
+      return axios
+        .get(`/admin/students/${id}`)
+        .then((response) => {
+          console.log('✅ Student fetched from admin endpoint:', response.data);
+          return response.data;
+        })
+        .catch((adminError) => {
+          console.error('❌ Error fetching from admin endpoint:', adminError);
+          throw adminError;
+        });
     });
 }
 

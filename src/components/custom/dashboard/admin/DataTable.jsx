@@ -236,11 +236,13 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
                       <TableHead
                         key={header.id}
                         className={`
-                          px-4 py-3 font-semibold text-muted-foreground whitespace-nowrap
+                          font-semibold text-muted-foreground whitespace-nowrap
                           ${
                             header.column.columnDef.header === "Actions"
-                              ? "w-[1%] text-right"
-                              : getHeaderAlignment(header.column.columnDef)
+                              ? "w-[1%] text-right px-4 py-3"
+                              : header.column.columnDef.header === "Session Date"
+                              ? "text-left px-2 py-3"
+                              : `px-4 py-3 ${getHeaderAlignment(header.column.columnDef)}`
                           }
                         `}
                       >
@@ -267,11 +269,13 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
                         <TableCell
                           key={cell.id}
                           className={`
-                            px-4 py-4 whitespace-nowrap
+                            whitespace-nowrap
                             ${
                               cell.column.columnDef.header === "Actions"
-                                ? "w-[1%]"
-                                : ""
+                                ? "w-[1%] px-4 py-4"
+                                : cell.column.columnDef.header === "Session Date"
+                                ? "px-2 py-4"
+                                : "px-4 py-4"
                             }
                           `}
                         >

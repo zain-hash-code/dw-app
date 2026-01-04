@@ -37,40 +37,59 @@ export function ViewStudent() {
         const data = await fetchStudent(id);
         setStudent(data);
         console.log(data);
-        const drivingSessionsData = data.driving_session_pairs.map((pair) => ({
-          id: pair.driving_session.id,
-          session_date: pair.driving_session.session_date,
-          session_start_time: pair.driving_session.session_start_time,
-          instructor: pair.driving_session.instructor.name,
-          drivingTimeFrom: pair.drives_time_from,
-          drivingTimeTo: pair.drives_time_to,
-          observingTimeFrom: pair.observes_time_from,
-          observingTimeTo: pair.observes_time_to,
-          observingStudent: pair.observing_student
-            ? `${pair.observing_student.first_name} ${pair.observing_student.last_name}`
-            : "N/A",
-        }));
+        
+        // Handle driving sessions - support both admin (driving_session_pairs) and instructor (driving_sessions) formats
+        let drivingSessionsData = [];
+        if (data.driving_session_pairs) {
+          // Admin API format
+          drivingSessionsData = (data.driving_session_pairs || []).map((pair) => ({
+            id: pair.driving_session?.id || '',
+            session_date: pair.driving_session?.session_date || '',
+            session_start_time: pair.driving_session?.session_start_time || '',
+            instructor: pair.driving_session?.instructor?.name || 'N/A',
+            drivingTimeFrom: pair.drives_time_from || '',
+            drivingTimeTo: pair.drives_time_to || '',
+            observingTimeFrom: pair.observes_time_from || '',
+            observingTimeTo: pair.observes_time_to || '',
+            observingStudent: pair.observing_student
+              ? `${pair.observing_student.first_name} ${pair.observing_student.last_name}`
+              : "N/A",
+          }));
+        } else if (data.driving_sessions) {
+          // Instructor API format
+          drivingSessionsData = (data.driving_sessions || []).map((session) => ({
+            id: session.id || '',
+            session_date: session.session_date || '',
+            session_start_time: session.session_start_time || '',
+            instructor: session.instructor?.name || session.instructor_email || 'N/A',
+            drivingTimeFrom: '',
+            drivingTimeTo: '',
+            observingTimeFrom: '',
+            observingTimeTo: '',
+            observingStudent: "N/A",
+          }));
+        }
         setData(drivingSessionsData);
 
-
-        const oneOnOneSessionsData = data.one_on_one_sessions.map(
+        // Handle one-on-one sessions with null check
+        const oneOnOneSessionsData = (data.one_on_one_sessions || []).map(
           (session) => ({
-            id: session.id,
-            session_date: session.session_date,
-            session_start_time: session.session_start_time,
-            session_end_time: session.session_end_time,
-            instructor: session.instructor.name,
+            id: session.id || '',
+            session_date: session.session_date || '',
+            session_start_time: session.session_start_time || '',
+            session_end_time: session.session_end_time || '',
+            instructor: session.instructor?.name || 'N/A',
           })
         );
-
         setOneOnOneData(oneOnOneSessionsData);
 
-        const revenueData = data.revenue.map((revenue) => ({
-          id: revenue.id,
-          date_added: revenue.date_added,
-          amount: revenue.amount,
-          method: revenue.method,
-          notes: revenue.notes,
+        // Handle revenue data with null check
+        const revenueData = (data.revenue || []).map((revenue) => ({
+          id: revenue.id || '',
+          date_added: revenue.date_added || '',
+          amount: revenue.amount || '0.00',
+          method: revenue.method || 'N/A',
+          notes: revenue.notes || '',
         }));
         setRevenueData(revenueData);
       } catch (error) {
@@ -121,99 +140,159 @@ export function ViewStudent() {
     {
       accessorKey: "date_added",
       header: "Date Added",
+      size: 120,
+      cell: ({ row }) => (
+        <div className="text-center">{row.original.date_added}</div>
+      ),
     },
     {
       accessorKey: "amount",
       header: "Amount",
+      size: 100,
+      cell: ({ row }) => (
+        <div className="text-right">{row.original.amount}</div>
+      ),
     },
     {
       accessorKey: "method",
       header: "Method",
+      size: 120,
+      cell: ({ row }) => (
+        <div className="text-center">{row.original.method}</div>
+      ),
     },
     {
       accessorKey: "notes",
       header: "Notes",
+      size: 200,
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.notes}</div>
+      ),
     },
   ];
 
   const columns = [
     {
-      accessorKey: "session_date",
-      header: "Session Date",
-    },
-    {
       accessorKey: "session_start_time",
       header: "Session Start Time",
+      size: 150,
+      meta: { align: "left" },
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.session_start_time}</div>
+      ),
+    },
+    {
+      accessorKey: "session_date",
+      header: "Session Date",
+      size: 120,
+      meta: { align: "left" },
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.session_date}</div>
+      ),
     },
     {
       accessorKey: "instructor",
       header: "Instructor",
+      size: 150,
+      meta: { align: "left" },
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.instructor}</div>
+      ),
     },
     {
       accessorKey: "drivingTimes",
       header: "Driving Times",
+      size: 160,
+      meta: { align: "right" },
       cell: ({ row }) => (
-        <div>
+        <div className="text-right">
           <Badge variant="secondary">
             {row.original.drivingTimeFrom} - {row.original.drivingTimeTo}
           </Badge>
         </div>
       ),
     },
-
     {
       accessorKey: "observesTimes",
       header: "Observing Times",
+      size: 160,
+      meta: { align: "right" },
       cell: ({ row }) => (
-        <Badge variant="secondary">
-          {row.original.observingTimeFrom} - {row.original.observingTimeTo}
-        </Badge>
+        <div className="text-right">
+          <Badge variant="secondary">
+            {row.original.observingTimeFrom} - {row.original.observingTimeTo}
+          </Badge>
+        </div>
       ),
     },
     {
       accessorKey: "observingStudent",
       header: "Observing",
+      size: 140,
+      meta: { align: "right" },
       cell: ({ row }) => (
-        <Badge variant="secondary">{row.original.observingStudent}</Badge>
+        <div className="text-right">
+          <Badge variant="secondary">{row.original.observingStudent}</Badge>
+        </div>
       ),
     },
   ];
 
   const oneOnOneColumns = [
     {
-      accessorKey: "session_date",
-      header: "Session Date",
-    },
-    {
       accessorKey: "session_start_time",
       header: "Session Start Time",
+      size: 150,
+      meta: { align: "left" },
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.session_start_time}</div>
+      ),
     },
     {
-      accessorKey: "session_end_time",
-      header: "Session End Time",
+      accessorKey: "session_date",
+      header: "Session Date",
+      size: 120,
+      meta: { align: "left" },
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.session_date}</div>
+      ),
     },
     {
       accessorKey: "instructor",
       header: "Instructor",
+      size: 150,
+      meta: { align: "left" },
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.instructor}</div>
+      ),
+    },
+    {
+      accessorKey: "session_end_time",
+      header: "Session End Time",
+      size: 150,
+      meta: { align: "left" },
+      cell: ({ row }) => (
+        <div className="text-left">{row.original.session_end_time}</div>
+      ),
     },
   ];
 
   return (
-    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr]">
+    <div className="grid min-h-screen w-full md:grid-cols-[240px_1fr] max-w-full overflow-hidden">
       <Sidebar />
-      <div className="flex flex-col">
+      <div className="flex flex-col max-w-full overflow-hidden">
         <Topbar />
-        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6">
-          <div className="w-full">
-            <Card className="xl:col-span-2">
+        <main className="flex flex-1 flex-col bg-muted/40 gap-4 p-4 lg:gap-6 lg:p-6 max-w-full overflow-hidden">
+          <div className="w-full max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 max-w-full overflow-hidden">
               <CardHeader className="flex flex-row items-center">
                 <div className="grid gap-2">
                   <CardTitle>Student Profile</CardTitle>
                   <CardDescription>View student details</CardDescription>
                 </div>
               </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <CardContent className="max-w-full overflow-hidden">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-w-full">
                   <div>
                     <Label htmlFor="first_name">First Name</Label>
                     <Input
@@ -260,13 +339,13 @@ export function ViewStudent() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="learner_permit_number">
+                    <Label htmlFor="permit_number">
                       Learner Permit Number
                     </Label>
                     <Input
                       type="text"
-                      id="learner_permit_number"
-                      value={student.learner_permit_number}
+                      id="permit_number"
+                      value={student.permit_number || 'N/A'}
                       disabled
                     />
                   </div>
@@ -289,20 +368,47 @@ export function ViewStudent() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="issue_date">Issue Date</Label>
+                    <Label htmlFor="permit_issue_date">Permit Issue Date</Label>
                     <Input
                       type="text"
-                      id="issue_date"
-                      value={student.issue_date}
+                      id="permit_issue_date"
+                      value={student.permit_issue_date || 'N/A'}
                       disabled
                     />
                   </div>
                   <div>
-                    <Label htmlFor="issue_date">Instructor</Label>
+                    <Label htmlFor="permit_expiration_date">Permit Expiration Date</Label>
                     <Input
                       type="text"
-                      id="issue_date"
-                      value={student.instructor.name}
+                      id="permit_expiration_date"
+                      value={student.permit_expiration_date || 'N/A'}
+                      disabled
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="certificate_number">Certificate Number</Label>
+                    <Input
+                      type="text"
+                      id="certificate_number"
+                      value={student.certificate_number || 'N/A'}
+                      disabled
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="city">City</Label>
+                    <Input
+                      type="text"
+                      id="city"
+                      value={student.city || 'N/A'}
+                      disabled
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="zip_code">Zip Code</Label>
+                    <Input
+                      type="text"
+                      id="zip_code"
+                      value={student.zip_code || 'N/A'}
                       disabled
                     />
                   </div>
@@ -311,7 +417,7 @@ export function ViewStudent() {
                     <Input
                       type="text"
                       id="payment_method"
-                      value={student.payment_method}
+                      value={student.payment_methods?.join(', ') || 'Not specified'}
                       disabled
                     />
                   </div>
@@ -320,8 +426,8 @@ export function ViewStudent() {
             </Card>
           </div>
 
-          <div className="w-full mt-4">
-            <Card className="xl:col-span-2">
+          <div className="w-full mt-4 max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 max-w-full overflow-hidden">
               <CardHeader className="flex flex-row justify-between items-center">
                 <div className="grid gap-2">
                   <CardTitle>One-on-One Sessions</CardTitle>
@@ -330,7 +436,7 @@ export function ViewStudent() {
                   </CardDescription>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="max-w-full overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={oneOnOneColumns}
@@ -343,8 +449,8 @@ export function ViewStudent() {
             </Card>
           </div>
 
-          <div className="w-full mt-4">
-            <Card className="xl:col-span-2">
+          <div className="w-full mt-4 max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 max-w-full overflow-hidden">
               <CardHeader className="flex flex-row justify-between items-center">
                 <div className="grid gap-2">
                   <CardTitle>Previous Payments</CardTitle>
@@ -353,7 +459,7 @@ export function ViewStudent() {
                   </CardDescription>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="max-w-full overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={revenueColumns}
@@ -366,8 +472,8 @@ export function ViewStudent() {
             </Card>
           </div>
 
-          <div className="w-full mt-4">
-            <Card className="xl:col-span-2">
+          <div className="w-full mt-4 max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 max-w-full overflow-hidden">
               <CardHeader className="flex flex-row justify-between items-center">
                 <div className="grid gap-2">
                   <CardTitle>Driving Sessions</CardTitle>
@@ -376,7 +482,7 @@ export function ViewStudent() {
                   </CardDescription>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="max-w-full overflow-hidden">
                 <DataTable
                   link={`/verifications/`}
                   columns={columns}
