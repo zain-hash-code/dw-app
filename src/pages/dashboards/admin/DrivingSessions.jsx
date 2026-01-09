@@ -62,7 +62,7 @@ export function DrivingSessions() {
   const [students, setStudents] = useState([]);
   const [selectedStudents, setSelectedStudents] = useState([]);
   const [instructors, setInstructors] = useState([]);
-  const [selectedInstructor, setSelectedInstructor] = useState("");
+  const [selectedInstructor, setSelectedInstructor] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [filters, setFilters] = useState({});
 
@@ -102,6 +102,7 @@ export function DrivingSessions() {
           session_date: item.session_date,
           instructor_email: item.instructor_email,
           instructor_id: item.instructor_id,
+          instructor_name: item.instructor_name || item.instructor_email, // Use name if available, fallback to email
           notes: item.notes,
           pairs: item.pairs || [],
           created: item.created,
@@ -209,18 +210,35 @@ export function DrivingSessions() {
           .sort();
         
         if (startTimes.length > 0) {
-          return startTimes[0];
+          // Format time from HH:MM:SS to h:mm AM/PM
+          const formatTime = (timeString) => {
+            if (!timeString) return '';
+            try {
+              const timeParts = timeString.split(':');
+              const hours = parseInt(timeParts[0], 10);
+              const minutes = timeParts[1];
+              
+              const period = hours >= 12 ? 'PM' : 'AM';
+              const displayHours = hours % 12 || 12;
+              
+              return `${displayHours}:${minutes} ${period}`;
+            } catch (error) {
+              return timeString;
+            }
+          };
+          
+          return formatTime(startTimes[0]);
         }
         
         return "No time set";
       },
     },
     {
-      accessorKey: "instructor_email",
+      accessorKey: "instructor_name",
       header: "Instructor",
       cell: ({ row }) => (
         <div className="font-medium dark:text-white">
-          {row.original.instructor_email || 'No instructor'}
+          {row.original.instructor_name || row.original.instructor_email || 'No instructor'}
         </div>
       ),
     },
@@ -228,15 +246,6 @@ export function DrivingSessions() {
       accessorKey: "pairs",
       header: "Students",
       cell: ({ row }) => renderSelectedAvatars(row.original.pairs || []),
-    },
-    {
-      accessorKey: "notes",
-      header: "Notes",
-      cell: ({ row }) => (
-        <div className="max-w-[200px] truncate dark:text-gray-300">
-          {row.original.notes || "No notes"}
-        </div>
-      ),
     },
     {
       id: "actions",
@@ -305,12 +314,12 @@ export function DrivingSessions() {
   };
 
   const handleInstructorFilterChange = (selectedValues) => {
-    const instructorId = selectedValues.length > 0 ? selectedValues[0] : null;
-    setSelectedInstructor(instructorId);
+    setSelectedInstructor(selectedValues);
     
     const newFilters = { ...filters };
-    if (instructorId) {
-      newFilters.instructor = instructorId;
+    if (selectedValues.length > 0) {
+      // Join multiple instructor IDs with comma for API query
+      newFilters.instructor = selectedValues.join(',');
     } else {
       delete newFilters.instructor;
     }
@@ -330,7 +339,7 @@ export function DrivingSessions() {
   };
 
   const clearFilters = () => {
-    setSelectedInstructor("");
+    setSelectedInstructor([]);
     setSelectedDate(null);
     setSelectedStudents([]);
     setFilters({});
@@ -362,6 +371,7 @@ export function DrivingSessions() {
           session_date: item.session_date,
           instructor_email: item.instructor_email,
           instructor_id: item.instructor_id,
+          instructor_name: item.instructor_name || item.instructor_email, // Use name if available, fallback to email
           notes: item.notes,
           pairs: item.pairs || [],
           created: item.created,
@@ -390,9 +400,9 @@ export function DrivingSessions() {
             <Card className="xl:col-span-2 dark:bg-gray-800 dark:border-gray-700">
               <CardHeader className="flex md:flex-row flex-col gap-6 md:gap-0 justify-center md:justify-between">
                 <div className="grid gap-2">
-                  <CardTitle className="dark:text-white">Driving Sessions</CardTitle>
+                  <CardTitle className="dark:text-white">Behind the Wheel</CardTitle>
                   <CardDescription className="hidden md:block dark:text-gray-400">
-                    Manage driving sessions & their details
+                    Manage behind the wheel sessions & their details
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -401,9 +411,8 @@ export function DrivingSessions() {
                     options={instructors}
                     onValueChange={handleInstructorFilterChange}
                     placeholder="Filter by instructor"
-                    defaultValue={selectedInstructor ? [selectedInstructor] : []}
+                    defaultValue={selectedInstructor}
                     className="w-[200px]"
-                    maxCount={1}
                   />
                   
                   {/* Date Filter */}
@@ -441,7 +450,7 @@ export function DrivingSessions() {
                   />
                   
                   {/* Clear Filters */}
-                  {(selectedInstructor || selectedDate || selectedStudents.length > 0) && (
+                  {(selectedInstructor.length > 0 || selectedDate || selectedStudents.length > 0) && (
                     <Button variant="outline" onClick={clearFilters} className="dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-white">
                       <Filter className="h-4 w-4 mr-1" />
                       Clear Filters

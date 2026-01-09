@@ -23,6 +23,7 @@ import {
   fetchInstructorForEdit,
   updateInstructor,
 } from "@/services/admin/instructorService";
+import { fetchCities } from "@/services/admin/cityService";
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
 import { MultiSelect } from "@/components/ui/multi-select"; // Import MultiSelect
@@ -39,6 +40,7 @@ const UpdateInstructor = () => {
   const [paymentStructure, setPaymentStructure] = useState(""); // State for payment structure (Hourly vs Percentage)
   const [hourlyRate, setHourlyRate] = useState(0); // State for hourly rate
   const [paymentPercentage, setPaymentPercentage] = useState(0); // State for payment percentage
+  const [cities, setCities] = useState([]); // State for cities from API
 
   const formSchema = z
     .object({
@@ -105,6 +107,14 @@ const UpdateInstructor = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
+        // Fetch cities from API
+        const citiesData = await fetchCities({ is_active: true });
+        const cityOptions = (citiesData.results || citiesData).map(city => ({
+          value: city.name,
+          label: `${city.name}, ${city.state}`,
+        }));
+        setCities(cityOptions);
+        
         if (isEdit) {
           const result = await fetchInstructorForEdit(id);
           console.log("fetched instructor for edit - full result:", result);
@@ -450,16 +460,7 @@ const UpdateInstructor = () => {
                   <div className="md:col-span-2">
                     <Label htmlFor="city">City</Label>
                     <MultiSelect
-                      options={[
-                        { value: "alexandria-va", label: "Alexandria, VA" },
-                        { value: "arlington-va", label: "Arlington, VA" },
-                        { value: "fredericksburg-va", label: "Fredericksburg, VA" },
-                        { value: "fairfax-va", label: "Fairfax, VA" },
-                        { value: "vienna-va", label: "Vienna, VA" },
-                        { value: "mclean-va", label: "McLean, VA" },
-                        { value: "tysons-va", label: "Tysons, VA" },
-                        { value: "falls-church-va", label: "Falls Church, VA" },
-                      ]}
+                      options={cities}
                       onValueChange={(value) => setValue("city", value)}
                       defaultValue={
                         Array.isArray(watch("city")) ? watch("city") : []

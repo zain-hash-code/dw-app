@@ -22,6 +22,7 @@ import {
   fetchContractor,
   updateContractor,
 } from "@/services/admin/contractorService";
+import { fetchCities } from "@/services/admin/cityService";
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
 import { MultiSelect } from "@/components/ui/multi-select"; // Import MultiSelect
@@ -32,6 +33,7 @@ const UpdateContractor = () => {
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
   const isEdit = Boolean(id);
+  const [cities, setCities] = useState([]);
 
   const formSchema = z.object({
     name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -41,7 +43,8 @@ const UpdateContractor = () => {
     license_number: z.string().optional(),
     hourly_rate: z.string().optional(),
     payment_percentage: z.string().optional(),
-    student_type: z.array(z.enum(["0", "1"])), // Validate as array of integers
+    student_type: z.array(z.enum(["0", "1", "2", "3"])), // Validate as array of integers
+    city: z.array(z.string()).optional(), // Array of city names
   });
 
   const {
@@ -60,14 +63,23 @@ const UpdateContractor = () => {
       plate_number: "",
       license_number: "",
       hourly_rate: "",
-      payment_percentage: "",
+      payment_percentage: "80",
       student_type: [], // Default to empty array
+      city: [], // Default to empty array
     },
   });
 
   useEffect(() => {
     const fetchData = async () => {
       try {
+        // Fetch cities
+        const citiesData = await fetchCities({ is_active: true });
+        const cityOptions = (citiesData.results || citiesData).map(city => ({
+          value: city.name,
+          label: city.name,
+        }));
+        setCities(cityOptions);
+        
         if (isEdit) {
           const result = await fetchContractor(id);
           console.log("res", result);
@@ -86,9 +98,12 @@ const UpdateContractor = () => {
                     // Map student type strings to form values
                     if (type === "BEHIND_THE_WHEEL") return "0";
                     if (type === "ONE_ON_ONE") return "1";
+                    if (type === "ONLINE_COURSES") return "2";
+                    if (type === "RE_EXAM") return "3";
                     return type;
                   })
                 : [],
+              city: Array.isArray(result.city) ? result.city : [],
             });
           }
         }
@@ -116,8 +131,11 @@ const UpdateContractor = () => {
           student_type: data.student_type.map(type => {
             if (type === "0") return "BEHIND_THE_WHEEL";
             if (type === "1") return "ONE_ON_ONE";
+            if (type === "2") return "ONLINE_COURSES";
+            if (type === "3") return "RE_EXAM";
             return type;
           }),
+          city: data.city || [],
         };
         
         await updateContractor(id, contractorData);
@@ -139,8 +157,11 @@ const UpdateContractor = () => {
           student_type: data.student_type.map(type => {
             if (type === "0") return "BEHIND_THE_WHEEL";
             if (type === "1") return "ONE_ON_ONE";
+            if (type === "2") return "ONLINE_COURSES";
+            if (type === "3") return "RE_EXAM";
             return type;
           }),
+          city: data.city || [],
         };
         
         await createContractor(contractorData);
@@ -292,6 +313,8 @@ const UpdateContractor = () => {
                       options={[
                         { value: "0", label: "Behind The Wheel" },
                         { value: "1", label: "One-on-One" },
+                        { value: "2", label: "Online Courses" },
+                        { value: "3", label: "Re-exam" },
                       ]}
                       onValueChange={(value) => setValue("student_type", value)}
                       defaultValue={
@@ -301,6 +324,22 @@ const UpdateContractor = () => {
                       } // Ensure defaultValue is an array
                       placeholder="Select Student Type"
                       id="student_type"
+                    />
+                  </div>
+
+                  {/* City */}
+                  <div className="md:col-span-3">
+                    <Label htmlFor="city">Cities</Label>
+                    <MultiSelect
+                      options={cities}
+                      onValueChange={(value) => setValue("city", value)}
+                      defaultValue={
+                        Array.isArray(watch("city"))
+                          ? watch("city")
+                          : []
+                      }
+                      placeholder="Select Cities"
+                      id="city"
                     />
                   </div>
 

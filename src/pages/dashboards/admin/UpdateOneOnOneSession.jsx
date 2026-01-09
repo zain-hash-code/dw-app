@@ -24,6 +24,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Calendar } from "@/components/ui/calendar";
 import { StudentPicker } from "@/components/custom/dashboard/admin/StudentPicker";
@@ -31,9 +32,10 @@ import { StudentPicker } from "@/components/custom/dashboard/admin/StudentPicker
 import {
   createOneOnOneSession,
   updateOneOnOneSession,
-  fetchPrerequisites,
+  fetchPrerequisitesForInstructor,
   fetchOneOnOneSession,
 } from "@/services/admin/OneOnOneSessionService";
+import { fetchInstructorsOnly } from "@/services/admin/drivingSessionService";
 
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
@@ -77,13 +79,15 @@ const UpdateOneOnOneSession = () => {
   const [openObserver, setOpenObserver] = useState([]);
   const [openStudent, setOpenStudent] = useState(false);
   const [signaturePath, setSignaturePath] = useState("");
+  const [notes, setNotes] = useState("");
   const formSchema = z.object({
     session_date: z.string(),
-    instructor_id: z.string().min(1, { message: "Instructor ID is required" }),
+    instructor_id: isEdit ? z.string().optional() : z.string().min(1, { message: "Instructor ID is required" }),
     status: z.number().optional(),
-    student_id: z.number(),
+    student_id: z.string().min(1, { message: "Student ID is required" }),
     session_start_time: z.string(),
     session_end_time: z.string(),
+    notes: z.string().optional(),
     signature_path: z.string().optional(),
   });
 
@@ -102,6 +106,7 @@ const UpdateOneOnOneSession = () => {
       student_id: "",
       session_start_time: "",
       session_end_time: "",
+      notes: "",
       signature_path: "",
     },
   });
@@ -110,51 +115,83 @@ const UpdateOneOnOneSession = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const { instructors, students } = await fetchPrerequisites();
-        setInstructors(instructors); // Correct this line to set instructors directly
-        console.log("Is edit", isEdit);
+        
+        let instructors, students;
+        
         if (isEdit) {
-          const result = await fetchOneOnOneSession(id);
-          console.log("res", result);
-          if (result) {
-            reset(result);
-            setSelectedInstructor(result.instructor_id);
-            setSelectedDate(new Date(result.session_date));
-
-            const parsedSessionStartTime = result.session_start_time
-              ? parse(result.session_start_time, "hh:mm a", new Date())
-              : null;
-            const parsedSessionEndTime = result.session_end_time
-              ? parse(result.session_end_time, "hh:mm a", new Date())
-              : null;
-
-            const formattedSessionStartTime = parsedSessionStartTime
-              ? format(parsedSessionStartTime, "HH:mm")
-              : "";
-            const formattedSessionEndTime = parsedSessionEndTime
-              ? format(parsedSessionEndTime, "HH:mm")
-              : "";
-            setSignaturePath(result.signature_path || "");
-
-            setSessionStartTime(formattedSessionStartTime);
-            setSessionEndTime(formattedSessionEndTime);
-
-            setSelectedStudents([result.student_id]);
-
-            const selectedInstructorStudents = instructors.find(
-              (inst) => inst.id === result.instructor_id
-            )?.students;
-            setStudents(selectedInstructorStudents || []);
+          // First fetch the session to get the instructor ID
+          const sessionResult = await fetchOneOnOneSession(id);
+          console.log("📥 Fetched session result:", sessionResult);
+          if (sessionResult) {
+            // Fetch instructors and students for this instructor
+            const instructorsResponse = await fetchInstructorsOnly();
+            instructors = instructorsResponse.instructors;
+            
+            const prerequisites = await fetchPrerequisitesForInstructor(sessionResult.instructor_id);
+            students = prerequisites.students;
+            
+            // Transform instructors to add name field
+            const transformedInstructors = instructors.map(instructor => ({
+              ...instructor,
+              name: instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : instructor.email || 'Unknown'
+            }));
+            
+            setInstructors(transformedInstructors);
+            setStudents(students);
+            
+            // Set session data
+            setSelectedInstructor(sessionResult.instructor_id);
+            setValue("instructor_id", sessionResult.instructor_id);
+            setSelectedDate(new Date(sessionResult.session_date));
+            
+            // Parse time from HH:MM:SS format
+            const startTime = sessionResult.session_start_time ? sessionResult.session_start_time.slice(0, 5) : "";
+            const endTime = sessionResult.session_end_time ? sessionResult.session_end_time.slice(0, 5) : "";
+            
+            setSessionStartTime(startTime);
+            setSessionEndTime(endTime);
+            // Use signature_view_url (presigned S3 URL) for display
+            const signatureUrl = sessionResult.signature_view_url || sessionResult.signature_path || "";
+            console.log("📸 Setting signature URL:", signatureUrl);
+            setSignaturePath(signatureUrl);
+            setNotes(sessionResult.notes || "");
+            
+            // Set selected student
+            if (sessionResult.student && sessionResult.student.id) {
+              setSelectedStudents([sessionResult.student.id]);
+              setValue("student_id", sessionResult.student.id);
+            }
           }
+        } else {
+          // For create mode, fetch only instructors initially (no students)
+          const instructorsResponse = await fetchInstructorsOnly();
+          instructors = instructorsResponse.instructors;
+          students = []; // Start with empty students array
+          
+          // Transform instructors to add name field
+          const transformedInstructors = instructors.map(instructor => ({
+            ...instructor,
+            name: instructor.user ? `${instructor.user.first_name} ${instructor.user.last_name}` : instructor.email || 'Unknown'
+          }));
+          
+          setInstructors(transformedInstructors);
+          setStudents(students);
         }
+        
         setLoading(false);
       } catch (err) {
-        console.error(err.message);
+        console.error("Error fetching data:", err);
+        toast({
+          title: "Error",
+          description: "Failed to load session data.",
+          variant: "destructive",
+        });
+        setLoading(false);
       }
     };
 
     fetchData();
-  }, [id, reset, isEdit]);
+  }, [id, isEdit, toast]);
 
   const handleSignatureSave = (signature) => {
     setSignaturePath(signature);
@@ -204,51 +241,68 @@ const UpdateOneOnOneSession = () => {
     try {
       const sessionData = {
         session_date: format(selectedDate, "yyyy-MM-dd"),
-        instructor_id: selectedInstructor,
         student_id: selectedStudents[0], // Assuming single student selection
-        session_start_time: format(
-          parse(sessionStartTime, "HH:mm", new Date()),
-          "HH:mm"
-        ),
-        session_end_time: format(
-          parse(sessionEndTime, "HH:mm", new Date()),
-          "HH:mm"
-        ),
-        signature_path: signaturePath, // Adjust based on your requirements
+        session_start_time: `${sessionStartTime}:00`, // Backend expects HH:MM:SS
+        session_end_time: `${sessionEndTime}:00`, // Backend expects HH:MM:SS
+        notes: notes || "",
+        signature_path: signaturePath,
       };
-      console.log(sessionData);
+
+      // Add instructor_id for create operations only
+      if (!isEdit) {
+        sessionData.instructor_id = selectedInstructor;
+      }
+
+      console.log("Session Data:", sessionData);
 
       let response;
       if (isEdit) {
         response = await updateOneOnOneSession(id, sessionData);
         toast({
           title: "Success",
-          description: "Driving session updated successfully.",
+          description: "One-on-one session updated successfully.",
         });
       } else {
-        console.log("Session Data", sessionData);
         response = await createOneOnOneSession(sessionData);
         toast({
           title: "Success",
-          description: "Driving session created successfully.",
+          description: "One-on-one session created successfully.",
         });
       }
       navigate("/admin/one-on-one-sessions"); // Redirect on success
     } catch (error) {
-      console.error("Failed to create/update the 1 on 1 session", error);
-      if (error.response && error.response.status === 422) {
-        const errorMessagesArray = Object.values(
-          error.response.data.errors
-        ).flat();
-        setNewErrorMessages([...new Set(errorMessagesArray)]); // Remove duplicates
+      console.error("Failed to create/update one-on-one session", error);
+      
+      // Handle validation errors
+      if (error.response && error.response.data) {
+        const errorData = error.response.data;
+        const errorMessagesArray = [];
+        
+        // Handle different error response formats
+        if (errorData.errors) {
+          Object.values(errorData.errors).flat().forEach(msg => errorMessagesArray.push(msg));
+        } else if (typeof errorData === 'object') {
+          Object.entries(errorData).forEach(([field, messages]) => {
+            if (Array.isArray(messages)) {
+              messages.forEach(msg => errorMessagesArray.push(`${field}: ${msg}`));
+            } else {
+              errorMessagesArray.push(`${field}: ${messages}`);
+            }
+          });
+        }
+        
+        if (errorMessagesArray.length > 0) {
+          setNewErrorMessages([...new Set(errorMessagesArray)]); // Remove duplicates
+        }
       }
+      
       toast({
         title: "Error",
-        description: "Failed to create/update the 1 on 1 session.",
+        description: error.response?.data?.detail || error.message || "Failed to create/update one-on-one session.",
         variant: "destructive",
       });
     } finally {
-      setLoading(false); // Set loading to false when submission ends
+      setLoading(false);
     }
   };
 
@@ -261,18 +315,36 @@ const UpdateOneOnOneSession = () => {
     </div>
   ));
 
-  const handleInstructorChange = (instructorId) => {
-    console.log(instructorId);
+  const handleInstructorChange = async (instructorId) => {
     setSelectedInstructor(instructorId);
     setValue("instructor_id", instructorId);
     setOpenInstructor(false);
-    // Set students based on selected instructor
-    const selectedInstructorStudents = instructors.find(
-      (inst) => inst.id === instructorId
-    )?.students;
-    setStudents(selectedInstructorStudents || []);
-    setSelectedStudents([]); // Reset selected students
-    setValue("student_id", ""); // Reset student_id value
+    
+    // Clear existing students and selected student when instructor changes
+    setStudents([]);
+    setSelectedStudents([]);
+    setValue("student_id", "");
+    
+    // Fetch students for the selected instructor
+    try {
+      setLoading(true);
+      const prerequisites = await fetchPrerequisitesForInstructor(instructorId);
+      setStudents(prerequisites.students);
+      
+      toast({
+        title: "Students Loaded",
+        description: `Loaded ${prerequisites.students.length} students for this instructor.`,
+      });
+    } catch (error) {
+      console.error("Failed to fetch students for instructor", error);
+      toast({
+        title: "Error",
+        description: "Failed to load students for this instructor.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
   const handleSessionEndTimeChange = (e) => {
     console.log("Session end time", e.target.value);
@@ -289,7 +361,26 @@ const UpdateOneOnOneSession = () => {
   };
 
   const handleSessionStartTimeChange = (e) => {
-    setSessionStartTime(e.target.value);
+    const startTime = e.target.value;
+    setSessionStartTime(startTime);
+    
+    // Automatically set end time to 50 minutes after start time
+    if (startTime) {
+      try {
+        const [hours, minutes] = startTime.split(':').map(Number);
+        const startDate = new Date();
+        startDate.setHours(hours, minutes, 0, 0);
+        
+        // Add 50 minutes
+        const endDate = addMinutes(startDate, 50);
+        
+        // Format as HH:mm
+        const endTimeString = format(endDate, 'HH:mm');
+        setSessionEndTime(endTimeString);
+      } catch (error) {
+        console.error('Error calculating end time:', error);
+      }
+    }
   };
 
   const handleStudentChange = (studentId) => {
@@ -347,10 +438,10 @@ const UpdateOneOnOneSession = () => {
                   <div className="flex items-center justify-between">
                     <div className="grid gap-2">
                       <div>
-                        <CardTitle>Create 1 On 1 - Driving Session</CardTitle>
+                        <CardTitle>One-on-One Session</CardTitle>
                       </div>
                       <CardDescription className="hidden md:block">
-                        Manage your one on one sessions & their details
+                        Create or edit one-on-one driving sessions
                       </CardDescription>
                     </div>
 
@@ -459,13 +550,8 @@ const UpdateOneOnOneSession = () => {
                                     />
                                     <h4>
                                       {instructor.name}{" "}
-                                      <span className="text-black/40">
-                                        (
-                                        {
-                                          instructor.instructor_profile
-                                            ?.license_number
-                                        }
-                                        )
+                                      <span className="text-black/40 dark:text-gray-400">
+                                        ({instructor.license_number || 'No License'})
                                       </span>
                                     </h4>
                                   </CommandItem>
@@ -592,12 +678,37 @@ const UpdateOneOnOneSession = () => {
                       />
                     </div>
 
-                    <div className="col-span-2">
-                      <div className="flex flex-col justify-start items-start gap-1 col-span-2">
+                    {/* Notes Field */}
+                    <div className="col-span-6">
+                      <Label htmlFor="notes">Notes (Optional)</Label>
+                      <Textarea
+                        id="notes"
+                        placeholder="Add any notes about this session..."
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        className="min-h-[80px] dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="col-span-6">
+                      <div className="flex flex-col justify-start items-start gap-1">
                         <Label>Signature</Label>
+                        {console.log("🖼️ Rendering signature section, signaturePath:", signaturePath)}
                         {signaturePath && (
-                          <img src={signaturePath} alt="Signature" />
+                          <div className="p-4 bg-white dark:bg-gray-100 border border-border rounded-md">
+                            <img 
+                              src={signaturePath} 
+                              alt="Signature" 
+                              className="max-w-full h-auto"
+                              onError={(e) => {
+                                console.error("❌ Image failed to load:", signaturePath);
+                                console.error("Error event:", e);
+                              }}
+                              onLoad={() => console.log("✅ Image loaded successfully:", signaturePath)}
+                            />
+                          </div>
                         )}
+                        {!signaturePath && <p className="text-sm text-gray-500">No signature available</p>}
                         <div className="mt-4">
                           <SignatureComponent
                             onSave={handleSignatureSave}

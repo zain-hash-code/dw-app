@@ -35,9 +35,11 @@ import {
   fetchPrerequisites,
   fetchPrerequisitesForInstructor,
   fetchDrivingSessionForEdit,
+  fetchInstructorsOnly,
 } from "@/services/admin/drivingSessionService";
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
+import useSessionCountStore from "@/services/stores/sessionCountStore";
 import {
   Popover,
   PopoverContent,
@@ -163,10 +165,10 @@ const UpdateDrivingSession = () => {
             );
           }
         } else {
-          // For create mode, fetch all instructors and students
-          const prerequisites = await fetchPrerequisites();
-          instructors = prerequisites.instructors;
-          students = prerequisites.students;
+          // For create mode, fetch only instructors initially (no students)
+          const instructorsResponse = await fetchInstructorsOnly();
+          instructors = instructorsResponse.instructors;
+          students = []; // Start with empty students array
         }
         
         // Transform instructors to add name field
@@ -315,10 +317,53 @@ const UpdateDrivingSession = () => {
     </div>
   ));
 
-  const handleInstructorChange = (instructorId) => {
+  const handleInstructorChange = async (instructorId) => {
     setSelectedInstructor(instructorId);
     setValue("instructor_id", instructorId);
     setOpenInstructor(false);
+    
+    // Clear existing students and pairs when instructor changes
+    setStudents([]);
+    setSelectedStudents([]);
+    setPairs([]);
+    
+    // Fetch students for the selected instructor
+    try {
+      setLoading(true);
+      const prerequisites = await fetchPrerequisitesForInstructor(instructorId);
+      setStudents(prerequisites.students);
+      
+      // Calculate and store session counts in Zustand
+      const sessionCounts = new Map();
+      prerequisites.students.forEach(student => {
+        if (student.driving_sessions && Array.isArray(student.driving_sessions)) {
+          const sessionCount = student.driving_sessions.length;
+          sessionCounts.set(student.id, sessionCount);
+          console.log(`📊 Student ${student.first_name} ${student.last_name} (${student.id}): ${sessionCount} sessions`);
+        } else {
+          sessionCounts.set(student.id, 0);
+        }
+      });
+      
+      // Store in Zustand
+      const { setSessionCounts } = useSessionCountStore.getState();
+      setSessionCounts(sessionCounts);
+      console.log('📊 Session counts stored in Zustand:', sessionCounts);
+      
+      toast({
+        title: "Students Loaded",
+        description: `Loaded ${prerequisites.students.length} students for this instructor.`,
+      });
+    } catch (error) {
+      console.error("Failed to fetch students for instructor", error);
+      toast({
+        title: "Error",
+        description: "Failed to load students for this instructor.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDateChange = (date) => {
