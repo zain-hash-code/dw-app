@@ -150,7 +150,7 @@ function App() {
             />
 
             <Route
-              path="/admin/one-on-one-sessions/:id"
+              path="/admin/one-on-one-sessions/edit/:id"
               element={<AdminUpdateOneOnOneSession />}
             />
 
