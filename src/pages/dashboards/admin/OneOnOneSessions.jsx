@@ -216,6 +216,15 @@ export function OneOnOneSessions() {
       ),
     },
     {
+      accessorKey: "notes",
+      header: "Notes",
+      cell: ({ row }) => (
+        <div className="max-w-[200px] truncate dark:text-white" title={row.original.notes || ''}>
+          {row.original.notes || '-'}
+        </div>
+      ),
+    },
+    {
       id: "actions",
       accessorKey: "actions",
       header: "Actions",

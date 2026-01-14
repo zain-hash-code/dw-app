@@ -72,6 +72,7 @@ const UpdateDrivingSession = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedStudents, setSelectedStudents] = useState([]);
   const [sessionStartTime, setSessionStartTime] = useState(null);
+  const [loadingStudents, setLoadingStudents] = useState(false); // Separate loading state for students
 
   const [pairs, setPairs] = useState([]);
   const [openDriver, setOpenDriver] = useState([]);
@@ -163,9 +164,11 @@ const UpdateDrivingSession = () => {
                 observingTimeTo: pair.end_time,
               }))
             );
+            
+            setStudents(students);
           }
         } else {
-          // For create mode, fetch only instructors initially (no students)
+          // For create mode, fetch only instructors initially
           const instructorsResponse = await fetchInstructorsOnly();
           instructors = instructorsResponse.instructors;
           students = []; // Start with empty students array
@@ -178,7 +181,9 @@ const UpdateDrivingSession = () => {
         }));
         
         setInstructors(transformedInstructors);
-        setStudents(students);
+        if (isEdit) {
+          setStudents(students);
+        }
 
         setLoading(false);
       } catch (err) {
@@ -322,14 +327,13 @@ const UpdateDrivingSession = () => {
     setValue("instructor_id", instructorId);
     setOpenInstructor(false);
     
-    // Clear existing students and pairs when instructor changes
-    setStudents([]);
+    // Clear existing selections and pairs when instructor changes
     setSelectedStudents([]);
     setPairs([]);
     
-    // Fetch students for the selected instructor
+    // Fetch students for the selected instructor without showing full page loading
     try {
-      setLoading(true);
+      setLoadingStudents(true);
       const prerequisites = await fetchPrerequisitesForInstructor(instructorId);
       setStudents(prerequisites.students);
       
@@ -362,7 +366,7 @@ const UpdateDrivingSession = () => {
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      setLoadingStudents(false);
     }
   };
 
@@ -889,17 +893,28 @@ const UpdateDrivingSession = () => {
                         <CardTitle>Students</CardTitle>
                       </div>
                       <CardDescription>
-                        Pick the students for the driving session.
+                        {loadingStudents 
+                          ? "Loading students..." 
+                          : selectedInstructor 
+                            ? "Pick the students for the driving session." 
+                            : "Select an instructor first to load students."}
                       </CardDescription>
                     </div>
                   </div>
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 max-w-full overflow-hidden">
-                    {renderSelectedAvatars()}
-                    <StudentPicker
-                      students={students}
-                      selectedStudents={selectedStudents}
-                      setSelectedStudents={setSelectedStudents}
-                    />
+                    {loadingStudents ? (
+                      <Spinner className="h-6 w-6" />
+                    ) : (
+                      <>
+                        {renderSelectedAvatars()}
+                        <StudentPicker
+                          students={students}
+                          selectedStudents={selectedStudents}
+                          setSelectedStudents={setSelectedStudents}
+                          disabled={!selectedInstructor || loadingStudents}
+                        />
+                      </>
+                    )}
                   </div>
                 </CardHeader>
               </Card>

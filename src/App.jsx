@@ -99,6 +99,10 @@ function App() {
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route
+              path="/admin/pending-students"
+              element={<AdminPendingStudents />}
+            />
+            <Route
               path="/admin/students/create"
               element={<AdminUpdateStudents />}
             />

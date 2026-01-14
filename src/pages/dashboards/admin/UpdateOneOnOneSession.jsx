@@ -74,6 +74,7 @@ const UpdateOneOnOneSession = () => {
   const [sessionStartTime, setSessionStartTime] = useState(null);
   const [newErrorMessages, setNewErrorMessages] = useState([]);
   const [sessionEndTime, setSessionEndTime] = useState(null);
+  const [loadingStudents, setLoadingStudents] = useState(false); // Separate loading state for students
   const [pairs, setPairs] = useState([]);
   const [openDriver, setOpenDriver] = useState([]);
   const [openObserver, setOpenObserver] = useState([]);
@@ -321,13 +322,12 @@ const UpdateOneOnOneSession = () => {
     setOpenInstructor(false);
     
     // Clear existing students and selected student when instructor changes
-    setStudents([]);
     setSelectedStudents([]);
     setValue("student_id", "");
     
-    // Fetch students for the selected instructor
+    // Fetch students for the selected instructor without showing full page loading
     try {
-      setLoading(true);
+      setLoadingStudents(true);
       const prerequisites = await fetchPrerequisitesForInstructor(instructorId);
       setStudents(prerequisites.students);
       
@@ -343,7 +343,7 @@ const UpdateOneOnOneSession = () => {
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      setLoadingStudents(false);
     }
   };
   const handleSessionEndTimeChange = (e) => {
@@ -585,79 +585,90 @@ const UpdateOneOnOneSession = () => {
 
                     {/* Students Picker */}
                     <div className="col-span-3">
-                      <Label htmlFor="student_id">Students</Label>
-                      <Popover
-                        open={openStudent}
-                        onOpenChange={setOpenStudent}
-                        className="w-full"
-                      >
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            role="combobox"
-                            aria-expanded={openStudent}
-                            className="w-full justify-between"
-                          >
-                            {selectedStudents.length > 0
-                              ? students.find(
-                                  (student) =>
-                                    student.id === selectedStudents[0]
-                                )?.first_name +
-                                " " +
-                                students.find(
-                                  (student) =>
-                                    student.id === selectedStudents[0]
-                                )?.last_name
-                              : "Select Student"}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          side="bottom"
-                          align="left"
-                          className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                      <Label htmlFor="student_id">
+                        {loadingStudents ? "Loading students..." : "Students"}
+                      </Label>
+                      {loadingStudents ? (
+                        <div className="flex items-center justify-center h-10 border rounded-md">
+                          <Spinner className="h-5 w-5" />
+                        </div>
+                      ) : (
+                        <Popover
+                          open={openStudent}
+                          onOpenChange={setOpenStudent}
+                          className="w-full"
                         >
-                          <Command>
-                            <CommandInput placeholder="Search students..." />
-                            <CommandEmpty>No students found.</CommandEmpty>
-                            <CommandGroup>
-                              <CommandList>
-                                {students !== undefined &&
-                                  students.map((student) => (
-                                    <CommandItem
-                                      key={student.id}
-                                      value={student.id}
-                                      onSelect={() => {
-                                        setSelectedStudents([student.id]);
-                                        setValue("student_id", student.id);
-                                        setOpenStudent(false);
-                                      }}
-                                    >
-                                      <Check
-                                        className={cn(
-                                          "mr-2 h-4 w-4",
-                                          selectedStudents.includes(student.id)
-                                            ? "opacity-100"
-                                            : "opacity-0"
-                                        )}
-                                      />
-                                      <h4>
-                                        {student.first_name +
-                                          " " +
-                                          student.last_name +
-                                          (student.learner_permit_number
-                                            ? " - (" +
-                                              student.learner_permit_number +
-                                              ")"
-                                            : "")}
-                                      </h4>
-                                    </CommandItem>
-                                  ))}
-                              </CommandList>
-                            </CommandGroup>
-                          </Command>
-                        </PopoverContent>
-                      </Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="outline"
+                              role="combobox"
+                              aria-expanded={openStudent}
+                              className="w-full justify-between"
+                              disabled={!selectedInstructor || loadingStudents}
+                            >
+                              {selectedStudents.length > 0
+                                ? students.find(
+                                    (student) =>
+                                      student.id === selectedStudents[0]
+                                  )?.first_name +
+                                  " " +
+                                  students.find(
+                                    (student) =>
+                                      student.id === selectedStudents[0]
+                                  )?.last_name
+                                : selectedInstructor 
+                                  ? "Select Student" 
+                                  : "Select instructor first"}
+                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            side="bottom"
+                            align="left"
+                            className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0"
+                          >
+                            <Command>
+                              <CommandInput placeholder="Search students..." />
+                              <CommandEmpty>No students found.</CommandEmpty>
+                              <CommandGroup>
+                                <CommandList>
+                                  {students !== undefined &&
+                                    students.map((student) => (
+                                      <CommandItem
+                                        key={student.id}
+                                        value={student.id}
+                                        onSelect={() => {
+                                          setSelectedStudents([student.id]);
+                                          setValue("student_id", student.id);
+                                          setOpenStudent(false);
+                                        }}
+                                      >
+                                        <Check
+                                          className={cn(
+                                            "mr-2 h-4 w-4",
+                                            selectedStudents.includes(student.id)
+                                              ? "opacity-100"
+                                              : "opacity-0"
+                                          )}
+                                        />
+                                        <h4>
+                                          {student.first_name +
+                                            " " +
+                                            student.last_name +
+                                            (student.learner_permit_number
+                                              ? " - (" +
+                                                student.learner_permit_number +
+                                                ")"
+                                              : "")}
+                                        </h4>
+                                      </CommandItem>
+                                    ))}
+                                </CommandList>
+                              </CommandGroup>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                      )}
                       <input
                         type="hidden"
                         {...register("student_id")}

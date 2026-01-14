@@ -27,28 +27,45 @@ export function PackageModal({
   currentPackage,
   refreshPackages,
 }) {
-  console.log(currentPackage);
+  console.log("📦 Current package:", currentPackage);
   const [packageData, setPackageData] = useState({
     name: "",
     price: "",
-    status: 1,
-    type: 1, // Default to the first package type
+    type: "TeenBTW",
   });
   const { toast } = useToast();
 
+  // Package types from Django backend
   const packageTypes = [
-    { label: "Behind the Wheel", value: 1 },
-    { label: "One on One", value: 2 },
-    { label: "Online Driver's Ed", value: 3 },
-    { label: "Re-exam (Permit)", value: 4 },
-    { label: "Re-exam (Road Test)", value: 5 },
+    { label: "Teens Behind The Wheel (License Program)", value: "TeenBTW" },
+    { label: "Adults Behind The Wheel (License Program)", value: "AdultBTW" },
+    { label: "One on One Driving Packages (for Learners)", value: "OneOnOne" },
+    { label: "Online Driver's Ed", value: "OnlineDriversEd" },
+    { label: "Waiver (Get your License)", value: "Waiver" },
+    {
+      label: "Re-Examination Courses (Failed 3 times in DMV)",
+      value: "ReExamCourse",
+    },
+    { label: "DMV Road Test (Rent our car)", value: "DMVRoadTest" },
+    {
+      label: "Driver Improvement Clinic Online Course",
+      value: "DriverImprovement",
+    },
+    {
+      label: "Re-Examination for Road Test (3X failed DMV road test)",
+      value: "ReExamRoadTest",
+    },
   ];
 
   useEffect(() => {
     if (currentPackage) {
-      setPackageData(currentPackage);
+      setPackageData({
+        name: currentPackage.name || "",
+        price: currentPackage.price || "",
+        type: currentPackage.type || "TeenBTW",
+      });
     } else {
-      setPackageData({ name: "", price: "", status: 1, type: 1 });
+      setPackageData({ name: "", price: "", type: "TeenBTW" });
     }
   }, [currentPackage]);
 
@@ -58,13 +75,23 @@ export function PackageModal({
   };
 
   const handleTypeChange = (value) => {
-    setPackageData((prev) => ({ ...prev, type: parseInt(value) }));
+    setPackageData((prev) => ({ ...prev, type: value }));
   };
 
   const handleSavePackage = async () => {
     try {
-      if (packageData.id) {
-        await updatePackage(packageData.id, packageData);
+      // Validate required fields
+      if (!packageData.name || !packageData.price || !packageData.type) {
+        toast({
+          title: "Validation Error",
+          description: "Please fill in all required fields.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (currentPackage?.id) {
+        await updatePackage(currentPackage.id, packageData);
         toast({
           title: "Package updated successfully",
           description: "Package details have been updated.",
@@ -82,8 +109,11 @@ export function PackageModal({
       console.error("Failed to save package", error);
       toast({
         title: "Failed to save package",
-        description: "There was an error saving the package.",
-        status: "error",
+        description:
+          error.response?.data?.detail ||
+          error.message ||
+          "There was an error saving the package.",
+        variant: "destructive",
       });
     }
   };
@@ -98,10 +128,10 @@ export function PackageModal({
       >
         <DialogHeader>
           <DialogTitle>
-            {packageData.id ? "Edit Package" : "Create Package"}
+            {currentPackage?.id ? "Edit Package" : "Create Package"}
           </DialogTitle>
           <DialogDescription>
-            {packageData.id
+            {currentPackage?.id
               ? "Update the package details below."
               : "Fill in the details for the new package."}
           </DialogDescription>
@@ -116,25 +146,29 @@ export function PackageModal({
               onChange={handleInputChange}
               className="col-span-3"
               placeholder="Package Name"
+              required
             />
           </div>
           <div className="w-full">
-            <Label htmlFor="price">Package Price</Label>
+            <Label htmlFor="price">Package Price ($)</Label>
             <Input
               id="price"
               name="price"
               type="number"
+              step="0.01"
+              min="0"
               value={packageData.price}
               onChange={handleInputChange}
               className="col-span-3"
-              placeholder="Package Price"
+              placeholder="0.00"
+              required
             />
           </div>
           <div className="w-full">
             <Label htmlFor="type">Package Type</Label>
             <Select
               className="w-full"
-              value={String(packageData.type)}
+              value={packageData.type}
               onValueChange={handleTypeChange}
             >
               <SelectTrigger className="w-full">
@@ -143,7 +177,7 @@ export function PackageModal({
               <SelectContent>
                 <SelectGroup>
                   {packageTypes.map((type) => (
-                    <SelectItem key={type.value} value={String(type.value)}>
+                    <SelectItem key={type.value} value={type.value}>
                       {type.label}
                     </SelectItem>
                   ))}
@@ -153,8 +187,11 @@ export function PackageModal({
           </div>
         </div>
         <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
           <Button onClick={handleSavePackage}>
-            {packageData.id ? "Save changes" : "Create Package"}
+            {currentPackage?.id ? "Save changes" : "Create Package"}
           </Button>
         </DialogFooter>
       </DialogContent>

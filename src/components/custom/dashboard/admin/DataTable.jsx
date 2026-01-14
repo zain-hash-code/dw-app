@@ -62,7 +62,7 @@ const SkeletonDemo = ({ columnsCount, rowsCount }) => {
                       <Skeleton className="h-3 w-20" />
                       <Skeleton className="h-4 w-full" />
                     </div>
-                  )
+                  ),
                 )}
                 <Separator className="my-3" />
                 <div className="flex gap-2 flex-wrap">
@@ -159,10 +159,12 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
   const renderMobileCard = (row, index) => {
     const cells = row.getVisibleCells();
     const actionCell = cells.find(
-      (cell) => cell.column.columnDef.header === "Actions"
+      (cell) => cell.column.columnDef.header === "Actions",
     );
     const dataCells = cells.filter(
-      (cell) => cell.column.columnDef.header !== "Actions"
+      (cell) =>
+        cell.column.columnDef.header !== "Actions" &&
+        !cell.column.columnDef.meta?.hideOnMobile, // Filter out columns with hideOnMobile meta
     );
 
     return (
@@ -177,7 +179,7 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
               const header = cell.column.columnDef.header;
               const content = flexRender(
                 cell.column.columnDef.cell,
-                cell.getContext()
+                cell.getContext(),
               );
 
               // Skip empty or N/A values for cleaner display
@@ -240,9 +242,10 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
                           ${
                             header.column.columnDef.header === "Actions"
                               ? "w-[1%] text-right px-4 py-3"
-                              : header.column.columnDef.header === "Session Date"
-                              ? "text-left px-2 py-3"
-                              : `px-4 py-3 ${getHeaderAlignment(header.column.columnDef)}`
+                              : header.column.columnDef.header ===
+                                  "Session Date"
+                                ? "text-left px-2 py-3"
+                                : `px-4 py-3 ${getHeaderAlignment(header.column.columnDef)}`
                           }
                         `}
                       >
@@ -250,7 +253,7 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
                           ? null
                           : flexRender(
                               header.column.columnDef.header,
-                              header.getContext()
+                              header.getContext(),
                             )}
                       </TableHead>
                     ))}
@@ -273,9 +276,10 @@ const DataTable = ({ link, columns, data, loading, pageCount = 10 }) => {
                             ${
                               cell.column.columnDef.header === "Actions"
                                 ? "w-[1%] px-4 py-4"
-                                : cell.column.columnDef.header === "Session Date"
-                                ? "px-2 py-4"
-                                : "px-4 py-4"
+                                : cell.column.columnDef.header ===
+                                    "Session Date"
+                                  ? "px-2 py-4"
+                                  : "px-4 py-4"
                             }
                           `}
                         >
@@ -345,7 +349,7 @@ const getHeaderAlignment = (columnDef) => {
   if (columnDef.meta?.align) {
     return `text-${columnDef.meta.align}`;
   }
-  
+
   const header = columnDef.header.toLowerCase();
   if (
     typeof columnDef.cell === "number" ||
