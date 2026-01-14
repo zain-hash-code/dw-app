@@ -58,6 +58,25 @@ export function enableInstructor(instructorId) {
 }
 
 /**
+ * Deactivate an instructor
+ * @param {string} instructorId - Instructor ID
+ * @returns {Promise} - Promise with deactivation result
+ */
+export function disableInstructor(instructorId) {
+  console.log('⛔ Deactivating instructor:', instructorId);
+  return axios
+    .put(`/admin/instructors/${instructorId}/deactivate`)
+    .then((response) => {
+      console.log('✅ Instructor deactivated');
+      return response.data;
+    })
+    .catch((error) => {
+      console.error('❌ Error deactivating instructor:', error);
+      throw error;
+    });
+}
+
+/**
  * Create a new instructor
  * @param {Object} instructorData - Instructor data
  * @returns {Promise} - Promise with created instructor

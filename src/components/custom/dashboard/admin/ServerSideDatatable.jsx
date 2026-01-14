@@ -62,7 +62,7 @@ const SkeletonDemo = ({ columnsCount, rowsCount }) => {
                     <Skeleton className="h-3 w-20" />
                     <Skeleton className="h-4 w-full" />
                   </div>
-                )
+                ),
               )}
               <Separator className="my-3" />
               <div className="flex gap-2">
@@ -160,10 +160,10 @@ const ServerSideDataTable = ({
   const renderMobileCard = (row) => {
     const cells = row.getVisibleCells();
     const actionCell = cells.find(
-      (cell) => cell.column.columnDef.header === "Actions"
+      (cell) => cell.column.columnDef.header === "Actions",
     );
     const dataCells = cells.filter(
-      (cell) => cell.column.columnDef.header !== "Actions"
+      (cell) => cell.column.columnDef.header !== "Actions",
     );
 
     return (
@@ -178,7 +178,7 @@ const ServerSideDataTable = ({
               const header = cell.column.columnDef.header;
               const content = flexRender(
                 cell.column.columnDef.cell,
-                cell.getContext()
+                cell.getContext(),
               );
 
               if (!content || content === "N/A" || content === "") return null;
@@ -247,7 +247,7 @@ const ServerSideDataTable = ({
                             ? null
                             : flexRender(
                                 header.column.columnDef.header,
-                                header.getContext()
+                                header.getContext(),
                               )}
                         </TableHead>
                       ))}
@@ -344,6 +344,11 @@ const ServerSideDataTable = ({
 
 // Helper function to determine header alignment
 const getHeaderAlignment = (columnDef) => {
+  // Check if meta.align is explicitly set
+  if (columnDef.meta?.align) {
+    return `text-${columnDef.meta.align}`;
+  }
+
   const header = columnDef.header.toLowerCase();
   if (
     typeof columnDef.cell === "number" ||

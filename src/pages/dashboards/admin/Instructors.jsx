@@ -8,6 +8,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import Topbar from "@/components/custom/admin/Topbar";
 import Sidebar from "@/components/custom/admin/Sidebar";
 import DataTable from "@/components/custom/dashboard/admin/DataTable";
@@ -26,6 +36,7 @@ import {
   fetchInstructors,
   deleteInstructor,
   enableInstructor,
+  disableInstructor,
 } from "@/services/admin/instructorService";
 import { Button } from "@/components/ui/button";
 
@@ -34,23 +45,29 @@ export function Instructors() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [selectedInstructor, setSelectedInstructor] = useState(null);
+  const [statusAction, setStatusAction] = useState(null); // 'activate' or 'deactivate'
 
   useEffect(() => {
     const getInstructors = async () => {
       try {
         setLoading(true);
-        const result = await fetchInstructors({ ordering: '-created' });
-        console.log('📋 Instructors API response:', result);
+        const result = await fetchInstructors({ ordering: "-created" });
+        console.log("📋 Instructors API response:", result);
 
         // Django API returns paginated response with results array
         const instructors = result.results || result;
-        
+
         const instructorsData = instructors.map((item) => ({
           id: item.id,
-          name: `${item.user?.first_name || ''} ${item.user?.last_name || ''}`.trim() || 'N/A',
-          email: item.user?.email || 'N/A',
-          status: item.status || 'Active',
-          is_active: item.user?.is_active !== undefined ? item.user.is_active : true,
+          name:
+            `${item.user?.first_name || ""} ${item.user?.last_name || ""}`.trim() ||
+            "N/A",
+          email: item.user?.email || "N/A",
+          status: item.status || "Active",
+          is_active:
+            item.user?.is_active !== undefined ? item.user.is_active : true,
           phone_number: item.phone || item.user?.phone || "N/A",
           plate_number: item.plate_number || "N/A",
           license_number: item.license_number || "N/A",
@@ -61,7 +78,7 @@ export function Instructors() {
         }));
         setData(instructorsData);
 
-        console.log('✅ Processed instructors data:', instructorsData);
+        console.log("✅ Processed instructors data:", instructorsData);
         setLoading(false);
       } catch (error) {
         console.error("❌ Failed to fetch instructors", error);
@@ -86,14 +103,17 @@ export function Instructors() {
           description: "The instructor has been removed from the system.",
         });
         // Refresh the list
-        const result = await fetchInstructors({ ordering: '-created' });
+        const result = await fetchInstructors({ ordering: "-created" });
         const instructors = result.results || result;
         const instructorsData = instructors.map((item) => ({
           id: item.id,
-          name: `${item.user?.first_name || ''} ${item.user?.last_name || ''}`.trim() || 'N/A',
-          email: item.user?.email || 'N/A',
-          status: item.status || 'Active',
-          is_active: item.user?.is_active !== undefined ? item.user.is_active : true,
+          name:
+            `${item.user?.first_name || ""} ${item.user?.last_name || ""}`.trim() ||
+            "N/A",
+          email: item.user?.email || "N/A",
+          status: item.status || "Active",
+          is_active:
+            item.user?.is_active !== undefined ? item.user.is_active : true,
           phone_number: item.phone || item.user?.phone || "N/A",
           plate_number: item.plate_number || "N/A",
           license_number: item.license_number || "N/A",
@@ -105,10 +125,11 @@ export function Instructors() {
         setData(instructorsData);
       } catch (error) {
         console.error("Failed to delete instructor", error);
-        const errorMessage = error.response?.data?.error || 
-                            error.response?.data?.detail || 
-                            error.message || 
-                            "Failed to delete instructor";
+        const errorMessage =
+          error.response?.data?.error ||
+          error.response?.data?.detail ||
+          error.message ||
+          "Failed to delete instructor";
         toast({
           title: "Error",
           description: errorMessage,
@@ -119,39 +140,68 @@ export function Instructors() {
   };
 
   const handleEnable = async (instructorId) => {
-    if (window.confirm("Are you sure you want to activate this instructor?")) {
-      try {
-        await enableInstructor(instructorId);
+    setSelectedInstructor(instructorId);
+    setStatusAction("activate");
+    setStatusModalOpen(true);
+  };
+
+  const handleDisable = async (instructorId) => {
+    setSelectedInstructor(instructorId);
+    setStatusAction("deactivate");
+    setStatusModalOpen(true);
+  };
+
+  const confirmStatusChange = async () => {
+    try {
+      if (statusAction === "activate") {
+        await enableInstructor(selectedInstructor);
         toast({
           title: "Instructor activated successfully",
           description: "The instructor has been activated.",
         });
-        // Refresh the list
-        const result = await fetchInstructors({ ordering: '-created' });
-        const instructors = result.results || result;
-        const instructorsData = instructors.map((item) => ({
-          id: item.id,
-          name: `${item.user?.first_name || ''} ${item.user?.last_name || ''}`.trim() || 'N/A',
-          email: item.user?.email || 'N/A',
-          status: item.status || 'Active',
-          is_active: item.user?.is_active !== undefined ? item.user.is_active : true,
-          phone_number: item.phone || item.user?.phone || "N/A",
-          plate_number: item.plate_number || "N/A",
-          license_number: item.license_number || "N/A",
-          hourly_rate: item.hourly_rate || "0.00",
-          payment_percentage: item.payment_percentage || "0.00",
-          payment_type: item.payment_type || "N/A",
-          user: item.user,
-        }));
-        setData(instructorsData);
-      } catch (error) {
-        console.error("Failed to activate instructor", error);
+      } else {
+        await disableInstructor(selectedInstructor);
         toast({
-          title: "Error",
-          description: error.response?.data?.detail || error.message || "Failed to activate instructor",
-          variant: "destructive",
+          title: "Instructor deactivated successfully",
+          description: "The instructor has been deactivated.",
         });
       }
+
+      // Refresh the list
+      const result = await fetchInstructors({ ordering: "-created" });
+      const instructors = result.results || result;
+      const instructorsData = instructors.map((item) => ({
+        id: item.id,
+        name:
+          `${item.user?.first_name || ""} ${item.user?.last_name || ""}`.trim() ||
+          "N/A",
+        email: item.user?.email || "N/A",
+        status: item.status || "Active",
+        is_active:
+          item.user?.is_active !== undefined ? item.user.is_active : true,
+        phone_number: item.phone || item.user?.phone || "N/A",
+        plate_number: item.plate_number || "N/A",
+        license_number: item.license_number || "N/A",
+        hourly_rate: item.hourly_rate || "0.00",
+        payment_percentage: item.payment_percentage || "0.00",
+        payment_type: item.payment_type || "N/A",
+        user: item.user,
+      }));
+      setData(instructorsData);
+    } catch (error) {
+      console.error(`Failed to ${statusAction} instructor`, error);
+      toast({
+        title: "Error",
+        description:
+          error.response?.data?.detail ||
+          error.message ||
+          `Failed to ${statusAction} instructor`,
+        variant: "destructive",
+      });
+    } finally {
+      setStatusModalOpen(false);
+      setSelectedInstructor(null);
+      setStatusAction(null);
     }
   };
 
@@ -186,26 +236,43 @@ export function Instructors() {
       cell: ({ row }) => {
         const status = row.original.status;
         const isActive = row.original.is_active;
-        
+        const instructorId = row.original.id;
+
         // Determine display status
-        let displayStatus = 'Unknown';
-        let variant = 'secondary';
-        
-        if (status === 'Active' && isActive) {
-          displayStatus = 'Active';
-          variant = 'default';
-        } else if (status === 'Inactive' || !isActive) {
-          displayStatus = 'Inactive';
-          variant = 'secondary';
-        } else if (status === 'Suspended') {
-          displayStatus = 'Suspended';
-          variant = 'destructive';
+        let displayStatus = "Unknown";
+        let variant = "secondary";
+
+        if (status === "Active" && isActive) {
+          displayStatus = "Active";
+          variant = "default";
+        } else if (
+          status === "Inactive" ||
+          status === "Disabled" ||
+          !isActive
+        ) {
+          displayStatus = "Inactive";
+          variant = "secondary";
+        } else if (status === "Suspended") {
+          displayStatus = "Suspended";
+          variant = "destructive";
         }
-        
+
+        const handleStatusClick = () => {
+          if (displayStatus === "Active") {
+            handleDisable(instructorId);
+          } else {
+            handleEnable(instructorId);
+          }
+        };
+
         return (
-          <div className="flex space-x-2">
-            <Badge variant={variant}>{displayStatus}</Badge>
-          </div>
+          <Badge
+            variant={variant}
+            className="cursor-pointer hover:opacity-80 transition-opacity"
+            onClick={handleStatusClick}
+          >
+            {displayStatus}
+          </Badge>
         );
       },
     },
@@ -226,20 +293,15 @@ export function Instructors() {
 
         return (
           <div className="flex space-x-2 lg:flex-nowrap flex-wrap">
-            <Button size="sm" onClick={handleView}>View</Button>
+            <Button size="sm" onClick={handleView}>
+              View
+            </Button>
             <Button size="sm" variant="outline" onClick={handleEdit}>
               Edit
             </Button>
-            {(!isActive || status === 'Inactive') && (
-              <Button size="sm" className="bg-emerald-500" onClick={handleEnableClick}>
-                Enable
-              </Button>
-            )}
-            {isActive && status === 'Active' && (
-              <Button size="sm" variant="destructive" onClick={handleDeleteClick}>
-                Delete
-              </Button>
-            )}
+            <Button size="sm" variant="destructive" onClick={handleDeleteClick}>
+              Delete
+            </Button>
           </div>
         );
       },
@@ -282,6 +344,30 @@ export function Instructors() {
           </div>
         </main>
       </div>
+
+      {/* Status Change Confirmation Modal */}
+      <AlertDialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {statusAction === "activate"
+                ? "Activate Instructor"
+                : "Deactivate Instructor"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {statusAction === "activate"
+                ? "Are you sure you want to activate this instructor? They will be able to access the system and manage students."
+                : "Are you sure you want to deactivate this instructor? They will no longer be able to access the system."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmStatusChange}>
+              {statusAction === "activate" ? "Activate" : "Deactivate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

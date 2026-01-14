@@ -34,32 +34,28 @@ export function Packages() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPackage, setCurrentPackage] = useState(null);
 
-  const packageTypeMapping = {
-    1: "Behind the Wheel",
-    2: "One on One",
-    3: "Online Driver's Ed",
-    4: "Re-exam (Permit)",
-    5: "Re-exam (Road Test)",
-  };
-
   useEffect(() => {
     const getPackages = async () => {
       try {
         setLoading(true);
         const result = await fetchPackages();
+        console.log("📦 Packages fetched:", result);
+        // Django API returns array directly (not paginated for packages)
         setData(result);
         setLoading(false);
       } catch (error) {
         console.error("Failed to fetch packages", error);
         toast({
           title: "Failed to fetch packages",
-          status: "error",
+          description: error.response?.data?.detail || error.message,
+          variant: "destructive",
         });
+        setLoading(false);
       }
     };
 
     getPackages();
-  }, []);
+  }, [toast]);
 
   const handleDelete = async (packageId) => {
     if (window.confirm("Are you sure you want to delete this package?")) {
@@ -68,27 +64,30 @@ export function Packages() {
         toast({
           title: "Package deleted successfully",
           description: "Package has been deleted.",
-          variant: "success",
         });
         refreshPackages();
       } catch (error) {
         console.error("Failed to delete package", error);
         toast({
           title: "Failed to delete package",
-          description: "There was an error deleting the package.",
-          status: "error",
+          description: error.response?.data?.detail || error.message,
+          variant: "destructive",
         });
       }
     }
   };
 
   const refreshPackages = async () => {
-    const result = await fetchPackages();
-    setData(result);
+    try {
+      const result = await fetchPackages();
+      setData(result);
+    } catch (error) {
+      console.error("Failed to refresh packages", error);
+    }
   };
 
   const openCreateModal = () => {
-    setCurrentPackage({ name: "", price: "", status: 1, type: 1 });
+    setCurrentPackage({ name: "", price: "", type: "TeenBTW" });
     setIsModalOpen(true);
   };
 
@@ -105,13 +104,16 @@ export function Packages() {
     {
       accessorKey: "price",
       header: "Price",
+      cell: ({ row }) => {
+        return `$${parseFloat(row.original.price).toFixed(2)}`;
+      },
     },
     {
-      accessorKey: "type",
+      accessorKey: "type_display",
       header: "Type",
-      cell: ({ getValue }) => {
-        const type = getValue();
-        return packageTypeMapping[type] || "Unknown";
+      meta: { hideOnMobile: true }, // Hide on mobile
+      cell: ({ row }) => {
+        return row.original.type_display || row.original.type;
       },
     },
     {
@@ -120,14 +122,16 @@ export function Packages() {
       header: "Actions",
       cell: ({ row }) => {
         return (
-          <div className="flex space-x-2">
+          <div className="flex space-x-2 lg:flex-nowrap flex-wrap">
             <Button
+              size="sm"
               variant="outline"
               onClick={() => openEditModal(row.original)}
             >
               Edit
             </Button>
             <Button
+              size="sm"
               variant="destructive"
               onClick={() => handleDelete(row.original.id)}
             >
@@ -150,7 +154,7 @@ export function Packages() {
               <CardHeader className="flex flex-row items-center">
                 <div className="grid gap-2">
                   <CardTitle>Packages</CardTitle>
-                  <CardDescription>
+                  <CardDescription className="hidden md:block">
                     Manage packages & their details
                   </CardDescription>
                 </div>
@@ -160,7 +164,8 @@ export function Packages() {
                   onClick={openCreateModal}
                 >
                   <BadgePlus className="h-4 w-4 mr-1" />
-                  Create Package
+                  <span className="hidden sm:inline">Create Package</span>
+                  <span className="sm:hidden">Create</span>
                 </Button>
               </CardHeader>
               <CardContent>

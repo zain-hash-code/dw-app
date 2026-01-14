@@ -106,7 +106,7 @@ export function Students() {
         date_of_birth: item.date_of_birth
           ? format(new Date(item.date_of_birth), "yyyy-dd-MM")
           : "N/A",
-        payment_method: item.payment_method,
+        payment_methods: item.payment_methods || [], // Backend returns array
         guardian_name: item.guardian_name,
         learner_permit_number: item.learner_permit_number,
         certificate_date: item.certificate_date || "N/A",
@@ -149,7 +149,7 @@ export function Students() {
     };
 
     Object.keys(filterParams).forEach(
-      (key) => filterParams[key] === undefined && delete filterParams[key]
+      (key) => filterParams[key] === undefined && delete filterParams[key],
     );
 
     getStudents(filterParams);
@@ -178,11 +178,11 @@ export function Students() {
   const handleGeneratePDFReport = async (
     studentId,
     ratingScore,
-    shouldEmailStudent
+    shouldEmailStudent,
   ) => {
     if (
       window.confirm(
-        "Are you sure you want to generate report for this student?"
+        "Are you sure you want to generate report for this student?",
       )
     ) {
       try {
@@ -190,7 +190,7 @@ export function Students() {
         const response = await generatePDFReport(
           studentId,
           ratingScore,
-          shouldEmailStudent
+          shouldEmailStudent,
         );
         toast({
           title: "PDF generated successfully",
@@ -222,14 +222,14 @@ export function Students() {
           studentId,
           null,
           null,
-          shouldEmailStudent
+          shouldEmailStudent,
         );
       } else if (fromDate !== "" && toDate !== "" && reportOption === "range") {
         response = await generateOneOnOneReport(
           studentId,
           fromDate,
           toDate,
-          shouldEmailStudent
+          shouldEmailStudent,
         );
       } else {
         toast({
@@ -286,7 +286,7 @@ export function Students() {
         });
         // Optimistically update UI without full reload
         setData((prevData) =>
-          prevData.filter((student) => student.id !== studentId)
+          prevData.filter((student) => student.id !== studentId),
         );
         // You might want to re-fetch to ensure pagination is correct if items per page changes
         getStudents({ page: currentPage, per_page: pageSize, search });
@@ -357,16 +357,30 @@ export function Students() {
   const handleSignContract = async (studentId, email) => {
     try {
       setSigningContractId(studentId);
-      const response = await signContract(studentId);
-      setContractUrl(response.embed_src);
+      const response = await signContract(studentId, email);
+      console.log("Contract signing response:", response);
+      // Backend returns signing_url from DocuSeal
+      const signingUrl = response.signing_url || response.embed_src;
+      setContractUrl(signingUrl);
       setIsContractModalOpen(true);
       setSelectedStudent({ id: studentId, email: email });
-      window.open(response.embed_src, "_blank");
+      // Open in new tab if signing URL is available
+      if (signingUrl) {
+        window.open(signingUrl, "_blank");
+      }
+      toast({
+        title: "Contract sent successfully",
+        description:
+          "Contract has been sent via DocuSeal. The signer will receive an email.",
+      });
     } catch (error) {
       console.error("Failed to sign contract", error);
       toast({
         title: "Error",
-        description: "Failed to sign contract. Please try again.",
+        description:
+          error.response?.data?.error ||
+          error.message ||
+          "Failed to sign contract. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -397,7 +411,7 @@ export function Students() {
       await sendContractEmail(
         selectedStudent.id,
         selectedStudent.email,
-        contractUrl
+        contractUrl,
       );
       toast({
         title: "Email sent successfully",
@@ -439,10 +453,6 @@ export function Students() {
 
   const columns = [
     {
-      accessorKey: "id",
-      header: "ID",
-    },
-    {
       accessorKey: "first_name",
       header: "First Name",
     },
@@ -453,26 +463,30 @@ export function Students() {
     {
       accessorKey: "email",
       header: "Email",
+      meta: { hideOnMobile: true },
     },
     {
       accessorKey: "phone",
       header: "Phone",
     },
     {
-      accessorKey: "payment_method",
+      accessorKey: "payment_methods",
       header: "Payment Method",
+      meta: { hideOnMobile: true },
       cell: ({ row }) => {
-        const paymentMethods = row.original.payment_method
-          ? row.original.payment_method.split(",").filter(Boolean) // Filter out empty strings
-          : ["N/A"];
+        const paymentMethods = row.original.payment_methods || [];
 
         return (
-          <div className="flex flex-wrap gap-1">
-            {paymentMethods.map((method, index) => (
-              <Badge key={index} variant="success">
-                {method.trim()}
-              </Badge>
-            ))}
+          <div className="flex flex-wrap gap-1 ml-12">
+            {paymentMethods.length > 0 ? (
+              paymentMethods.map((method, index) => (
+                <Badge key={index} variant="success">
+                  {method}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-gray-500 ml-0">N/A</span>
+            )}
           </div>
         );
       },
@@ -480,6 +494,7 @@ export function Students() {
     {
       accessorKey: "date_of_birth",
       header: "Date of Birth",
+      meta: { hideOnMobile: true },
     },
     {
       id: "actions",
@@ -726,7 +741,7 @@ export function Students() {
                           handleGeneratePDFReport(
                             row.original.id,
                             ratingScore,
-                            shouldEmailStudent
+                            shouldEmailStudent,
                           )
                         }
                       >
@@ -947,10 +962,10 @@ export function Students() {
         </main>
       </div>
       <Dialog open={isContractModalOpen} onOpenChange={setIsContractModalOpen}>
-        <DialogContent className="sm:max-w-md bg-gradient-to-b from-white to-gray-50 rounded-lg shadow-xl">
-          <DialogHeader className="border-b pb-4">
-            <DialogTitle className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
-              <FileSignature className="w-6 h-6 text-black" />
+        <DialogContent className="sm:max-w-md bg-gradient-to-b from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-lg shadow-xl">
+          <DialogHeader className="border-b dark:border-gray-700 pb-4">
+            <DialogTitle className="text-2xl font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+              <FileSignature className="w-6 h-6 text-black dark:text-white" />
               Contract Signing
             </DialogTitle>
           </DialogHeader>
@@ -958,7 +973,7 @@ export function Students() {
             <div className="space-y-1">
               <Label
                 htmlFor="student-email"
-                className="text-base font-semibold text-gray-800"
+                className="text-base font-semibold text-gray-800 dark:text-gray-200"
               >
                 Student Email
               </Label>
@@ -973,33 +988,33 @@ export function Students() {
                   })
                 }
                 placeholder="Enter student email"
-                className="focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base"
+                className="focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               />
             </div>
-            <p className="text-gray-700 leading-relaxed text-sm pl-1 pr-1 mt-2">
+            <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm pl-1 pr-1 mt-2">
               A new tab has been opened for contract signing. If it didn't open,
               you can copy the URL below:
             </p>
-            <div className="flex items-center gap-2 bg-gray-50 p-3 rounded-lg">
+            <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
               <Input
                 readOnly
                 value={contractUrl}
-                className="flex-1 bg-white border-gray-300 focus:ring-blue-500 text-sm"
+                className="flex-1 bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 focus:ring-blue-500 text-sm dark:text-white"
               />
               <Button
                 size="icon"
                 variant="outline"
                 onClick={handleCopyUrl}
                 title="Copy URL"
-                className="hover:bg-gray-100 transition-colors"
+                className="hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors dark:border-gray-600"
               >
-                <Copy className="h-4 w-4 text-gray-600" />
+                <Copy className="h-4 w-4 text-gray-600 dark:text-gray-300" />
               </Button>
             </div>
             <Button
               onClick={handleSendEmail}
               disabled={isSendingEmail}
-              className="w-full bg-black hover:bg-gray-800 text-white font-medium transition-colors"
+              className="w-full bg-black hover:bg-gray-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-medium transition-colors"
             >
               {isSendingEmail ? (
                 <>
