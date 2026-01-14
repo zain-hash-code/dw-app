@@ -6,6 +6,10 @@ import {
   Copy,
   Loader2,
   MoreHorizontal,
+  UserPlus,
+  Merge,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,15 +33,33 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 import {
   fetchPendingStudents,
   deleteStudent,
   exportStudents,
+  assignStudentToInstructor,
 } from "@/services/admin/studentService";
+import { fetchInstructors } from "@/services/admin/instructorService";
 import { format } from "date-fns";
 
 export function PendingStudents() {
@@ -49,6 +71,13 @@ export function PendingStudents() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
+
+  // Assign modal states
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedInstructor, setSelectedInstructor] = useState("");
+  const [instructors, setInstructors] = useState([]);
+  const [isAssigning, setIsAssigning] = useState(false);
 
   useEffect(() => {
     getStudents();
@@ -184,6 +213,61 @@ export function PendingStudents() {
     }
   };
 
+  const handleOpenAssignModal = async (student) => {
+    setSelectedStudent(student);
+    setSelectedInstructor("");
+    setIsAssignModalOpen(true);
+
+    // Fetch instructors
+    try {
+      const result = await fetchInstructors();
+      // Handle paginated response - extract results array
+      const instructorsList = result.results || result.data || result;
+      setInstructors(Array.isArray(instructorsList) ? instructorsList : []);
+    } catch (error) {
+      console.error("Failed to fetch instructors", error);
+      toast({
+        title: "Failed to fetch instructors",
+        description: "Could not load instructors list.",
+        variant: "error",
+      });
+      setInstructors([]);
+    }
+  };
+
+  const handleAssignStudent = async () => {
+    if (!selectedInstructor) {
+      toast({
+        title: "Please select an instructor",
+        variant: "error",
+      });
+      return;
+    }
+
+    try {
+      setIsAssigning(true);
+      await assignStudentToInstructor(selectedStudent.id, selectedInstructor);
+      toast({
+        title: "Student assigned successfully",
+        description: `${selectedStudent.first_name} ${selectedStudent.last_name} has been assigned to the instructor.`,
+      });
+      setIsAssignModalOpen(false);
+      // Refresh the list
+      getStudents({ page: currentPage, per_page: pageSize, search });
+    } catch (error) {
+      console.error("Failed to assign student", error);
+      toast({
+        title: "Failed to assign student",
+        description:
+          error.response?.data?.message ||
+          "Could not assign student to instructor.",
+        variant: "error",
+      });
+    } finally {
+      setIsAssigning(false);
+    }
+  };
+
   const columns = [
     {
       accessorKey: "first_name",
@@ -242,9 +326,14 @@ export function PendingStudents() {
       cell: ({ row }) => {
         const handleView = () =>
           navigate(`/admin/students/view/${row.original.id}`);
-        const handleEdit = () =>
-          navigate(`/admin/students/edit/${row.original.id}`);
+        const handleMergeClick = () => {
+          toast({
+            title: "Working on that",
+            description: "Merge functionality is coming soon.",
+          });
+        };
         const handleDeleteClick = () => handleDelete(row.original.id);
+        const handleAssignClick = () => handleOpenAssignModal(row.original);
 
         return (
           <div className="flex space-x-2">
@@ -259,9 +348,20 @@ export function PendingStudents() {
                 <DropdownMenuLabel>Student Actions</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={handleView}>View</DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleEdit}>Edit</DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleAssignClick}>
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Assign Student
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleView}>
+                    <Eye className="h-4 w-4 mr-2" />
+                    View
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleMergeClick}>
+                    <Merge className="h-4 w-4 mr-2" />
+                    Merge
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleDeleteClick}>
+                    <Trash2 className="h-4 w-4 mr-2" />
                     Delete
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
@@ -332,6 +432,73 @@ export function PendingStudents() {
           </div>
         </main>
       </div>
+
+      {/* Assign Student Modal */}
+      <Dialog open={isAssignModalOpen} onOpenChange={setIsAssignModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assign Student to Instructor</DialogTitle>
+            <DialogDescription>
+              Select an instructor to assign{" "}
+              {selectedStudent &&
+                `${selectedStudent.first_name} ${selectedStudent.last_name}`}{" "}
+              to.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="student-name">Student Name</Label>
+              <Input
+                id="student-name"
+                value={
+                  selectedStudent
+                    ? `${selectedStudent.first_name} ${selectedStudent.last_name}`
+                    : ""
+                }
+                disabled
+                className="bg-muted"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instructor">Select Instructor</Label>
+              <Select
+                value={selectedInstructor}
+                onValueChange={setSelectedInstructor}
+              >
+                <SelectTrigger id="instructor">
+                  <SelectValue placeholder="Choose an instructor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {instructors.map((instructor) => (
+                    <SelectItem key={instructor.id} value={instructor.id}>
+                      {instructor.user?.first_name} {instructor.user?.last_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsAssignModalOpen(false)}
+              disabled={isAssigning}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleAssignStudent} disabled={isAssigning}>
+              {isAssigning ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Assigning...
+                </>
+              ) : (
+                "Assign Student"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

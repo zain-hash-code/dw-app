@@ -551,12 +551,27 @@ export function Students() {
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <SendScheduleButton
-                        studentId={row.original.id}
-                        role="admin"
-                        variant="dropdown"
-                      />
+                    <DropdownMenuItem
+                      onClick={() => {
+                        toast({
+                          title: "Working on that",
+                          description:
+                            "Send schedule functionality is coming soon.",
+                        });
+                      }}
+                    >
+                      <span>Send Schedule</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onClick={() => {
+                        toast({
+                          title: "Working on that",
+                          description: "Merge functionality is coming soon.",
+                        });
+                      }}
+                    >
+                      <span>Merge Student</span>
                     </DropdownMenuItem>
 
                     {/* PDF Generation options inside dropdown */}
@@ -600,31 +615,6 @@ export function Students() {
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-
-              {/* MergeStudent component outside dropdown to avoid z-index conflicts */}
-              <MergeStudent
-                currentStudent={{
-                  ...row.original,
-                  learner_permit_number:
-                    row.original.learner_permit_number || "N/A",
-                  guardian_name: row.original.guardian_name || "N/A",
-                  issue_date: row.original.issue_date || "N/A",
-                  instructor_id: row.original.instructor_id || "N/A",
-                  instructor: row.original.instructor || "N/A",
-                  one_on_one_sessions:
-                    row.original.one_on_one_sessions || "N/A",
-                  certificate_number: row.original.certificate_number || "N/A",
-                  certificate_date: row.original.certificate_date || "N/A",
-                  permit_expiration_date:
-                    row.original.permit_expiration_date || "N/A",
-                  city: row.original.city || "N/A",
-                }}
-                onMerge={handleMerge}
-                mergeType="students"
-                onCancel={() => {
-                  console.log("Merge cancelled");
-                }}
-              />
             </div>
 
             {/* Dialog for Generating Main PDF */}

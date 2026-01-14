@@ -316,6 +316,20 @@ export async function sendContractEmail(studentId, signerEmail, contractUrl) {
   }
 }
 
+export async function assignStudentToInstructor(studentId, instructorId) {
+  try {
+    console.log("👨‍🏫 Assigning student to instructor:", studentId, instructorId);
+    const response = await axios.post(
+      `/admin/students/${studentId}/assign/${instructorId}`,
+    );
+    console.log("✅ Student assigned:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("❌ Error assigning student:", error);
+    throw error;
+  }
+}
+
 export function sendStudentScheduleAsIcs(studentId, role = "admin") {
   console.log("📅 Sending schedule to student:", studentId, "as", role);
   const base = role === "instructor" ? "/instructor" : "/admin";
