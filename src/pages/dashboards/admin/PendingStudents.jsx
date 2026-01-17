@@ -2,8 +2,6 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   BadgePlus,
   Download,
-  FileSignature,
-  Copy,
   Loader2,
   MoreHorizontal,
   UserPlus,
@@ -58,6 +56,8 @@ import {
   deleteStudent,
   exportStudents,
   assignStudentToInstructor,
+  mergeStudents,
+  fetchStudents,
 } from "@/services/admin/studentService";
 import { fetchInstructors } from "@/services/admin/instructorService";
 import { format } from "date-fns";
@@ -78,6 +78,12 @@ export function PendingStudents() {
   const [selectedInstructor, setSelectedInstructor] = useState("");
   const [instructors, setInstructors] = useState([]);
   const [isAssigning, setIsAssigning] = useState(false);
+
+  // Merge modal states
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const [targetStudents, setTargetStudents] = useState([]);
+  const [selectedTargetStudent, setSelectedTargetStudent] = useState("");
+  const [isMerging, setIsMerging] = useState(false);
 
   useEffect(() => {
     getStudents();
@@ -268,6 +274,77 @@ export function PendingStudents() {
     }
   };
 
+  const handleOpenMergeModal = async (student) => {
+    setSelectedStudent(student);
+    setSelectedTargetStudent("");
+    setIsMergeModalOpen(true);
+
+    // Fetch all students (both pending and regular) for merge target selection
+    try {
+      const [pendingResult, regularResult] = await Promise.all([
+        fetchPendingStudents(),
+        fetchStudents(),
+      ]);
+
+      // Combine both lists and exclude the current student
+      const allStudents = [
+        ...(pendingResult.data || []),
+        ...(regularResult.data || []),
+      ].filter((s) => s.id !== student.id);
+
+      setTargetStudents(allStudents);
+    } catch (error) {
+      console.error("Failed to fetch students for merge", error);
+      toast({
+        title: "Failed to fetch students",
+        description: "Could not load students list for merging.",
+        variant: "error",
+      });
+      setTargetStudents([]);
+    }
+  };
+
+  const handleMergeStudent = async () => {
+    if (!selectedTargetStudent) {
+      toast({
+        title: "Please select a target student",
+        variant: "error",
+      });
+      return;
+    }
+
+    try {
+      setIsMerging(true);
+
+      // Use "pending-students" merge type for pending students
+      await mergeStudents(
+        selectedStudent.id,
+        selectedTargetStudent,
+        "pending-students",
+      );
+
+      toast({
+        title: "Students merged successfully",
+        description: `${selectedStudent.first_name} ${selectedStudent.last_name} has been merged successfully.`,
+      });
+      setIsMergeModalOpen(false);
+      // Refresh the list
+      getStudents({ page: currentPage, per_page: pageSize, search });
+    } catch (error) {
+      console.error("Failed to merge students", error);
+      toast({
+        title: "Failed to merge students",
+        description:
+          error.response?.data?.error ||
+          error.response?.data?.message ||
+          "Could not merge students.",
+        variant: "error",
+      });
+    } finally {
+      setIsMerging(false);
+    }
+  };
+
   const columns = [
     {
       accessorKey: "first_name",
@@ -326,12 +403,7 @@ export function PendingStudents() {
       cell: ({ row }) => {
         const handleView = () =>
           navigate(`/admin/students/view/${row.original.id}`);
-        const handleMergeClick = () => {
-          toast({
-            title: "Working on that",
-            description: "Merge functionality is coming soon.",
-          });
-        };
+        const handleMergeClick = () => handleOpenMergeModal(row.original);
         const handleDeleteClick = () => handleDelete(row.original.id);
         const handleAssignClick = () => handleOpenAssignModal(row.original);
 
@@ -494,6 +566,82 @@ export function PendingStudents() {
                 </>
               ) : (
                 "Assign Student"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Merge Student Modal */}
+      <Dialog open={isMergeModalOpen} onOpenChange={setIsMergeModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Merge Student</DialogTitle>
+            <DialogDescription>
+              Select a target student to merge{" "}
+              {selectedStudent &&
+                `${selectedStudent.first_name} ${selectedStudent.last_name}`}{" "}
+              into. The current student will be deleted and all data will be
+              transferred to the target student.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="current-student">
+                Current Student (will be deleted)
+              </Label>
+              <Input
+                id="current-student"
+                value={
+                  selectedStudent
+                    ? `${selectedStudent.first_name} ${selectedStudent.last_name}`
+                    : ""
+                }
+                disabled
+                className="bg-red-50 border-red-200"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="target-student">
+                Target Student (will be kept)
+              </Label>
+              <Select
+                value={selectedTargetStudent}
+                onValueChange={setSelectedTargetStudent}
+              >
+                <SelectTrigger id="target-student">
+                  <SelectValue placeholder="Choose target student" />
+                </SelectTrigger>
+                <SelectContent>
+                  {targetStudents.map((student) => (
+                    <SelectItem key={student.id} value={student.id}>
+                      {student.first_name} {student.last_name} ({student.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsMergeModalOpen(false)}
+              disabled={isMerging}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleMergeStudent}
+              disabled={isMerging}
+              variant="destructive"
+            >
+              {isMerging ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Merging...
+                </>
+              ) : (
+                "Merge Students"
               )}
             </Button>
           </DialogFooter>

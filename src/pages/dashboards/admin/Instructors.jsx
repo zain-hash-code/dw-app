@@ -257,7 +257,7 @@ export function Instructors() {
         }
 
         return (
-          <div className="flex justify-center">
+          <div className="flex justify-start md:justify-center">
             <Badge variant={variant}>{displayStatus}</Badge>
           </div>
         );

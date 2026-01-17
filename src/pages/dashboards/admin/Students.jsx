@@ -24,6 +24,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "@/components/ui/rowtabs";
 
 import Topbar from "@/components/custom/admin/Topbar";
 import Sidebar from "@/components/custom/admin/Sidebar";
@@ -50,6 +56,8 @@ import {
   signContract,
   sendContractEmail,
   assignStudentToInstructor,
+  fetchPendingStudents,
+  sendStudentScheduleAsIcs,
 } from "@/services/admin/studentService";
 import { fetchInstructors } from "@/services/admin/instructorService";
 import SendScheduleButton from "@/components/custom/SendScheduleButton";
@@ -57,7 +65,6 @@ import { generatePDFReport } from "@/services/pdfService";
 import { generateOneOnOneReport } from "@/services/instructor/documentService"; // Assuming this service is available for admin as well
 import { saveAs } from "file-saver";
 import Spinner from "@/components/ui/spinner";
-import MergeStudent from "@/components/custom/admin/MergeStudents";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -67,6 +74,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -80,6 +97,7 @@ import { Checkbox } from "@headlessui/react";
 export function Students() {
   const navigate = useNavigate();
   const [data, setData] = useState([]);
+  const [fullData, setFullData] = useState([]); // Store all data for filtering
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -92,11 +110,28 @@ export function Students() {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
 
+  // Tab filter states
+  const [activeTab, setActiveTab] = useState("all");
+  const [pendingCount, setPendingCount] = useState(0);
+  const [assignedCount, setAssignedCount] = useState(0);
+
   // Assign modal states
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [selectedInstructor, setSelectedInstructor] = useState("");
   const [instructors, setInstructors] = useState([]);
   const [isAssigning, setIsAssigning] = useState(false);
+
+  // Merge modal states
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const [targetStudents, setTargetStudents] = useState([]);
+  const [selectedTargetStudent, setSelectedTargetStudent] = useState("");
+  const [isMerging, setIsMerging] = useState(false);
+
+  // Send schedule state
+  const [sendingScheduleId, setSendingScheduleId] = useState(null);
+  const [sendScheduleDialogOpen, setSendScheduleDialogOpen] = useState(false);
+  const [selectedStudentForSchedule, setSelectedStudentForSchedule] =
+    useState(null);
 
   // States for PDF generation dialogs (ported from instructor component)
   const [shouldEmailStudent, setShouldEmailStudent] = useState(false);
@@ -143,7 +178,23 @@ export function Students() {
         show_generate_one_on_one_action: item.show_generate_one_on_one_action,
         documents: item.documents, // Needed for view document in instructor component, keeping it here just in case
       }));
-      setData(studentsData);
+
+      // Store full data for filtering
+      setFullData(studentsData);
+
+      // Calculate counts
+      const pending = studentsData.filter(
+        (student) => student.instructor_name === "Pending",
+      ).length;
+      const assigned = studentsData.filter(
+        (student) => student.instructor_name !== "Pending",
+      ).length;
+      setPendingCount(pending);
+      setAssignedCount(assigned);
+
+      // Apply tab filter
+      const filteredData = applyTabFilter(studentsData, activeTab);
+      setData(filteredData);
       setLoading(false);
     } catch (error) {
       console.error("Failed to fetch students", error);
@@ -152,6 +203,28 @@ export function Students() {
         status: "error",
       });
     }
+  };
+
+  const applyTabFilter = (studentsData, tab) => {
+    switch (tab) {
+      case "pending":
+        return studentsData.filter(
+          (student) => student.instructor_name === "Pending",
+        );
+      case "assigned":
+        return studentsData.filter(
+          (student) => student.instructor_name !== "Pending",
+        );
+      default:
+        return studentsData;
+    }
+  };
+
+  const handleTabChange = (newTab) => {
+    setActiveTab(newTab);
+    const filteredData = applyTabFilter(fullData, newTab);
+    setData(filteredData);
+    setCurrentPage(1); // Reset to first page when changing tabs
   };
 
   const handlePageChange = (page) => {
@@ -189,6 +262,7 @@ export function Students() {
     const searchTerm = e.target.value;
     setSearch(searchTerm);
     setCurrentPage(1);
+    // When searching, we need to fetch fresh data and then apply tab filter
     fetchFilteredData({
       search: searchTerm,
       page: 1,
@@ -199,6 +273,7 @@ export function Students() {
   const handleClearSearch = () => {
     setSearch("");
     setCurrentPage(1);
+    // When clearing search, fetch fresh data and apply tab filter
     fetchFilteredData({
       search: "",
       page: 1,
@@ -329,35 +404,6 @@ export function Students() {
           variant: "error",
         });
       }
-    }
-  };
-
-  const handleMerge = async (mergeData) => {
-    try {
-      const { currentStudentId, existingStudentId } = mergeData;
-      const res = await mergeStudents(currentStudentId, existingStudentId);
-
-      if (res.success) {
-        toast({
-          title: "Success",
-          description: "Students merged successfully.",
-          status: "success",
-        });
-        getStudents({ page: currentPage, per_page: pageSize, search }); // Refresh data
-      } else {
-        toast({
-          title: "Error",
-          description: res.message,
-          status: "error",
-        });
-      }
-    } catch (error) {
-      console.error("Failed to merge students", error);
-      toast({
-        title: "Error",
-        description: "Failed to merge students. Please try again.",
-        status: "error",
-      });
     }
   };
 
@@ -527,6 +573,162 @@ export function Students() {
     }
   };
 
+  const handleOpenMergeModal = async (student) => {
+    setSelectedStudent(student);
+    setSelectedTargetStudent("");
+    setIsMergeModalOpen(true);
+
+    // Fetch all students (both pending and regular) for merge target selection
+    try {
+      const [pendingResult, regularResult] = await Promise.all([
+        fetchPendingStudents(),
+        fetchStudents(),
+      ]);
+
+      // Combine both lists and exclude the current student
+      const allStudents = [
+        ...(pendingResult.data || []),
+        ...(regularResult.data || []),
+      ].filter((s) => s.id !== student.id);
+
+      setTargetStudents(allStudents);
+    } catch (error) {
+      console.error("Failed to fetch students for merge", error);
+      toast({
+        title: "Failed to fetch students",
+        description: "Could not load students list for merging.",
+        variant: "error",
+      });
+      setTargetStudents([]);
+    }
+  };
+
+  const handleMergeStudent = async () => {
+    if (!selectedTargetStudent) {
+      toast({
+        title: "Please select a target student",
+        variant: "error",
+      });
+      return;
+    }
+
+    try {
+      setIsMerging(true);
+
+      // Use "default" merge type for regular students
+      await mergeStudents(selectedStudent.id, selectedTargetStudent, "default");
+
+      toast({
+        title: "Students merged successfully",
+        description: `${selectedStudent.first_name} ${selectedStudent.last_name} has been merged successfully.`,
+      });
+      setIsMergeModalOpen(false);
+      // Refresh the list
+      getStudents({ page: currentPage, per_page: pageSize, search });
+    } catch (error) {
+      console.error("Failed to merge students", error);
+      toast({
+        title: "Failed to merge students",
+        description:
+          error.response?.data?.error ||
+          error.response?.data?.message ||
+          "Could not merge students.",
+        variant: "error",
+      });
+    } finally {
+      setIsMerging(false);
+    }
+  };
+
+  const handleSendSchedule = async (student) => {
+    setSelectedStudentForSchedule(student);
+    setSendScheduleDialogOpen(true);
+  };
+
+  const confirmSendSchedule = async () => {
+    if (!selectedStudentForSchedule) return;
+
+    try {
+      setSendingScheduleId(selectedStudentForSchedule.id);
+      setSendScheduleDialogOpen(false);
+      console.log(
+        "🔄 Starting to send schedule for student:",
+        selectedStudentForSchedule.id,
+      );
+
+      const response = await sendStudentScheduleAsIcs(
+        selectedStudentForSchedule.id,
+        "admin",
+      );
+      console.log("✅ Send schedule response:", response);
+
+      // Check if the response indicates no events
+      if (
+        response &&
+        ((response.message &&
+          (response.message.includes("No upcoming events found") ||
+            response.message.includes("No upcoming schedules found"))) ||
+          (response.data &&
+            response.data.message &&
+            (response.data.message.includes("No upcoming events found") ||
+              response.data.message.includes("No upcoming schedules found"))))
+      ) {
+        console.warn("⚠️ No upcoming schedules found for student");
+        toast({
+          title: "No Events Found",
+          description: "Student has no upcoming schedules to send",
+          variant: "destructive",
+        });
+      } else {
+        const eventsCount = response?.events_count || 0;
+        console.log(
+          "✅ Schedule email sent successfully with",
+          eventsCount,
+          "events",
+        );
+        toast({
+          title: "Schedule sent",
+          description: `Email with .ics file sent to ${selectedStudentForSchedule.first_name} ${selectedStudentForSchedule.last_name}${eventsCount > 0 ? ` (${eventsCount} event${eventsCount > 1 ? "s" : ""})` : ""}`,
+        });
+      }
+    } catch (error) {
+      console.error("❌ Failed to send schedule:", error);
+
+      // Extract detailed error message from response
+      let errorMessage = "Failed to send schedule email";
+
+      if (error?.response?.data) {
+        const errorData = error.response.data;
+
+        // Check for specific error fields
+        if (errorData.email) {
+          errorMessage = Array.isArray(errorData.email)
+            ? errorData.email[0]
+            : errorData.email;
+        } else if (errorData.schedules) {
+          errorMessage = Array.isArray(errorData.schedules)
+            ? errorData.schedules[0]
+            : errorData.schedules;
+        } else if (errorData.detail) {
+          errorMessage = errorData.detail;
+        } else if (errorData.message) {
+          errorMessage = errorData.message;
+        }
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setSendingScheduleId(null);
+      setSelectedStudentForSchedule(null);
+    }
+  };
+
   // Not directly asked to port this, but canSeeDocumentsButton was in instructor component
   // Re-adding this as a basic check since original admin component didn't have specific conditions
   const canSeeDocumentsButton = (student) => {
@@ -661,26 +863,24 @@ export function Students() {
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => {
-                        toast({
-                          title: "Working on that",
-                          description:
-                            "Send schedule functionality is coming soon.",
-                        });
-                      }}
-                    >
-                      <Calendar className="h-4 w-4 mr-2" />
-                      <span>Send Schedule</span>
-                    </DropdownMenuItem>
+
+                    {/* Only show Send Schedule for students with assigned instructors */}
+                    {row.original.instructor_name !== "Pending" && (
+                      <DropdownMenuItem
+                        onClick={() => handleSendSchedule(row.original)}
+                        disabled={sendingScheduleId === row.original.id}
+                      >
+                        {sendingScheduleId === row.original.id ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Calendar className="h-4 w-4 mr-2" />
+                        )}
+                        <span>Send Schedule</span>
+                      </DropdownMenuItem>
+                    )}
 
                     <DropdownMenuItem
-                      onClick={() => {
-                        toast({
-                          title: "Working on that",
-                          description: "Merge functionality is coming soon.",
-                        });
-                      }}
+                      onClick={() => handleOpenMergeModal(row.original)}
                     >
                       <Merge className="h-4 w-4 mr-2" />
                       <span>Merge Student</span>
@@ -1059,6 +1259,41 @@ export function Students() {
                 </div>
               </CardHeader>
               <CardContent>
+                {/* Student Filter Tabs */}
+                <div className="mb-6">
+                  <Tabs value={activeTab} onValueChange={handleTabChange}>
+                    {/* Mobile Layout: All on first row, Pending/Assigned on second row */}
+                    <div className="flex flex-col gap-2 md:hidden">
+                      <TabsList className="grid w-full grid-cols-1">
+                        <TabsTrigger value="all">
+                          All Students ({pendingCount + assignedCount})
+                        </TabsTrigger>
+                      </TabsList>
+                      <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="pending">
+                          Pending ({pendingCount})
+                        </TabsTrigger>
+                        <TabsTrigger value="assigned">
+                          Assigned ({assignedCount})
+                        </TabsTrigger>
+                      </TabsList>
+                    </div>
+
+                    {/* Desktop Layout: All tabs in one row */}
+                    <TabsList className="hidden md:grid w-full grid-cols-3">
+                      <TabsTrigger value="all">
+                        All Students ({pendingCount + assignedCount})
+                      </TabsTrigger>
+                      <TabsTrigger value="pending">
+                        Pending ({pendingCount})
+                      </TabsTrigger>
+                      <TabsTrigger value="assigned">
+                        Assigned ({assignedCount})
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                </div>
+
                 <ServerSideDataTable
                   link={`/verifications/`}
                   data={data}
@@ -1142,6 +1377,112 @@ export function Students() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Merge Student Modal */}
+      <Dialog open={isMergeModalOpen} onOpenChange={setIsMergeModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Merge Student</DialogTitle>
+            <DialogDescription>
+              Select a target student to merge{" "}
+              {selectedStudent &&
+                `${selectedStudent.first_name} ${selectedStudent.last_name}`}{" "}
+              into. The current student will be deleted and all data will be
+              transferred to the target student.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="current-student">
+                Current Student (will be deleted)
+              </Label>
+              <Input
+                id="current-student"
+                value={
+                  selectedStudent
+                    ? `${selectedStudent.first_name} ${selectedStudent.last_name}`
+                    : ""
+                }
+                disabled
+                className="bg-red-50 border-red-200"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="target-student">
+                Target Student (will be kept)
+              </Label>
+              <Select
+                value={selectedTargetStudent}
+                onValueChange={setSelectedTargetStudent}
+              >
+                <SelectTrigger id="target-student">
+                  <SelectValue placeholder="Choose target student" />
+                </SelectTrigger>
+                <SelectContent>
+                  {targetStudents.map((student) => (
+                    <SelectItem key={student.id} value={student.id}>
+                      {student.first_name} {student.last_name} ({student.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsMergeModalOpen(false)}
+              disabled={isMerging}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleMergeStudent}
+              disabled={isMerging}
+              variant="destructive"
+            >
+              {isMerging ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Merging...
+                </>
+              ) : (
+                "Merge Students"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Send Schedule Confirmation Dialog */}
+      <AlertDialog
+        open={sendScheduleDialogOpen}
+        onOpenChange={setSendScheduleDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send Schedule</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to send the schedule to{" "}
+              {selectedStudentForSchedule &&
+                `${selectedStudentForSchedule.first_name} ${selectedStudentForSchedule.last_name}`}
+              ? This will email them a calendar file (.ics) with their upcoming
+              lesson times.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={sendingScheduleId}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmSendSchedule}
+              disabled={sendingScheduleId}
+            >
+              {sendingScheduleId ? "Sending..." : "Send Schedule"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={isContractModalOpen} onOpenChange={setIsContractModalOpen}>
         <DialogContent className="sm:max-w-md bg-gradient-to-b from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-lg shadow-xl">
