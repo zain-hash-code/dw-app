@@ -242,21 +242,31 @@ export function searchStudents(query) {
     });
 }
 
-export function mergeStudents(sourceId, targetId) {
-  console.log("🔄 Merging students:", sourceId, "into", targetId);
-  return axios
-    .post(`/admin/students/merge`, {
-      source_id: sourceId,
-      target_id: targetId,
-    })
-    .then((response) => {
-      console.log("✅ Students merged:", response.data);
-      return response.data;
-    })
-    .catch((error) => {
-      console.error("❌ Error merging students:", error);
-      throw error;
+export async function mergeStudents(
+  currentStudentId,
+  existingStudentId,
+  mergeType = "default",
+) {
+  try {
+    console.log(
+      "🔄 Merging students:",
+      currentStudentId,
+      "→",
+      existingStudentId,
+      "type:",
+      mergeType,
+    );
+    const response = await axios.post("/admin/students/merge", {
+      currentStudentId,
+      existingStudentId,
+      mergeType,
     });
+    console.log("✅ Students merged:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("❌ Error merging students:", error);
+    throw error;
+  }
 }
 
 export function getBothStudents() {
