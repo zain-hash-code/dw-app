@@ -232,11 +232,10 @@ export function Instructors() {
     {
       accessorKey: "status",
       header: "Status",
-      meta: { align: "left" },
+      meta: { align: "center" },
       cell: ({ row }) => {
         const status = row.original.status;
         const isActive = row.original.is_active;
-        const instructorId = row.original.id;
 
         // Determine display status
         let displayStatus = "Unknown";
@@ -257,22 +256,10 @@ export function Instructors() {
           variant = "destructive";
         }
 
-        const handleStatusClick = () => {
-          if (displayStatus === "Active") {
-            handleDisable(instructorId);
-          } else {
-            handleEnable(instructorId);
-          }
-        };
-
         return (
-          <Badge
-            variant={variant}
-            className="cursor-pointer hover:opacity-80 transition-opacity"
-            onClick={handleStatusClick}
-          >
-            {displayStatus}
-          </Badge>
+          <div className="flex justify-center">
+            <Badge variant={variant}>{displayStatus}</Badge>
+          </div>
         );
       },
     },
@@ -283,13 +270,23 @@ export function Instructors() {
       cell: ({ row }) => {
         const handleEdit = () =>
           navigate(`/admin/instructors/edit/${row.original.id}`);
-        const handleDeleteClick = () => handleDelete(row.original.id);
-        const handleEnableClick = () => handleEnable(row.original.id);
         const handleView = () =>
           navigate(`/admin/instructors/view/${row.original.id}`);
 
         const isActive = row.original.is_active;
         const status = row.original.status;
+        const instructorId = row.original.id;
+
+        // Determine if instructor is currently active
+        const isCurrentlyActive = status === "Active" && isActive;
+
+        const handleStatusToggle = () => {
+          if (isCurrentlyActive) {
+            handleDisable(instructorId);
+          } else {
+            handleEnable(instructorId);
+          }
+        };
 
         return (
           <div className="flex space-x-2 lg:flex-nowrap flex-wrap">
@@ -299,8 +296,12 @@ export function Instructors() {
             <Button size="sm" variant="outline" onClick={handleEdit}>
               Edit
             </Button>
-            <Button size="sm" variant="destructive" onClick={handleDeleteClick}>
-              Delete
+            <Button
+              size="sm"
+              variant={isCurrentlyActive ? "destructive" : "default"}
+              onClick={handleStatusToggle}
+            >
+              {isCurrentlyActive ? "Disable" : "Enable"}
             </Button>
           </div>
         );

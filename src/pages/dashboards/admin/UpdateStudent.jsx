@@ -14,7 +14,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertCircle } from "lucide-react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -35,7 +40,7 @@ import { MultiPackages } from "@/components/ui/multi-packages";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Removed fetchPackages import - using hardcoded packages like instructor module
+import { fetchPackages } from "@/services/admin/packageService";
 import { getInstructorsAndContractors } from "../../../services/admin/instructorService";
 
 const UpdateStudent = () => {
@@ -56,9 +61,9 @@ const UpdateStudent = () => {
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [selectedPaymentMethods, setSelectedPaymentMethods] = useState([]);
   const [studentData, setStudentData] = useState(null); // Add state to store student data
-  
+
   // Get instructor_id from URL parameters (for create mode from ViewInstructor page)
-  const instructorIdFromUrl = searchParams.get('instructor_id');
+  const instructorIdFromUrl = searchParams.get("instructor_id");
   const formSchema = z.object({
     first_name: z
       .string()
@@ -82,15 +87,6 @@ const UpdateStudent = () => {
   });
 
   console.log(selectedPackages);
-
-  // Hardcoded package types from backend PackageTypeChoices (same as instructor module)
-  const PACKAGE_TYPES = [
-    { id: "TeenBTW", name: "Teen Behind the Wheel", price: "500.00" },
-    { id: "AdultBTW", name: "Adult Behind the Wheel", price: "500.00" },
-    { id: "ReExamLessons", name: "Re-Exam Lessons", price: "100.00" },
-    { id: "Refresher", name: "Refresher Course", price: "300.00" },
-    { id: "OneOnOne", name: "One-on-One Lessons", price: "300.00" },
-  ];
 
   const {
     register,
@@ -123,33 +119,46 @@ const UpdateStudent = () => {
     const getInstructors = async () => {
       try {
         const result = await getInstructorsAndContractors();
-        console.log('👥 Instructors fetched:', result);
+        console.log("👥 Instructors fetched:", result);
 
         const instructorsData = result.map((item) => ({
           id: item.id,
           user_id: item.user_id,
-          name: item.user ? `${item.user.first_name || ''} ${item.user.last_name || ''}`.trim() : 'Unknown Instructor',
-          email: item.user?.email || 'N/A',
+          name: item.user
+            ? `${item.user.first_name || ""} ${item.user.last_name || ""}`.trim()
+            : "Unknown Instructor",
+          email: item.user?.email || "N/A",
           phone_number: item.phone_number || "N/A",
           plate_number: item.plate_number || "N/A",
           license_number: item.license_number || "N/A",
         }));
         setInstructors(instructorsData);
-        
+
         // Auto-select instructor if provided in URL parameters (for create mode from ViewInstructor)
         if (instructorIdFromUrl && !isEdit) {
-          console.log('🎯 Auto-selecting instructor from URL:', instructorIdFromUrl);
-          const matchingInstructor = instructorsData.find(inst => inst.id === instructorIdFromUrl);
+          console.log(
+            "🎯 Auto-selecting instructor from URL:",
+            instructorIdFromUrl,
+          );
+          const matchingInstructor = instructorsData.find(
+            (inst) => inst.id === instructorIdFromUrl,
+          );
           if (matchingInstructor) {
             setSelectedInstructor(matchingInstructor.id); // Use instructor.id directly
             setValue("instructor_id", matchingInstructor.id);
-            console.log('✅ Auto-selected instructor:', matchingInstructor.name);
+            console.log(
+              "✅ Auto-selected instructor:",
+              matchingInstructor.name,
+            );
             toast({
               title: "Instructor Pre-selected",
               description: `${matchingInstructor.name} has been automatically selected.`,
             });
           } else {
-            console.warn('⚠️ Instructor not found for ID:', instructorIdFromUrl);
+            console.warn(
+              "⚠️ Instructor not found for ID:",
+              instructorIdFromUrl,
+            );
           }
         }
 
@@ -166,12 +175,23 @@ const UpdateStudent = () => {
 
     const fetchData = async (instructorsData) => {
       try {
-        // Set hardcoded packages (same as instructor module)
-        setPackages(PACKAGE_TYPES);
+        // Fetch packages from API instead of using hardcoded data
+        const packagesResult = await fetchPackages();
+        console.log("📦 Packages fetched from API:", packagesResult);
+
+        // Transform API response to match expected format
+        const transformedPackages = packagesResult.map((pkg) => ({
+          id: pkg.type, // Use type as id for compatibility with existing code
+          name: pkg.type_display, // Use type_display as the display name
+          price: pkg.price,
+          api_id: pkg.id, // Store the actual API ID for reference
+        }));
+
+        setPackages(transformedPackages);
 
         if (isEdit) {
           const result = await fetchStudent(id);
-          console.log('📥 Student data received:', result);
+          console.log("📥 Student data received:", result);
           if (result) {
             setStudentData(result); // Store student data in state
             reset({
@@ -199,41 +219,53 @@ const UpdateStudent = () => {
 
             // Mark the selected packages - use package_type instead of id
             if (result.packages) {
-              const selectedPkgTypes = result.packages.map((pkg) => pkg.package_type);
+              const selectedPkgTypes = result.packages.map(
+                (pkg) => pkg.package_type,
+              );
               setSelectedPackages(selectedPkgTypes);
               setInitialPackages(selectedPkgTypes);
-              console.log('📦 Selected package types:', selectedPkgTypes);
+              console.log("📦 Selected package types:", selectedPkgTypes);
             }
 
             // Handle payment methods - use payment_methods array from API
-            if (result.payment_methods && Array.isArray(result.payment_methods)) {
+            if (
+              result.payment_methods &&
+              Array.isArray(result.payment_methods)
+            ) {
               setSelectedPaymentMethods(result.payment_methods);
-              console.log('💳 Selected payment methods:', result.payment_methods);
+              console.log(
+                "💳 Selected payment methods:",
+                result.payment_methods,
+              );
             }
 
             // Handle instructor - use instructor object from API response
             if (result.instructor) {
-              console.log('👨‍🏫 Instructor from API:', result.instructor);
+              console.log("👨‍🏫 Instructor from API:", result.instructor);
               // Find the instructor in our instructors list by matching the instructor ID
-              const matchingInstructor = instructorsData.find(inst => inst.id === result.instructor.id);
+              const matchingInstructor = instructorsData.find(
+                (inst) => inst.id === result.instructor.id,
+              );
               if (matchingInstructor) {
                 setSelectedInstructor(matchingInstructor.id); // Use instructor.id directly
                 setValue("instructor_id", matchingInstructor.id);
-                console.log('✅ Matched instructor:', matchingInstructor.name);
+                console.log("✅ Matched instructor:", matchingInstructor.name);
               } else {
-                console.warn('⚠️ Could not find matching instructor in list');
+                console.warn("⚠️ Could not find matching instructor in list");
                 // If we can't find the instructor in our list, we can still show the name
                 // but we need to add it to our instructors list temporarily
                 const tempInstructor = {
                   id: result.instructor.id,
                   user_id: result.instructor.id, // Use instructor ID as user_id for now
-                  name: `${result.instructor.first_name || ''} ${result.instructor.last_name || ''}`.trim() || result.instructor.name,
+                  name:
+                    `${result.instructor.first_name || ""} ${result.instructor.last_name || ""}`.trim() ||
+                    result.instructor.name,
                   email: result.instructor.email,
                   phone_number: result.instructor.phone || "N/A",
                   plate_number: "N/A",
                   license_number: "N/A",
                 };
-                setInstructors(prev => [...prev, tempInstructor]);
+                setInstructors((prev) => [...prev, tempInstructor]);
                 setSelectedInstructor(result.instructor.id);
                 setValue("instructor_id", result.instructor.id);
               }
@@ -266,16 +298,16 @@ const UpdateStudent = () => {
 
   const onSubmit = async (data) => {
     setLoading(true);
-    
-    // Prepare packages data for Django API (same format as instructor module)
-    const packagesData = selectedPackages.map(pkgId => {
-      const pkg = PACKAGE_TYPES.find(p => p.id === pkgId);
+
+    // Prepare packages data for Django API
+    const packagesData = selectedPackages.map((pkgId) => {
+      const pkg = packages.find((p) => p.id === pkgId);
       return {
         package_type: pkgId, // Use the ID which is the package_type value
-        price: pkg?.price || "0.00"
+        price: pkg?.price || "0.00",
       };
     });
-    
+
     // Map form fields to API expected format
     const apiData = {
       first_name: data.first_name,
@@ -293,7 +325,7 @@ const UpdateStudent = () => {
       certificate_number: data.certificate_number || null,
       packages: packagesData,
     };
-    
+
     // Add instructor_id from selected instructor or URL parameters
     if (selectedInstructor) {
       apiData.instructor_id = selectedInstructor;
@@ -301,13 +333,16 @@ const UpdateStudent = () => {
       // If selectedInstructor is not set but we have instructor from URL, use that
       apiData.instructor_id = instructorIdFromUrl;
     }
-    
-    console.log("📤 Submitting student data with instructor:", apiData.instructor_id);
-    
+
+    console.log(
+      "📤 Submitting student data with instructor:",
+      apiData.instructor_id,
+    );
+
     // Add payment methods with mapping (same as instructor module)
     if (selectedPaymentMethods && selectedPaymentMethods.length > 0) {
       // Map UI payment methods to backend expected values
-      const mappedPaymentMethods = selectedPaymentMethods.map(method => {
+      const mappedPaymentMethods = selectedPaymentMethods.map((method) => {
         switch (method) {
           case "Square Up":
             return "Square";
@@ -336,7 +371,10 @@ const UpdateStudent = () => {
         if (apiData.instructor_id) {
           // Remove instructor_id from apiData since it goes in the URL path
           const { instructor_id, ...studentDataWithoutInstructorId } = apiData;
-          response = await createStudentForInstructor(instructor_id, studentDataWithoutInstructorId);
+          response = await createStudentForInstructor(
+            instructor_id,
+            studentDataWithoutInstructorId,
+          );
         } else {
           response = await createStudent(apiData);
         }
@@ -345,7 +383,7 @@ const UpdateStudent = () => {
           description: "Student created successfully.",
         });
       }
-      
+
       // Navigation logic after successful operation
       if (isEdit) {
         // For edit mode, stay on the same page - no navigation
@@ -639,15 +677,20 @@ const UpdateStudent = () => {
                   </div>
 
                   {/* Show instructor name in edit mode or when auto-selected */}
-                  {(isEdit && studentData?.instructor) || (instructorIdFromUrl && !isEdit) ? (
+                  {(isEdit && studentData?.instructor) ||
+                  (instructorIdFromUrl && !isEdit) ? (
                     <div className="col-span-2">
-                      <Label htmlFor="instructor_display">Assigned Instructor</Label>
+                      <Label htmlFor="instructor_display">
+                        Assigned Instructor
+                      </Label>
                       <Input
                         id="instructor_display"
                         value={
-                          isEdit && studentData?.instructor 
-                            ? studentData.instructor.name 
-                            : instructors.find(inst => inst.id === instructorIdFromUrl)?.name || 'Loading...'
+                          isEdit && studentData?.instructor
+                            ? studentData.instructor.name
+                            : instructors.find(
+                                (inst) => inst.id === instructorIdFromUrl,
+                              )?.name || "Loading..."
                         }
                         disabled
                         className="bg-gray-50 dark:bg-gray-800"
@@ -691,7 +734,7 @@ const UpdateStudent = () => {
                           setSelectedPackages(value);
                           setShowPaymentCheckbox(
                             JSON.stringify(initialPackages) !==
-                              JSON.stringify(value)
+                              JSON.stringify(value),
                           );
                         }}
                         placeholder="Select packages..."
@@ -730,9 +773,8 @@ const UpdateStudent = () => {
                         onCheckedChange={(checked) => setHasPaid(checked)}
                       />
                       <Label htmlFor="hasPaid">
-                        Payment received through Zelle, Venmo, or Square
-                        (Note: This action will not generate a new Revenue
-                        entry).
+                        Payment received through Zelle, Venmo, or Square (Note:
+                        This action will not generate a new Revenue entry).
                       </Label>
                     </div>
                   )}
