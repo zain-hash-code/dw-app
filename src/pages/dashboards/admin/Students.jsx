@@ -8,6 +8,12 @@ import {
   MoreHorizontal,
   FileText,
   FileSearch2,
+  UserPlus,
+  Merge,
+  Eye,
+  Trash2,
+  Calendar,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +49,9 @@ import {
   mergeStudents,
   signContract,
   sendContractEmail,
+  assignStudentToInstructor,
 } from "@/services/admin/studentService";
+import { fetchInstructors } from "@/services/admin/instructorService";
 import SendScheduleButton from "@/components/custom/SendScheduleButton";
 import { generatePDFReport } from "@/services/pdfService";
 import { generateOneOnOneReport } from "@/services/instructor/documentService"; // Assuming this service is available for admin as well
@@ -54,9 +62,18 @@ import { format } from "date-fns";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@headlessui/react";
 
@@ -74,6 +91,12 @@ export function Students() {
   const [contractUrl, setContractUrl] = useState("");
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+
+  // Assign modal states
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [selectedInstructor, setSelectedInstructor] = useState("");
+  const [instructors, setInstructors] = useState([]);
+  const [isAssigning, setIsAssigning] = useState(false);
 
   // States for PDF generation dialogs (ported from instructor component)
   const [shouldEmailStudent, setShouldEmailStudent] = useState(false);
@@ -103,9 +126,7 @@ export function Students() {
         last_name: item.last_name,
         email: item.email,
         phone: item.phone || "N/A",
-        date_of_birth: item.date_of_birth
-          ? format(new Date(item.date_of_birth), "yyyy-dd-MM")
-          : "N/A",
+        instructor_name: item.instructor ? item.instructor.name : "Pending",
         payment_methods: item.payment_methods || [], // Backend returns array
         guardian_name: item.guardian_name,
         learner_permit_number: item.learner_permit_number,
@@ -170,6 +191,16 @@ export function Students() {
     setCurrentPage(1);
     fetchFilteredData({
       search: searchTerm,
+      page: 1,
+      pageSize,
+    });
+  };
+
+  const handleClearSearch = () => {
+    setSearch("");
+    setCurrentPage(1);
+    fetchFilteredData({
+      search: "",
       page: 1,
       pageSize,
     });
@@ -441,6 +472,61 @@ export function Students() {
     setShouldEmailStudent(checked);
   };
 
+  const handleOpenAssignModal = async (student) => {
+    setSelectedStudent(student);
+    setSelectedInstructor("");
+    setIsAssignModalOpen(true);
+
+    // Fetch instructors
+    try {
+      const result = await fetchInstructors();
+      // Handle paginated response - extract results array
+      const instructorsList = result.results || result.data || result;
+      setInstructors(Array.isArray(instructorsList) ? instructorsList : []);
+    } catch (error) {
+      console.error("Failed to fetch instructors", error);
+      toast({
+        title: "Failed to fetch instructors",
+        description: "Could not load instructors list.",
+        variant: "error",
+      });
+      setInstructors([]);
+    }
+  };
+
+  const handleAssignStudent = async () => {
+    if (!selectedInstructor) {
+      toast({
+        title: "Please select an instructor",
+        variant: "error",
+      });
+      return;
+    }
+
+    try {
+      setIsAssigning(true);
+      await assignStudentToInstructor(selectedStudent.id, selectedInstructor);
+      toast({
+        title: "Student assigned successfully",
+        description: `${selectedStudent.first_name} ${selectedStudent.last_name} has been assigned to the instructor.`,
+      });
+      setIsAssignModalOpen(false);
+      // Refresh the list
+      getStudents({ page: currentPage, per_page: pageSize, search });
+    } catch (error) {
+      console.error("Failed to assign student", error);
+      toast({
+        title: "Failed to assign student",
+        description:
+          error.response?.data?.message ||
+          "Could not assign student to instructor.",
+        variant: "error",
+      });
+    } finally {
+      setIsAssigning(false);
+    }
+  };
+
   // Not directly asked to port this, but canSeeDocumentsButton was in instructor component
   // Re-adding this as a basic check since original admin component didn't have specific conditions
   const canSeeDocumentsButton = (student) => {
@@ -492,9 +578,21 @@ export function Students() {
       },
     },
     {
-      accessorKey: "date_of_birth",
-      header: "Date of Birth",
+      accessorKey: "instructor_name",
+      header: "Instructor",
       meta: { hideOnMobile: true },
+      cell: ({ row }) => {
+        const instructorName = row.original.instructor_name;
+        return (
+          <div className="text-left">
+            {instructorName === "Pending" ? (
+              <Badge variant="warning">Pending</Badge>
+            ) : (
+              <span>{instructorName}</span>
+            )}
+          </div>
+        );
+      },
     },
     {
       id: "actions",
@@ -506,6 +604,10 @@ export function Students() {
         const handleEdit = () =>
           navigate(`/admin/students/edit/${row.original.id}`);
         const handleDeleteClick = () => handleDelete(row.original.id);
+        const handleAssignClick = () => handleOpenAssignModal(row.original);
+
+        // Check if student is pending (instructor_name is "Pending")
+        const isPendingStudent = row.original.instructor_name === "Pending";
 
         return (
           <>
@@ -535,8 +637,16 @@ export function Students() {
                       <span>Sign Contract</span>
                     </DropdownMenuItem>
 
+                    {/* Show Assign Student button only for pending students */}
+                    {isPendingStudent && (
+                      <DropdownMenuItem onClick={handleAssignClick}>
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        <span>Assign Student</span>
+                      </DropdownMenuItem>
+                    )}
+
                     <DropdownMenuItem onClick={handleView}>
-                      <FileSearch2 className="h-4 w-4 mr-2" />
+                      <Eye className="h-4 w-4 mr-2" />
                       <span>View</span>
                     </DropdownMenuItem>
 
@@ -546,7 +656,7 @@ export function Students() {
                     </DropdownMenuItem>
 
                     <DropdownMenuItem onClick={handleDeleteClick}>
-                      <Loader2 className="h-4 w-4 mr-2" />
+                      <Trash2 className="h-4 w-4 mr-2" />
                       <span>Delete</span>
                     </DropdownMenuItem>
 
@@ -560,6 +670,7 @@ export function Students() {
                         });
                       }}
                     >
+                      <Calendar className="h-4 w-4 mr-2" />
                       <span>Send Schedule</span>
                     </DropdownMenuItem>
 
@@ -571,6 +682,7 @@ export function Students() {
                         });
                       }}
                     >
+                      <Merge className="h-4 w-4 mr-2" />
                       <span>Merge Student</span>
                     </DropdownMenuItem>
 
@@ -908,12 +1020,24 @@ export function Students() {
                   </CardDescription>
                 </div>
                 <div className="flex flex-col md:flex-row gap-3 w-full lg:w-auto">
-                  <Input
-                    placeholder="Search by name or permit number"
-                    value={search}
-                    onChange={handleSearchChange}
-                    className="w-full lg:w-72"
-                  />
+                  <div className="relative w-full lg:w-72">
+                    <Input
+                      placeholder="Search by name"
+                      value={search}
+                      onChange={handleSearchChange}
+                      className="pr-8"
+                    />
+                    {search && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute right-1 top-1/2 transform -translate-y-1/2 h-6 w-6 p-0 hover:bg-gray-100"
+                        onClick={handleClearSearch}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
                   <div className="flex gap-2 w-full md:w-auto">
                     <Button
                       size="sm"
@@ -951,6 +1075,74 @@ export function Students() {
           </div>
         </main>
       </div>
+
+      {/* Assign Student Modal */}
+      <Dialog open={isAssignModalOpen} onOpenChange={setIsAssignModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assign Student to Instructor</DialogTitle>
+            <DialogDescription>
+              Select an instructor to assign{" "}
+              {selectedStudent &&
+                `${selectedStudent.first_name} ${selectedStudent.last_name}`}{" "}
+              to.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="student-name">Student Name</Label>
+              <Input
+                id="student-name"
+                value={
+                  selectedStudent
+                    ? `${selectedStudent.first_name} ${selectedStudent.last_name}`
+                    : ""
+                }
+                disabled
+                className="bg-muted"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instructor">Select Instructor</Label>
+              <Select
+                value={selectedInstructor}
+                onValueChange={setSelectedInstructor}
+              >
+                <SelectTrigger id="instructor">
+                  <SelectValue placeholder="Choose an instructor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {instructors.map((instructor) => (
+                    <SelectItem key={instructor.id} value={instructor.id}>
+                      {instructor.user?.first_name} {instructor.user?.last_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsAssignModalOpen(false)}
+              disabled={isAssigning}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleAssignStudent} disabled={isAssigning}>
+              {isAssigning ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Assigning...
+                </>
+              ) : (
+                "Assign Student"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={isContractModalOpen} onOpenChange={setIsContractModalOpen}>
         <DialogContent className="sm:max-w-md bg-gradient-to-b from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-lg shadow-xl">
           <DialogHeader className="border-b dark:border-gray-700 pb-4">
