@@ -541,6 +541,49 @@ export function ViewStudent() {
             </Card>
           </div>
 
+          {/* Packages Section */}
+          <div className="w-full mt-4 max-w-full overflow-hidden">
+            <Card className="xl:col-span-2 max-w-full overflow-hidden">
+              <CardHeader>
+                <CardTitle>Packages</CardTitle>
+                <CardDescription>Student's enrolled packages</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {student.packages && student.packages.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {student.packages.map((pkg) => (
+                      <Card key={pkg.id} className="border-2">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="text-base">
+                            {pkg.package_name}
+                          </CardTitle>
+                          <Badge variant="secondary" className="w-fit">
+                            {pkg.package_type_display}
+                          </Badge>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-primary">
+                            ${parseFloat(pkg.price).toFixed(2)}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-2">
+                            Added: {new Date(pkg.created).toLocaleDateString()}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <Alert>
+                    <AlertTitle>No Packages</AlertTitle>
+                    <AlertDescription>
+                      This student has no packages enrolled yet.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
           <div className="w-full mt-4 max-w-full overflow-hidden">
             <Card className="xl:col-span-2 max-w-full overflow-hidden">
               <CardHeader className="flex flex-row justify-between items-center">

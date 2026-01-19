@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { BadgePlus } from "lucide-react";
+import { BadgePlus, Package as PackageIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -8,6 +8,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import Topbar from "@/components/custom/admin/Topbar";
 import Sidebar from "@/components/custom/admin/Sidebar";
 import DataTable from "@/components/custom/dashboard/admin/DataTable";
@@ -25,6 +31,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { fetchPackages, deletePackage } from "@/services/admin/packageService";
 import { Button } from "@/components/ui/button";
 import { PackageModal } from "./PackageModal";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export function Packages() {
   const navigate = useNavigate();
@@ -33,6 +40,8 @@ export function Packages() {
   const { toast } = useToast();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPackage, setCurrentPackage] = useState(null);
+  const [viewMode, setViewMode] = useState("categorized"); // "categorized" or "table"
+  const [categorizedData, setCategorizedData] = useState({});
 
   useEffect(() => {
     const getPackages = async () => {
@@ -42,6 +51,18 @@ export function Packages() {
         console.log("📦 Packages fetched:", result);
         // Django API returns array directly (not paginated for packages)
         setData(result);
+
+        // Group packages by type_display
+        const grouped = result.reduce((acc, pkg) => {
+          const category = pkg.type_display || pkg.type || "Other";
+          if (!acc[category]) {
+            acc[category] = [];
+          }
+          acc[category].push(pkg);
+          return acc;
+        }, {});
+
+        setCategorizedData(grouped);
         setLoading(false);
       } catch (error) {
         console.error("Failed to fetch packages", error);
@@ -81,6 +102,18 @@ export function Packages() {
     try {
       const result = await fetchPackages();
       setData(result);
+
+      // Re-group packages
+      const grouped = result.reduce((acc, pkg) => {
+        const category = pkg.type_display || pkg.type || "Other";
+        if (!acc[category]) {
+          acc[category] = [];
+        }
+        acc[category].push(pkg);
+        return acc;
+      }, {});
+
+      setCategorizedData(grouped);
     } catch (error) {
       console.error("Failed to refresh packages", error);
     }
@@ -158,25 +191,110 @@ export function Packages() {
                     Manage packages & their details
                   </CardDescription>
                 </div>
-                <Button
-                  size="sm"
-                  className="ml-auto gap-1"
-                  onClick={openCreateModal}
-                >
-                  <BadgePlus className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Create Package</span>
-                  <span className="sm:hidden">Create</span>
-                </Button>
+                <div className="ml-auto flex gap-2">
+                  <Button
+                    size="sm"
+                    variant={viewMode === "categorized" ? "default" : "outline"}
+                    onClick={() => setViewMode("categorized")}
+                  >
+                    <PackageIcon className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Categories</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={viewMode === "table" ? "default" : "outline"}
+                    onClick={() => setViewMode("table")}
+                  >
+                    <span className="hidden sm:inline">Table View</span>
+                    <span className="sm:hidden">Table</span>
+                  </Button>
+                  <Button size="sm" className="gap-1" onClick={openCreateModal}>
+                    <BadgePlus className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Create Package</span>
+                    <span className="sm:hidden">Create</span>
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
-                <DataTable
-                  link={`/verifications/`}
-                  columns={columns}
-                  data={data}
-                  loading={loading}
-                  filterColumn="name"
-                  showFilter={true}
-                />
+                {viewMode === "categorized" ? (
+                  <div className="space-y-4">
+                    {loading ? (
+                      <div className="text-center py-8">
+                        Loading packages...
+                      </div>
+                    ) : (
+                      <Accordion
+                        type="multiple"
+                        defaultValue={Object.keys(categorizedData)}
+                        className="w-full"
+                      >
+                        {Object.entries(categorizedData).map(
+                          ([category, packages]) => (
+                            <AccordionItem key={category} value={category}>
+                              <AccordionTrigger className="text-lg font-semibold">
+                                <div className="flex items-center gap-2">
+                                  <PackageIcon className="h-5 w-5" />
+                                  {category}
+                                  <Badge variant="secondary">
+                                    {packages.length}
+                                  </Badge>
+                                </div>
+                              </AccordionTrigger>
+                              <AccordionContent>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
+                                  {packages.map((pkg) => (
+                                    <Card
+                                      key={pkg.id}
+                                      className="hover:shadow-md transition-shadow"
+                                    >
+                                      <CardHeader className="pb-3">
+                                        <CardTitle className="text-base">
+                                          {pkg.name}
+                                        </CardTitle>
+                                        <CardDescription className="text-2xl font-bold text-primary">
+                                          ${parseFloat(pkg.price).toFixed(2)}
+                                        </CardDescription>
+                                      </CardHeader>
+                                      <CardContent className="pt-0">
+                                        <div className="flex gap-2">
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="flex-1"
+                                            onClick={() => openEditModal(pkg)}
+                                          >
+                                            Edit
+                                          </Button>
+                                          <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            className="flex-1"
+                                            onClick={() => handleDelete(pkg.id)}
+                                          >
+                                            Delete
+                                          </Button>
+                                        </div>
+                                      </CardContent>
+                                    </Card>
+                                  ))}
+                                </div>
+                              </AccordionContent>
+                            </AccordionItem>
+                          ),
+                        )}
+                      </Accordion>
+                    )}
+                  </div>
+                ) : (
+                  <DataTable
+                    link={`/verifications/`}
+                    columns={columns}
+                    data={data}
+                    loading={loading}
+                    filterColumn="name"
+                    showFilter={true}
+                  />
+                )}
               </CardContent>
             </Card>
           </div>

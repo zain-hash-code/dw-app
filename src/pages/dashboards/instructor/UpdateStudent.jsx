@@ -31,7 +31,7 @@ import {
   fetchStudent,
   updateStudent,
 } from "@/services/instructor/studentService";
-import { fetchPackages } from "@/services/admin/packageService";
+import { fetchPackages } from "@/services/instructor/packageService";
 import {
   Command,
   CommandEmpty,
@@ -54,6 +54,7 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MultiPackages } from "@/components/ui/multi-packages";
+import { CategorizedPackageSelector } from "@/components/ui/categorized-package-selector";
 
 const UpdateStudent = () => {
   const navigate = useNavigate();
@@ -121,25 +122,24 @@ const UpdateStudent = () => {
   });
 
   // Hardcoded package types from backend PackageTypeChoices
-  const PACKAGE_TYPES = [
-    { id: "TeenBTW", name: "Teen Behind the Wheel", price: "500.00" },
-    { id: "AdultBTW", name: "Adult Behind the Wheel", price: "500.00" },
-    { id: "ReExamLessons", name: "Re-Exam Lessons", price: "100.00" },
-    { id: "Refresher", name: "Refresher Course", price: "300.00" },
-    { id: "OneOnOne", name: "One-on-One Lessons", price: "300.00" },
-  ];
+  // Now fetched from API
+  const PACKAGE_TYPES = [];
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Set hardcoded packages
-        setPackages(PACKAGE_TYPES);
+        // Fetch packages from API
+        const packagesData = await fetchPackages();
+        console.log("Packages fetched:", packagesData);
+
+        // Use the full package data with all fields
+        setPackages(packagesData);
 
         if (isEdit) {
           console.log("Fetching student with ID:", id);
           const studentData = await fetchStudent(id);
           console.log("Student data received:", studentData);
-          
+
           reset({
             first_name: studentData.first_name || "",
             middle_name: studentData.middle_name || "",
@@ -156,15 +156,22 @@ const UpdateStudent = () => {
             certificate_number: studentData.certificate_number || "",
             status: studentData.status || "Active",
           });
-          
+
           // Handle packages from Django API structure
           if (studentData.packages && studentData.packages.length > 0) {
-            setSelectedPackages(studentData.packages.map((pkg) => pkg.package_type));
-            setInitialPackages(studentData.packages.map((pkg) => pkg.package_type));
+            setSelectedPackages(
+              studentData.packages.map((pkg) => pkg.package_id),
+            );
+            setInitialPackages(
+              studentData.packages.map((pkg) => pkg.package_id),
+            );
           }
-          
+
           // Handle payment methods
-          if (studentData.payment_methods && studentData.payment_methods.length > 0) {
+          if (
+            studentData.payment_methods &&
+            studentData.payment_methods.length > 0
+          ) {
             setSelectedPaymentMethods(studentData.payment_methods);
           }
         }
@@ -173,7 +180,10 @@ const UpdateStudent = () => {
         console.error("Error details:", error.response?.data || error.message);
         toast({
           title: "Error",
-          description: error.response?.data?.detail || error.message || "Failed to fetch data. Please try again.",
+          description:
+            error.response?.data?.detail ||
+            error.message ||
+            "Failed to fetch data. Please try again.",
           variant: "destructive",
         });
       } finally {
@@ -192,20 +202,20 @@ const UpdateStudent = () => {
     setLoading(true);
     try {
       // Prepare packages data for Django API
-      const packagesData = selectedPackages.map(pkgId => {
-        const pkg = packages.find(p => p.id === pkgId);
+      const packagesData = selectedPackages.map((pkgId) => {
+        const pkg = packages.find((p) => p.id === pkgId);
         return {
-          package_type: pkgId, // Use the ID which is the package_type value
-          price: pkg?.price || "0.00"
+          package_id: pkgId, // Use the actual package ID from API
+          price: pkg?.price || "0.00",
         };
       });
-      
+
       data.packages = packagesData;
-      
+
       // Add payment methods with mapping
       if (selectedPaymentMethods && selectedPaymentMethods.length > 0) {
         // Map UI payment methods to backend expected values
-        const mappedPaymentMethods = selectedPaymentMethods.map(method => {
+        const mappedPaymentMethods = selectedPaymentMethods.map((method) => {
           switch (method) {
             case "Square Up":
               return "Square";
@@ -221,14 +231,14 @@ const UpdateStudent = () => {
         });
         data.payment_methods = mappedPaymentMethods;
       }
-      
+
       // Add hasPaid to data if checkbox is shown (optional now)
       if (showPaymentCheckbox) {
         data.hasPaid = hasPaid;
       }
-      
+
       // Remove empty fields
-      Object.keys(data).forEach(key => {
+      Object.keys(data).forEach((key) => {
         if (data[key] === "" || data[key] === null) {
           delete data[key];
         }
@@ -464,43 +474,40 @@ const UpdateStudent = () => {
 
                   {/* Packages */}
                   <div className="col-span-4 md:col-span-2">
-                      <Label htmlFor="packages">Packages</Label>
-                      <MultiPackages
-                        options={packages.map((pkg) => ({
-                          value: pkg.id,
-                          label: `${pkg.name} - $${pkg.price}`,
-                        }))}
-                        onValueChange={(value) => {
-                          setSelectedPackages(value);
-                          setShowPaymentCheckbox(
-                            JSON.stringify(initialPackages) !==
-                              JSON.stringify(value)
-                          );
-                        }}
-                        placeholder="Select packages..."
-                        defaultValue={selectedPackages}
-                      />
+                    <Label htmlFor="packages">Packages</Label>
+                    <CategorizedPackageSelector
+                      packages={packages}
+                      onValueChange={(value) => {
+                        setSelectedPackages(value);
+                        setShowPaymentCheckbox(
+                          JSON.stringify(initialPackages) !==
+                            JSON.stringify(value),
+                        );
+                      }}
+                      placeholder="Select packages..."
+                      defaultValue={selectedPackages}
+                    />
                   </div>
 
                   {/* Payment Method */}
                   <div className="col-span-4 md:col-span-2">
                     <Label htmlFor="payment_method">Payment Method</Label>
-                      <MultiSelect
-                        options={[
-                          { value: "Venmo", label: "Venmo" },
-                          { value: "Zelle", label: "Zelle" },
-                          { value: "Square Up", label: "Credit Card" },
-                          { value: "Cheque", label: "Cheque" },
-                          { value: "Manual", label: "Manual (by hand)" },
-                        ]}
-                        onValueChange={(value) => {
-                          handlePaymentMethodsChange(value);
-                        }}
-                        placeholder="Select payment method..."
-                        defaultValue={selectedPaymentMethods}
-                      />
+                    <MultiSelect
+                      options={[
+                        { value: "Venmo", label: "Venmo" },
+                        { value: "Zelle", label: "Zelle" },
+                        { value: "Square Up", label: "Credit Card" },
+                        { value: "Cheque", label: "Cheque" },
+                        { value: "Manual", label: "Manual (by hand)" },
+                      ]}
+                      onValueChange={(value) => {
+                        handlePaymentMethodsChange(value);
+                      }}
+                      placeholder="Select payment method..."
+                      defaultValue={selectedPaymentMethods}
+                    />
                   </div>
-                  
+
                   {/* Payment Checkbox - Full width on all screens */}
                   {showPaymentCheckbox && (
                     <div className="col-span-4 flex flex-col gap-2">
@@ -514,7 +521,10 @@ const UpdateStudent = () => {
                           }}
                           className="mt-1"
                         />
-                        <Label htmlFor="hasPaid" className="font-medium cursor-pointer">
+                        <Label
+                          htmlFor="hasPaid"
+                          className="font-medium cursor-pointer"
+                        >
                           Payment received through Zelle, Venmo, or Square
                           (Note: This action will not generate a new Revenue
                           entry).

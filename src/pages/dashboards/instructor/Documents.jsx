@@ -61,9 +61,7 @@ export function Documents() {
   const [openDialogId, setOpenDialogId] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedInstructor, setSelectedInstructor] = useState(null);
-  
 
-  
   // Filtering states
   const [filters, setFilters] = useState({
     student: "all",
@@ -73,29 +71,32 @@ export function Documents() {
 
   const documentTypeMapping = {
     1: "DTS-14",
-    2: "Final Road Test", 
+    2: "Final Road Test",
     3: "Monthly Report",
     4: "One-on-One Session Report",
   };
-
-
 
   const getDocuments = async (filterParams = {}) => {
     try {
       setLoading(true);
       const result = await fetchStudentDocuments(filterParams);
       setInstructors(result.instructors || []);
-      
+
       // Django API structure
       const documentsData = result.documents.map((item) => ({
         id: item.id,
         document_name: item.doc_type_display || item.doc_type || "Document",
         document_type: item.doc_type_display || item.doc_type || "Unknown",
-        student_name: item.student_name || 
-          (item.student ? `${item.student.first_name} ${item.student.last_name}` : "N/A"),
+        student_name:
+          item.student_name ||
+          (item.student
+            ? `${item.student.first_name} ${item.student.last_name}`
+            : "N/A"),
         student_id: item.student_id || item.student?.id,
         file_path: item.file_path,
-        generated_at: item.created ? format(new Date(item.created), "PPPpp") : "N/A",
+        generated_at: item.created
+          ? format(new Date(item.created), "PPPpp")
+          : "N/A",
       }));
       setData(documentsData);
       setLoading(false);
@@ -122,24 +123,24 @@ export function Documents() {
   const handleFilterChange = (key, value) => {
     const newFilters = { ...filters, [key]: value };
     setFilters(newFilters);
-    
+
     // Build filter params for API
     const filterParams = {};
-    if (newFilters.student && newFilters.student !== "all") filterParams.student = newFilters.student;
-    if (newFilters.doc_type && newFilters.doc_type !== "all") filterParams.doc_type = newFilters.doc_type;
+    if (newFilters.student && newFilters.student !== "all")
+      filterParams.student = newFilters.student;
+    if (newFilters.doc_type && newFilters.doc_type !== "all")
+      filterParams.doc_type = newFilters.doc_type;
     if (newFilters.search) filterParams.search = newFilters.search;
-    
+
     getDocuments(filterParams);
   };
-
-
 
   const columns = [
     {
       accessorKey: "document_name",
       header: "Document Name",
       meta: {
-        align: "left"
+        align: "left",
       },
       cell: ({ row }) => (
         <div className="font-medium text-left">
@@ -160,16 +161,14 @@ export function Documents() {
       accessorKey: "student_name",
       header: "Student Name",
       cell: ({ row }) => (
-        <div className="text-sm text-gray-900">
-          {row.original.student_name}
-        </div>
+        <div className="text-sm">{row.original.student_name}</div>
       ),
     },
     {
       accessorKey: "generated_at",
       header: "Generated At",
       cell: ({ row }) => (
-        <div className="text-sm text-gray-600">
+        <div className="text-sm text-muted-foreground">
           {row.original.generated_at}
         </div>
       ),
@@ -182,7 +181,7 @@ export function Documents() {
         const handleDownload = async () => {
           try {
             setDownloadLoading(row.original.id);
-            console.log('📥 Downloading document:', row.original.id);
+            console.log("📥 Downloading document:", row.original.id);
             await downloadStudentDocument(row.original.id);
             setDownloadLoading(null);
             toast({
@@ -193,7 +192,10 @@ export function Documents() {
             console.error("Failed to download document:", error);
             toast({
               title: "Error",
-              description: error.response?.data?.detail || error.message || "Failed to download document.",
+              description:
+                error.response?.data?.detail ||
+                error.message ||
+                "Failed to download document.",
               variant: "destructive",
             });
             setDownloadLoading(null);
@@ -211,7 +213,7 @@ export function Documents() {
               <Eye className="h-4 w-4 md:mr-0 mr-2" />
               <span className="md:hidden">View</span>
             </Button>
-            <Button 
+            <Button
               variant="secondary"
               onClick={handleDownload}
               title="Download Document"
@@ -235,25 +237,26 @@ export function Documents() {
   const handleViewDocument = async (documentId) => {
     try {
       const response = await fetchDocumentUrl(documentId);
-      console.log('📄 Document URL response:', response);
+      console.log("📄 Document URL response:", response);
       const url = response.download_url; // Correct field name from API
       if (url) {
         // Open the document directly - works for both PDFs and other file types
         window.open(url, "_blank");
       } else {
-        throw new Error('No download URL in response');
+        throw new Error("No download URL in response");
       }
     } catch (error) {
       console.error("Failed to view document", error);
       toast({
         title: "Error",
-        description: error.response?.data?.detail || error.message || "Failed to view document.",
+        description:
+          error.response?.data?.detail ||
+          error.message ||
+          "Failed to view document.",
         variant: "destructive",
       });
     }
   };
-
-
 
   const handleGenerateReport = async () => {
     if (!selectedDate) {
@@ -266,29 +269,31 @@ export function Documents() {
     }
 
     const [year, month] = selectedDate.split("-");
-    
+
     try {
       setDownloadLoading(1);
       const response = await generateMonthlyReport(
         month,
         year,
         preparerName,
-        selectedInstructor
+        selectedInstructor,
       );
       console.log("Report Response", response);
       toast({
         title: "Success",
-        description: response.message || "Monthly report generated successfully.",
+        description:
+          response.message || "Monthly report generated successfully.",
       });
-      
+
       // Django API opens the report in a new tab automatically
       // No need to download as blob
     } catch (error) {
       console.error("Failed to generate report", error);
-      const errorMessage = error.response?.data?.error || 
-                          error.response?.data?.detail || 
-                          error.message || 
-                          "Failed to generate report.";
+      const errorMessage =
+        error.response?.data?.error ||
+        error.response?.data?.detail ||
+        error.message ||
+        "Failed to generate report.";
       toast({
         title: "Error",
         description: errorMessage,
@@ -335,10 +340,11 @@ export function Documents() {
                   </CardDescription>
                 </div>
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
-
                   <Dialog>
                     <DialogTrigger asChild>
-                      <Button className="w-full md:w-auto">Generate Monthly Report</Button>
+                      <Button className="w-full md:w-auto">
+                        Generate Monthly Report
+                      </Button>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-[425px]">
                       <DialogHeader>
@@ -386,10 +392,14 @@ export function Documents() {
                 {/* Filters */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 mb-6">
                   <div>
-                    <Label htmlFor="docTypeFilter">Filter by Document Type</Label>
+                    <Label htmlFor="docTypeFilter">
+                      Filter by Document Type
+                    </Label>
                     <Select
                       value={filters.doc_type}
-                      onValueChange={(value) => handleFilterChange("doc_type", value)}
+                      onValueChange={(value) =>
+                        handleFilterChange("doc_type", value)
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="All document types" />
@@ -398,19 +408,25 @@ export function Documents() {
                         <SelectItem value="all">All document types</SelectItem>
                         <SelectItem value="DTS-14">DTS-14</SelectItem>
                         <SelectItem value="ROAD_TEST">Road Test</SelectItem>
-                        <SelectItem value="MONTHLY_REPORT">Monthly Report</SelectItem>
-                        <SelectItem value="ONE_ON_ONE_REPORT">One-on-One Report</SelectItem>
+                        <SelectItem value="MONTHLY_REPORT">
+                          Monthly Report
+                        </SelectItem>
+                        <SelectItem value="ONE_ON_ONE_REPORT">
+                          One-on-One Report
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   <div>
                     <Label htmlFor="searchFilter">Search</Label>
                     <Input
                       id="searchFilter"
                       placeholder="Search by student name..."
                       value={filters.search}
-                      onChange={(e) => handleFilterChange("search", e.target.value)}
+                      onChange={(e) =>
+                        handleFilterChange("search", e.target.value)
+                      }
                     />
                   </div>
                 </div>

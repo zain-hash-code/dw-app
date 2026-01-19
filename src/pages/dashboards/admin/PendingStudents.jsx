@@ -107,6 +107,7 @@ export function PendingStudents() {
           ? format(new Date(item.date_of_birth), "yyyy-dd-MM")
           : "N/A",
         payment_methods: item.payment_methods || [],
+        packages: item.packages || [],
         guardian_name: item.guardian_name,
         learner_permit_number: item.learner_permit_number,
         certificate_date: item.certificate_date || "N/A",
@@ -118,6 +119,9 @@ export function PendingStudents() {
         instructor: item.instructor || "N/A",
         status: item.status,
         status_display: item.status_display,
+        created: item.created
+          ? format(new Date(item.created), "MMM dd, yyyy")
+          : "N/A",
       }));
       setData(studentsData);
       setLoading(false);
@@ -360,8 +364,30 @@ export function PendingStudents() {
       meta: { hideOnMobile: true },
     },
     {
-      accessorKey: "phone",
-      header: "Phone",
+      accessorKey: "city",
+      header: "City",
+    },
+    {
+      accessorKey: "packages",
+      header: "Packages",
+      meta: { hideOnMobile: true },
+      cell: ({ row }) => {
+        const packages = row.original.packages || [];
+
+        return (
+          <div className="flex flex-wrap gap-1">
+            {packages.length > 0 ? (
+              packages.map((pkg, index) => (
+                <Badge key={index} variant="secondary">
+                  {pkg.package_name}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-gray-500">No packages</span>
+            )}
+          </div>
+        );
+      },
     },
     {
       accessorKey: "payment_methods",
@@ -386,14 +412,10 @@ export function PendingStudents() {
       },
     },
     {
-      accessorKey: "status_display",
-      header: "Status",
+      accessorKey: "created",
+      header: "Created At",
       cell: ({ row }) => {
-        return (
-          <Badge variant="warning">
-            {row.original.status_display || "Pending"}
-          </Badge>
-        );
+        return row.original.created || "N/A";
       },
     },
     {

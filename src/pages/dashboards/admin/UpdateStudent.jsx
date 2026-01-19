@@ -37,6 +37,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { MultiPackages } from "@/components/ui/multi-packages";
+import { CategorizedPackageSelector } from "@/components/ui/categorized-package-selector";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -175,19 +176,12 @@ const UpdateStudent = () => {
 
     const fetchData = async (instructorsData) => {
       try {
-        // Fetch packages from API instead of using hardcoded data
+        // Fetch packages from API
         const packagesResult = await fetchPackages();
         console.log("📦 Packages fetched from API:", packagesResult);
 
-        // Transform API response to match expected format
-        const transformedPackages = packagesResult.map((pkg) => ({
-          id: pkg.type, // Use type as id for compatibility with existing code
-          name: pkg.type_display, // Use type_display as the display name
-          price: pkg.price,
-          api_id: pkg.id, // Store the actual API ID for reference
-        }));
-
-        setPackages(transformedPackages);
+        // Use the full package data with all fields
+        setPackages(packagesResult);
 
         if (isEdit) {
           const result = await fetchStudent(id);
@@ -217,14 +211,14 @@ const UpdateStudent = () => {
               zip_code: result.zip_code || "",
             });
 
-            // Mark the selected packages - use package_type instead of id
+            // Mark the selected packages - use package_id from API
             if (result.packages) {
-              const selectedPkgTypes = result.packages.map(
-                (pkg) => pkg.package_type,
+              const selectedPkgIds = result.packages.map(
+                (pkg) => pkg.package_id,
               );
-              setSelectedPackages(selectedPkgTypes);
-              setInitialPackages(selectedPkgTypes);
-              console.log("📦 Selected package types:", selectedPkgTypes);
+              setSelectedPackages(selectedPkgIds);
+              setInitialPackages(selectedPkgIds);
+              console.log("📦 Selected package IDs:", selectedPkgIds);
             }
 
             // Handle payment methods - use payment_methods array from API
@@ -303,7 +297,7 @@ const UpdateStudent = () => {
     const packagesData = selectedPackages.map((pkgId) => {
       const pkg = packages.find((p) => p.id === pkgId);
       return {
-        package_type: pkgId, // Use the ID which is the package_type value
+        package_id: pkgId, // Use the actual package ID from API
         price: pkg?.price || "0.00",
       };
     });
@@ -639,7 +633,7 @@ const UpdateStudent = () => {
                   </div>
 
                   {/* Email */}
-                  <div className="col-span-2">
+                  <div className="col-span-4 md:col-span-2">
                     <Label htmlFor="email">Email *</Label>
                     <Input
                       {...register("email")}
@@ -667,7 +661,7 @@ const UpdateStudent = () => {
                   </div>
 
                   {/* Guardian Name */}
-                  <div className="col-span-2">
+                  <div className="col-span-4 md:col-span-2">
                     <Label htmlFor="guardian_name">Guardian Name</Label>
                     <Input
                       {...register("guardian_name")}
@@ -710,7 +704,7 @@ const UpdateStudent = () => {
                   )}
 
                   {/* Certificate Number */}
-                  <div className="col-span-2">
+                  <div className="col-span-4 md:col-span-2">
                     <Label htmlFor="certificate_number">
                       DTS B (Certificate Number)
                     </Label>
@@ -725,11 +719,8 @@ const UpdateStudent = () => {
                   <div className="col-span-4 md:col-span-2 space-y-4">
                     <div>
                       <Label htmlFor="packages">Packages</Label>
-                      <MultiPackages
-                        options={packages.map((pkg) => ({
-                          value: pkg.id,
-                          label: `${pkg.name} - $${pkg.price}`,
-                        }))}
+                      <CategorizedPackageSelector
+                        packages={packages}
                         onValueChange={(value) => {
                           setSelectedPackages(value);
                           setShowPaymentCheckbox(
