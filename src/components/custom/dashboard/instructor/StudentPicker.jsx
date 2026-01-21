@@ -32,13 +32,15 @@ export function StudentPicker({
   students = [],
   selectedStudents = [],
   setSelectedStudents,
+  existingSessionsOnDate = [],
 }) {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const isDesktop = useMediaQuery("(min-width: 768px)");
-  
+
   // Session count store
-  const { getStudentSessionCount, hasReachedSessionLimit } = useSessionCountStore();
+  const { getStudentSessionCount, hasReachedSessionLimit } =
+    useSessionCountStore();
 
   const filteredStudents = students.filter((student) => {
     try {
@@ -80,7 +82,7 @@ export function StudentPicker({
       setSelectedStudents((prevSelected) =>
         checked
           ? [...prevSelected, studentId]
-          : prevSelected.filter((id) => id !== studentId)
+          : prevSelected.filter((id) => id !== studentId),
       );
     } catch (error) {
       console.error("Error in handleCheckboxChange:", error);
@@ -96,7 +98,10 @@ export function StudentPicker({
             <div className="sticky top-0 z-10 border-y border-b-gray-200 dark:border-b-gray-700 border-t-gray-100 dark:border-t-gray-800 bg-gray-50 dark:bg-gray-800 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100">
               <h3>{letter}</h3>
             </div>
-            <ul role="list" className="divide-y divide-gray-100 dark:divide-gray-800">
+            <ul
+              role="list"
+              className="divide-y divide-gray-100 dark:divide-gray-800"
+            >
               {groupedStudents[letter]
                 .map((student) => {
                   try {
@@ -109,25 +114,42 @@ export function StudentPicker({
                     const email = student.email || "";
                     const sessionCount = getStudentSessionCount(student.id);
                     const hasReachedLimit = hasReachedSessionLimit(student.id);
+                    const hasSessionToday = existingSessionsOnDate.includes(
+                      student.id,
+                    );
 
                     return (
                       <div
                         key={student.id}
                         className={cn(
                           "flex justify-between items-center px-3 py-5",
-                          hasReachedLimit && "opacity-50 bg-gray-50 dark:bg-gray-800"
+                          (hasReachedLimit || hasSessionToday) &&
+                            "opacity-50 bg-gray-50 dark:bg-gray-800",
                         )}
                       >
                         <li className="flex gap-x-4">
                           <div className="h-12 w-12 flex justify-center items-center rounded-full bg-gray-200 dark:bg-gray-700">
-                            <Label className="text-gray-900 dark:text-gray-100">{firstName.charAt(0)}</Label>
+                            <Label className="text-gray-900 dark:text-gray-100">
+                              {firstName.charAt(0)}
+                            </Label>
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100">
                               {firstName} {lastName}
                               {hasReachedLimit && (
-                                <Badge variant="secondary" className="ml-2 text-xs">
+                                <Badge
+                                  variant="secondary"
+                                  className="ml-2 text-xs"
+                                >
                                   Limit Reached
+                                </Badge>
+                              )}
+                              {hasSessionToday && (
+                                <Badge
+                                  variant="destructive"
+                                  className="ml-2 text-xs"
+                                >
+                                  Has Session Today
                                 </Badge>
                               )}
                             </p>
@@ -145,7 +167,7 @@ export function StudentPicker({
                             onCheckedChange={(checked) =>
                               handleCheckboxChange(checked, student.id)
                             }
-                            disabled={hasReachedLimit}
+                            disabled={hasReachedLimit || hasSessionToday}
                           />
                         </div>
                       </div>
