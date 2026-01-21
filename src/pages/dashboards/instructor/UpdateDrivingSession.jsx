@@ -36,10 +36,10 @@ import { StudentPicker } from "@/components/custom/dashboard/instructor/StudentP
 
 import {
   createDrivingSession,
-  fetchDrivingSession,
   updateDrivingSession,
   fetchPrerequisites,
   fetchDrivingSessionForEdit,
+  fetchDrivingSessions,
 } from "@/services/instructor/drivingSessionService";
 import Spinner from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/use-toast";
@@ -82,7 +82,8 @@ const UpdateDrivingSession = () => {
   const [pairs, setPairs] = useState([]);
   const [openDriver, setOpenDriver] = useState([]);
   const [openObserver, setOpenObserver] = useState([]);
-  
+  const [existingSessionsOnDate, setExistingSessionsOnDate] = useState([]);
+
   // Session count store
   const { incrementMultipleStudents } = useSessionCountStore();
 
@@ -118,32 +119,32 @@ const UpdateDrivingSession = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        console.log('📥 Fetching prerequisites...');
+        console.log("📥 Fetching prerequisites...");
         const { instructor, students } = await fetchPrerequisites();
-        console.log('✅ Prerequisites fetched:', { instructor, students });
-        
+        console.log("✅ Prerequisites fetched:", { instructor, students });
+
         setSelectedInstructor(instructor.id);
         setValue("instructor_id", instructor.id);
-        
+
         // Sort students in descending order by name (Z to A)
         const sortedStudents = [...students].sort((a, b) => {
           const nameA = `${a.first_name} ${a.last_name}`.toLowerCase();
           const nameB = `${b.first_name} ${b.last_name}`.toLowerCase();
           return nameB.localeCompare(nameA);
         });
-        
+
         setStudents(sortedStudents);
         setInstructors([instructor]);
 
         if (isEdit) {
-          console.log('📥 Fetching driving session for edit:', id);
+          console.log("📥 Fetching driving session for edit:", id);
           const result = await fetchDrivingSessionForEdit(id);
-          console.log('✅ Driving session fetched:', result);
-          
+          console.log("✅ Driving session fetched:", result);
+
           if (result) {
             setSelectedDate(new Date(result.session_date));
             setValue("session_date", result.session_date);
-            
+
             // Django API structure: pairs have student1 and student2
             if (result.pairs && result.pairs.length > 0) {
               // Extract unique student IDs from pairs
@@ -157,21 +158,21 @@ const UpdateDrivingSession = () => {
                     if (pair.student1_id) ids.push(pair.student1_id);
                     if (pair.student2_id) ids.push(pair.student2_id);
                     return ids;
-                  })
-                )
+                  }),
+                ),
               );
 
               setSelectedStudents(studentIds);
-              
+
               // Convert Django pairs to frontend format
               // Recreate observer times based on the pairing logic
               const formatTime = (time24) => {
-                if (!time24) return '09:00 AM';
+                if (!time24) return "09:00 AM";
                 try {
-                  const [hours, minutes] = time24.split(':');
+                  const [hours, minutes] = time24.split(":");
                   const date = new Date();
                   date.setHours(parseInt(hours), parseInt(minutes), 0);
-                  return format(date, 'hh:mm a');
+                  return format(date, "hh:mm a");
                 } catch (e) {
                   return time24;
                 }
@@ -191,20 +192,21 @@ const UpdateDrivingSession = () => {
               const convertedPairs = result.pairs.map((pair) => {
                 const driverId = pair.student1?.id || pair.student1_id;
                 const observerId = pair.student2?.id || pair.student2_id;
-                
+
                 const drivingTimeFrom = formatTime(pair.start_time);
                 const drivingTimeTo = formatTime(pair.end_time);
-                
+
                 // Try to find when the observer drives (their driving time becomes their observing time)
                 let observingTimeFrom = drivingTimeFrom;
                 let observingTimeTo = drivingTimeTo;
-                
+
                 if (studentDrivingTimes.has(observerId)) {
-                  const observerDrivingTime = studentDrivingTimes.get(observerId);
+                  const observerDrivingTime =
+                    studentDrivingTimes.get(observerId);
                   observingTimeFrom = formatTime(observerDrivingTime.start);
                   observingTimeTo = formatTime(observerDrivingTime.end);
                 }
-                
+
                 return {
                   driver: driverId,
                   drivingTimeFrom: drivingTimeFrom,
@@ -221,11 +223,12 @@ const UpdateDrivingSession = () => {
         }
         setLoading(false);
       } catch (err) {
-        console.error('❌ Error fetching data:', err);
-        console.error('Error details:', err.response?.data);
+        console.error("❌ Error fetching data:", err);
+        console.error("Error details:", err.response?.data);
         toast({
           title: "Error",
-          description: err.response?.data?.detail || err.message || "Failed to load data",
+          description:
+            err.response?.data?.detail || err.message || "Failed to load data",
           variant: "destructive",
         });
         setLoading(false);
@@ -234,6 +237,46 @@ const UpdateDrivingSession = () => {
 
     fetchData();
   }, [id, reset, isEdit]);
+
+  // Fetch existing sessions when date changes to check for 1 session per day restriction
+  useEffect(() => {
+    const fetchExistingSessions = async () => {
+      if (!selectedDate) return;
+
+      try {
+        const dateStr = format(selectedDate, "yyyy-MM-dd");
+        console.log("📥 Fetching existing sessions for date:", dateStr);
+        const result = await fetchDrivingSessions({ session_date: dateStr });
+
+        // Extract all student IDs from existing sessions on this date
+        const sessionsOnDate = result.drivingSessions || [];
+        const studentIdsOnDate = new Set();
+
+        sessionsOnDate.forEach((session) => {
+          // Skip the current session if editing
+          if (isEdit && session.id === id) return;
+
+          if (session.pairs && session.pairs.length > 0) {
+            session.pairs.forEach((pair) => {
+              if (pair.student1?.id) studentIdsOnDate.add(pair.student1.id);
+              if (pair.student2?.id) studentIdsOnDate.add(pair.student2.id);
+            });
+          }
+        });
+
+        setExistingSessionsOnDate(Array.from(studentIdsOnDate));
+        console.log(
+          "✅ Students with sessions on this date:",
+          Array.from(studentIdsOnDate),
+        );
+      } catch (err) {
+        console.error("❌ Error fetching existing sessions:", err);
+        // Don't show error toast for this background check
+      }
+    };
+
+    fetchExistingSessions();
+  }, [selectedDate, id, isEdit]);
 
   const onSubmit = async () => {
     if (!sessionStartTime) {
@@ -263,29 +306,57 @@ const UpdateDrivingSession = () => {
       return;
     }
 
+    // Check if any selected student already has a session on this date (1 session per day restriction)
+    const studentsWithExistingSessions = selectedStudents.filter((studentId) =>
+      existingSessionsOnDate.includes(studentId),
+    );
+
+    if (studentsWithExistingSessions.length > 0) {
+      const studentNames = studentsWithExistingSessions
+        .map((studentId) => {
+          const student = students.find((s) => s.id === studentId);
+          return student
+            ? `${student.first_name} ${student.last_name}`
+            : "Unknown";
+        })
+        .join(", ");
+
+      toast({
+        title: "Error",
+        description: `The following student(s) already have a session scheduled on ${format(selectedDate, "PPP")}: ${studentNames}. Students can only participate in 1 session per day.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       // Helper function to convert 12-hour time to 24-hour format
       const convertTo24Hour = (time12h) => {
         if (!time12h) {
-          throw new Error('Time value is missing');
+          throw new Error("Time value is missing");
         }
-        
+
         try {
           // If already in 24-hour format (HH:MM or HH:MM:SS), return as is
-          if (!time12h.includes('AM') && !time12h.includes('PM') && !time12h.includes('am') && !time12h.includes('pm')) {
+          if (
+            !time12h.includes("AM") &&
+            !time12h.includes("PM") &&
+            !time12h.includes("am") &&
+            !time12h.includes("pm")
+          ) {
             // Add seconds if not present
-            if (time12h.includes(':') && time12h.split(':').length === 2) {
+            if (time12h.includes(":") && time12h.split(":").length === 2) {
               return `${time12h}:00`;
             }
             // If already has seconds, return as is
-            if (time12h.includes(':') && time12h.split(':').length === 3) {
+            if (time12h.includes(":") && time12h.split(":").length === 3) {
               return time12h;
             }
             // Invalid format
             throw new Error(`Invalid time format: ${time12h}`);
           }
-          
+
           // Parse 12-hour format (e.g., "06:11 AM")
           const parsedTime = parse(time12h, "hh:mm a", new Date());
           if (isNaN(parsedTime.getTime())) {
@@ -294,10 +365,13 @@ const UpdateDrivingSession = () => {
           // Convert to 24-hour format with seconds (e.g., "06:11:00" or "18:11:00")
           return format(parsedTime, "HH:mm:ss");
         } catch (e) {
-          console.error('Time conversion error:', e, 'for time:', time12h);
+          console.error("Time conversion error:", e, "for time:", time12h);
           // Fallback: try to extract time and assume it's already in 24-hour format
-          const cleanedTime = time12h.replace(/\s*(AM|PM|am|pm)\s*/gi, '');
-          if (cleanedTime.includes(':') && cleanedTime.split(':').length === 2) {
+          const cleanedTime = time12h.replace(/\s*(AM|PM|am|pm)\s*/gi, "");
+          if (
+            cleanedTime.includes(":") &&
+            cleanedTime.split(":").length === 2
+          ) {
             return `${cleanedTime}:00`;
           }
           throw new Error(`Unable to convert time format: ${time12h}`);
@@ -328,8 +402,8 @@ const UpdateDrivingSession = () => {
       }
 
       // Debug: Log pairs before conversion
-      console.log('🔍 Pairs before conversion:', pairs);
-      
+      console.log("🔍 Pairs before conversion:", pairs);
+
       // Convert to Django API format
       const sessionData = {
         session_date: format(selectedDate, "yyyy-MM-dd"),
@@ -337,37 +411,49 @@ const UpdateDrivingSession = () => {
         pairs: pairs.map((pair, index) => {
           // Debug: Log each pair
           console.log(`🔍 Processing pair ${index + 1}:`, pair);
-          
+
           // Check if pair has required fields
           if (!pair.driver || !pair.observer) {
             throw new Error(`Pair ${index + 1}: Missing driver or observer`);
           }
-          
+
           if (!pair.drivingTimeFrom || !pair.drivingTimeTo) {
-            throw new Error(`Pair ${index + 1}: Missing drivingTimeFrom or drivingTimeTo. Pair data: ${JSON.stringify(pair)}`);
+            throw new Error(
+              `Pair ${index + 1}: Missing drivingTimeFrom or drivingTimeTo. Pair data: ${JSON.stringify(pair)}`,
+            );
           }
-          
+
           try {
             const startTime = convertTo24Hour(pair.drivingTimeFrom);
             const endTime = convertTo24Hour(pair.drivingTimeTo);
 
-            console.log(`✅ Pair ${index + 1} converted: ${startTime} - ${endTime}`);
+            console.log(
+              `✅ Pair ${index + 1} converted: ${startTime} - ${endTime}`,
+            );
 
             // Validate converted times
             if (!startTime || !endTime) {
-              throw new Error(`Failed to convert time format. Start: ${startTime}, End: ${endTime}`);
+              throw new Error(
+                `Failed to convert time format. Start: ${startTime}, End: ${endTime}`,
+              );
             }
 
             // Validate start_time < end_time
             // Handle midnight crossover: if end time is earlier in the day than start time,
             // it means the end time is on the next day, which is valid for sessions crossing midnight
-            const [startHours, startMinutes, startSeconds] = startTime.split(':').map(Number);
-            const [endHours, endMinutes, endSeconds] = endTime.split(':').map(Number);
-            
+            const [startHours, startMinutes, startSeconds] = startTime
+              .split(":")
+              .map(Number);
+            const [endHours, endMinutes, endSeconds] = endTime
+              .split(":")
+              .map(Number);
+
             // Calculate total minutes for comparison
-            const startTotalMinutes = startHours * 60 + startMinutes + (startSeconds || 0) / 60;
-            const endTotalMinutes = endHours * 60 + endMinutes + (endSeconds || 0) / 60;
-            
+            const startTotalMinutes =
+              startHours * 60 + startMinutes + (startSeconds || 0) / 60;
+            const endTotalMinutes =
+              endHours * 60 + endMinutes + (endSeconds || 0) / 60;
+
             // If end time is earlier in the day than start time, it means it crosses midnight
             // This is valid (e.g., 23:36:00 to 00:26:00 means 11:36 PM to 12:26 AM next day)
             // Only invalid if end time is on same day and is before or equal to start time
@@ -378,7 +464,9 @@ const UpdateDrivingSession = () => {
             // If endTotalMinutes === startTotalMinutes, they're equal - invalid
             // If endTotalMinutes > startTotalMinutes, it's normal same-day - valid
             if (endTotalMinutes === startTotalMinutes) {
-              throw new Error(`End time (${endTime}) must be after start time (${startTime})`);
+              throw new Error(
+                `End time (${endTime}) must be after start time (${startTime})`,
+              );
             }
             // If endTotalMinutes < startTotalMinutes, it's a midnight crossover - this is valid, allow it
 
@@ -389,7 +477,7 @@ const UpdateDrivingSession = () => {
               end_time: endTime,
               notes: pair.notes || "",
             };
-            
+
             console.log(`✅ Pair ${index + 1} final data:`, pairData);
             return pairData;
           } catch (error) {
@@ -399,7 +487,10 @@ const UpdateDrivingSession = () => {
         }),
       };
 
-      console.log('📤 Submitting session data:', JSON.stringify(sessionData, null, 2));
+      console.log(
+        "📤 Submitting session data:",
+        JSON.stringify(sessionData, null, 2),
+      );
 
       let response;
       if (isEdit) {
@@ -410,18 +501,18 @@ const UpdateDrivingSession = () => {
         });
       } else {
         response = await createDrivingSession(sessionData);
-        
+
         // Update session counts for all students in the pairs
         const allStudentIds = [];
-        pairs.forEach(pair => {
+        pairs.forEach((pair) => {
           if (pair.student1) allStudentIds.push(pair.student1);
           if (pair.student2) allStudentIds.push(pair.student2);
         });
-        
+
         // Increment session count for all participating students
         incrementMultipleStudents(allStudentIds);
-        console.log('📊 Updated session counts for students:', allStudentIds);
-        
+        console.log("📊 Updated session counts for students:", allStudentIds);
+
         toast({
           title: "Success",
           description: "Driving session created successfully.",
@@ -431,31 +522,34 @@ const UpdateDrivingSession = () => {
     } catch (error) {
       console.error("❌ Failed to create/update driving session", error);
       console.error("Error response:", error.response?.data);
-      
+
       // Handle Django validation errors
       if (error.response?.data) {
         const errorData = error.response.data;
         const errorMessages = [];
-        
+
         // Extract error messages from Django response
-        if (typeof errorData === 'object') {
+        if (typeof errorData === "object") {
           Object.entries(errorData).forEach(([field, messages]) => {
             if (Array.isArray(messages)) {
               errorMessages.push(...messages);
-            } else if (typeof messages === 'string') {
+            } else if (typeof messages === "string") {
               errorMessages.push(messages);
             }
           });
         }
-        
+
         if (errorMessages.length > 0) {
           setNewErrorMessages([...new Set(errorMessages)]);
         }
       }
-      
+
       toast({
         title: "Error",
-        description: error.response?.data?.detail || error.message || "Failed to create/update driving session.",
+        description:
+          error.response?.data?.detail ||
+          error.message ||
+          "Failed to create/update driving session.",
         variant: "destructive",
       });
     } finally {
@@ -503,7 +597,7 @@ const UpdateDrivingSession = () => {
     }
 
     const initialTime = new Date(
-      `${format(selectedDate, "yyyy-MM-dd")}T${sessionStartTime}`
+      `${format(selectedDate, "yyyy-MM-dd")}T${sessionStartTime}`,
     );
     let pairs = [];
     let currentTime = initialTime;
@@ -620,7 +714,7 @@ const UpdateDrivingSession = () => {
                   50-minute time slot
                 </span>
               </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Driver Section */}
                 <div className="space-y-3 p-4 border rounded-lg bg-card">
@@ -634,7 +728,7 @@ const UpdateDrivingSession = () => {
                     open={openDriver[index]}
                     onOpenChange={(isOpen) =>
                       setOpenDriver((prev) =>
-                        prev.map((open, i) => (i === index ? isOpen : open))
+                        prev.map((open, i) => (i === index ? isOpen : open)),
                       )
                     }
                     className="w-full"
@@ -664,7 +758,7 @@ const UpdateDrivingSession = () => {
                           <CommandList>
                             {selectedStudents.map((studentId) => {
                               const student = students.find(
-                                (s) => s.id === studentId
+                                (s) => s.id === studentId,
                               );
                               return (
                                 <CommandItem
@@ -677,12 +771,12 @@ const UpdateDrivingSession = () => {
                                           return { ...p, driver: studentId };
                                         }
                                         return p;
-                                      })
+                                      }),
                                     );
                                     setOpenDriver((prev) =>
                                       prev.map((open, i) =>
-                                        i === index ? false : open
-                                      )
+                                        i === index ? false : open,
+                                      ),
                                     );
                                   }}
                                 >
@@ -691,7 +785,7 @@ const UpdateDrivingSession = () => {
                                       "mr-2 h-4 w-4",
                                       pair.driver === studentId
                                         ? "opacity-100"
-                                        : "opacity-0"
+                                        : "opacity-0",
                                     )}
                                   />
                                   {student.first_name} {student.last_name}
@@ -723,7 +817,7 @@ const UpdateDrivingSession = () => {
                     open={openObserver[index]}
                     onOpenChange={(isOpen) =>
                       setOpenObserver((prev) =>
-                        prev.map((open, i) => (i === index ? isOpen : open))
+                        prev.map((open, i) => (i === index ? isOpen : open)),
                       )
                     }
                     className="w-full"
@@ -753,7 +847,7 @@ const UpdateDrivingSession = () => {
                           <CommandList>
                             {selectedStudents.map((studentId) => {
                               const student = students.find(
-                                (s) => s.id === studentId
+                                (s) => s.id === studentId,
                               );
                               return (
                                 <CommandItem
@@ -766,12 +860,12 @@ const UpdateDrivingSession = () => {
                                           return { ...p, observer: studentId };
                                         }
                                         return p;
-                                      })
+                                      }),
                                     );
                                     setOpenObserver((prev) =>
                                       prev.map((open, i) =>
-                                        i === index ? false : open
-                                      )
+                                        i === index ? false : open,
+                                      ),
                                     );
                                   }}
                                 >
@@ -780,7 +874,7 @@ const UpdateDrivingSession = () => {
                                       "mr-2 h-4 w-4",
                                       pair.observer === studentId
                                         ? "opacity-100"
-                                        : "opacity-0"
+                                        : "opacity-0",
                                     )}
                                   />
                                   {student.first_name} {student.last_name}
@@ -897,20 +991,19 @@ const UpdateDrivingSession = () => {
                     </div>
                     <div>
                       <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                        {isEdit ? "Edit Driving Session" : "Create Driving Session"}
+                        {isEdit
+                          ? "Edit Driving Session"
+                          : "Create Driving Session"}
                       </h1>
                       <p className="hidden sm:block text-sm text-muted-foreground mt-1">
-                        {isEdit 
+                        {isEdit
                           ? "Update session details and student pairings"
                           : "Schedule a new behind-the-wheel instruction session with multiple students"}
                       </p>
                     </div>
                   </div>
                   <div className="flex justify-center sm:justify-end">
-                    <Button 
-                      type="submit" 
-                      disabled={loading}
-                    >
+                    <Button type="submit" disabled={loading}>
                       <SaveAll className="w-4 h-4 mr-2" />
                       Save Session
                     </Button>
@@ -939,7 +1032,9 @@ const UpdateDrivingSession = () => {
                     <CardTitle className="text-lg">Session Details</CardTitle>
                   </div>
                   <CardDescription>
-                    Set the date, instructor, and start time for the driving session. The start time will be used to calculate time slots for each student pair.
+                    Set the date, instructor, and start time for the driving
+                    session. The start time will be used to calculate time slots
+                    for each student pair.
                   </CardDescription>
                   <Separator />
                 </CardHeader>
@@ -954,11 +1049,15 @@ const UpdateDrivingSession = () => {
                             variant="outline"
                             className={cn(
                               "w-full justify-start text-left font-normal",
-                              !selectedDate && "text-muted-foreground"
+                              !selectedDate && "text-muted-foreground",
                             )}
                           >
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
+                            {selectedDate ? (
+                              format(selectedDate, "PPP")
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
@@ -991,10 +1090,11 @@ const UpdateDrivingSession = () => {
                             {selectedInstructor
                               ? instructors.find(
                                   (instructor) =>
-                                    instructor.id === selectedInstructor
-                                )?.name || instructors.find(
+                                    instructor.id === selectedInstructor,
+                                )?.name ||
+                                instructors.find(
                                   (instructor) =>
-                                    instructor.id === selectedInstructor
+                                    instructor.id === selectedInstructor,
                                 )?.email
                               : "Select instructor..."}
                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -1023,11 +1123,13 @@ const UpdateDrivingSession = () => {
                                         "mr-2 h-4 w-4",
                                         selectedInstructor === instructor.id
                                           ? "opacity-100"
-                                          : "opacity-0"
+                                          : "opacity-0",
                                       )}
                                     />
                                     <h4>
-                                      {instructor.name || instructor.email || 'Instructor'}
+                                      {instructor.name ||
+                                        instructor.email ||
+                                        "Instructor"}
                                     </h4>
                                   </CommandItem>
                                 ))}
@@ -1045,7 +1147,9 @@ const UpdateDrivingSession = () => {
 
                     {/* Session Start Time */}
                     <div className="space-y-2">
-                      <Label htmlFor="session_start_time">Session Starts From</Label>
+                      <Label htmlFor="session_start_time">
+                        Session Starts From
+                      </Label>
                       <Input
                         type="time"
                         id="session_start_time"
@@ -1071,19 +1175,23 @@ const UpdateDrivingSession = () => {
                     <CardTitle className="text-lg">Select Students</CardTitle>
                   </div>
                   <CardDescription>
-                    Choose the students who will participate in this driving session. You need at least 2 students to create pairs.
+                    Choose the students who will participate in this driving
+                    session. You need at least 2 students to create pairs.
                   </CardDescription>
                   <Separator />
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="space-y-2 flex-1">
-                      <Label className="text-sm font-medium">Selected Students</Label>
+                      <Label className="text-sm font-medium">
+                        Selected Students
+                      </Label>
                       {selectedStudents.length > 0 ? (
                         <div className="flex items-center gap-2">
                           {renderSelectedAvatars()}
                           <span className="text-sm text-muted-foreground">
-                            {selectedStudents.length} student{selectedStudents.length !== 1 ? 's' : ''} selected
+                            {selectedStudents.length} student
+                            {selectedStudents.length !== 1 ? "s" : ""} selected
                           </span>
                         </div>
                       ) : (
@@ -1097,16 +1205,19 @@ const UpdateDrivingSession = () => {
                       students={students}
                       selectedStudents={selectedStudents}
                       setSelectedStudents={setSelectedStudents}
+                      existingSessionsOnDate={existingSessionsOnDate}
                     />
                   </div>
-                  {selectedStudents.length > 0 && selectedStudents.length < 2 && (
-                    <Alert>
-                      <AlertCircle className="h-4 w-4" />
-                      <AlertDescription className="text-xs">
-                        You need to select at least 2 students to create driving pairs. Add more students to continue.
-                      </AlertDescription>
-                    </Alert>
-                  )}
+                  {selectedStudents.length > 0 &&
+                    selectedStudents.length < 2 && (
+                      <Alert>
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription className="text-xs">
+                          You need to select at least 2 students to create
+                          driving pairs. Add more students to continue.
+                        </AlertDescription>
+                      </Alert>
+                    )}
                 </CardContent>
               </Card>
 
@@ -1117,10 +1228,14 @@ const UpdateDrivingSession = () => {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <Workflow className="h-5 w-5 text-primary" />
-                        <CardTitle className="text-lg">Student Pairings</CardTitle>
+                        <CardTitle className="text-lg">
+                          Student Pairings
+                        </CardTitle>
                       </div>
                       <CardDescription>
-                        Generate automatic pairings where one student drives while another observes. Each pair gets a 50-minute time slot.
+                        Generate automatic pairings where one student drives
+                        while another observes. Each pair gets a 50-minute time
+                        slot.
                       </CardDescription>
                     </div>
                     <Button
@@ -1128,7 +1243,9 @@ const UpdateDrivingSession = () => {
                       variant="outline"
                       onClick={generatePairs}
                       className="gap-2"
-                      disabled={selectedStudents.length < 2 || !sessionStartTime}
+                      disabled={
+                        selectedStudents.length < 2 || !sessionStartTime
+                      }
                     >
                       <Sparkles className="w-4 h-4" />
                       Generate Pairings
