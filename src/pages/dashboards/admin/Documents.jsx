@@ -247,7 +247,7 @@ export function Documents() {
     try {
       setViewLoading(documentId);
       const response = await fetchDocumentUrl(documentId);
-      const url = response.url;
+      const url = response.download_url; // API returns download_url, not url
       window.open(url, "_blank");
       toast({
         title: "Document Opened",
@@ -417,7 +417,8 @@ export function Documents() {
         const handleDownload = async () => {
           try {
             setDownloadLoading(row.original.id);
-            await downloadStudentDocument(row.original.file_path);
+            // Pass document ID instead of file_path
+            await downloadStudentDocument(row.original.id);
             toast({
               title: "Success",
               description: "Document downloaded successfully.",
