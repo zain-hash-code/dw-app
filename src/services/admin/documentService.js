@@ -12,7 +12,7 @@ export const fetchStudentDocuments = async (params = {}) => {
 
 export const downloadStudentDocument = async (documentId) => {
   try {
-    // Get the document download URL and metadata
+    // Get the document download URL from the API
     const urlResponse = await axios.get(`/admin/documents/${documentId}/download`);
     const downloadUrl = urlResponse.data.download_url;
     
@@ -27,8 +27,8 @@ export const downloadStudentDocument = async (documentId) => {
       const blob = await fileResponse.blob();
       
       // Extract filename from URL or use a default
-      const urlParts = downloadUrl.split('/');
-      const filename = urlParts[urlParts.length - 1] || 'document';
+      const urlParts = downloadUrl.split('?')[0].split('/'); // Remove query params first
+      const filename = decodeURIComponent(urlParts[urlParts.length - 1]) || 'document.pdf';
       
       // Create blob URL and trigger download
       const blobUrl = window.URL.createObjectURL(blob);
