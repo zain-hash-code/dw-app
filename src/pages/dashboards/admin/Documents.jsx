@@ -120,19 +120,21 @@ export function Documents() {
     try {
       setLoading(true);
       const result = await fetchStudentDocuments();
-      setInstructors(result.instructors);
+      
+      // Handle paginated response
+      const documents = result.results || result.documents || [];
+      
+      if (result.instructors) {
+        setInstructors(result.instructors);
+      }
 
-      const documentsData = result.documents.map((item) => ({
+      const documentsData = documents.map((item) => ({
         id: item.id,
-        document_name: item.document_name,
-        document_type: documentTypeMapping[item.document_type] || "Unknown",
-        student_name: `${
-          item.student
-            ? item.student.first_name + " " + item.student.last_name
-            : "N/A"
-        }`,
-        file_path: item.unsigned_document_path,
-        generated_at: format(new Date(item.created_at), "PPPpp"),
+        document_name: item.student_name || "N/A",
+        document_type: item.doc_type_display || documentTypeMapping[item.doc_type] || "Unknown",
+        student_name: item.student_name || "N/A",
+        file_path: item.file_path,
+        generated_at: format(new Date(item.created || item.created_at), "PPPpp"),
       }));
       setData(documentsData);
       toast({
@@ -208,19 +210,23 @@ export function Documents() {
       try {
         setLoading(true);
         const result = await fetchStudentDocuments();
-        setInstructors(result.instructors);
+        console.log("API response:", JSON.stringify(result));
+        
+        // Handle paginated response - the API returns { results, next, previous, count }
+        const documents = result.results || result.documents || [];
+        
+        // Extract instructors if available (may not be in paginated response)
+        if (result.instructors) {
+          setInstructors(result.instructors);
+        }
 
-        const documentsData = result.documents.map((item) => ({
+        const documentsData = documents.map((item) => ({
           id: item.id,
-          document_name: item.document_name,
-          document_type: documentTypeMapping[item.document_type] || "Unknown",
-          student_name: `${
-            item.student
-              ? item.student.first_name + " " + item.student.last_name
-              : "N/A"
-          }`,
-          file_path: item.unsigned_document_path,
-          generated_at: format(new Date(item.created_at), "PPPpp"), // Format date
+          document_name: item.student_name || "N/A",
+          document_type: item.doc_type_display || documentTypeMapping[item.doc_type] || "Unknown",
+          student_name: item.student_name || "N/A",
+          file_path: item.file_path,
+          generated_at: format(new Date(item.created || item.created_at), "PPPpp"), // Format date
         }));
         setData(documentsData);
         setLoading(false);
