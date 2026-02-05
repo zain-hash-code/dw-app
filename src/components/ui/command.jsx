@@ -1,3 +1,22 @@
+/**
+ * @fileoverview Command Component System
+ * 
+ * A command palette/menu component system built on cmdk.
+ * Provides components for creating searchable command menus with:
+ * - Keyboard navigation
+ * - Search/filter functionality
+ * - Grouped commands
+ * - Dialog mode for full-screen command palettes
+ * 
+ * Commonly used for:
+ * - Command palettes (Cmd+K interfaces)
+ * - Searchable dropdowns
+ * - Action menus
+ * - Comboboxes
+ * 
+ * @module components/ui/command
+ */
+
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
 import { Search } from "lucide-react"
@@ -5,6 +24,32 @@ import { Search } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 
+/**
+ * Command Component
+ * 
+ * Root command component that provides the command menu container.
+ * Handles keyboard navigation and command execution.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes
+ * @param {React.Ref} ref - Forwarded ref
+ * @returns {JSX.Element} Command container
+ * 
+ * @example
+ * ```jsx
+ * <Command>
+ *   <CommandInput placeholder="Search..." />
+ *   <CommandList>
+ *     <CommandGroup heading="Actions">
+ *       <CommandItem onSelect={() => console.log('Selected')}>
+ *         Action 1
+ *       </CommandItem>
+ *     </CommandGroup>
+ *   </CommandList>
+ * </Command>
+ * ```
+ */
 const Command = React.forwardRef(({ className, ...props }, ref) => (
   <CommandPrimitive
     ref={ref}
@@ -16,6 +61,33 @@ const Command = React.forwardRef(({ className, ...props }, ref) => (
 ))
 Command.displayName = CommandPrimitive.displayName
 
+/**
+ * CommandDialog Component
+ * 
+ * A command menu rendered in a dialog/modal.
+ * Useful for full-screen command palettes (Cmd+K style interfaces).
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {React.ReactNode} props.children - Command menu content
+ * @param {...Object} props - Additional props passed to Dialog
+ * 
+ * @returns {JSX.Element} Command dialog
+ * 
+ * @example
+ * ```jsx
+ * const [open, setOpen] = useState(false);
+ * 
+ * <CommandDialog open={open} onOpenChange={setOpen}>
+ *   <CommandInput placeholder="Type a command..." />
+ *   <CommandList>
+ *     <CommandGroup heading="Suggestions">
+ *       <CommandItem>Calendar</CommandItem>
+ *     </CommandGroup>
+ *   </CommandList>
+ * </CommandDialog>
+ * ```
+ */
 const CommandDialog = ({
   children,
   ...props
@@ -32,6 +104,18 @@ const CommandDialog = ({
   );
 }
 
+/**
+ * CommandInput Component
+ * 
+ * Search input for filtering command items.
+ * Includes a search icon and handles keyboard navigation.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes
+ * @param {React.Ref} ref - Forwarded ref
+ * @returns {JSX.Element} Command search input
+ */
 const CommandInput = React.forwardRef(({ className, ...props }, ref) => (
   <div className="flex items-center border-b px-3" cmdk-input-wrapper="">
     <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />

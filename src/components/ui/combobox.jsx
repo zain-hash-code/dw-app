@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Combobox component for searchable dropdown selection.
+ * Combines a button trigger with a searchable command palette for option selection.
+ * Supports custom search functions and dynamic filtering.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -18,6 +24,32 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
+/**
+ * Combobox component for searchable dropdown selection.
+ * Provides a button trigger that opens a searchable list of options.
+ * Supports custom search logic and dynamic option filtering.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {Array<{value: string|number, label: string}>} props.options - Array of selectable options
+ * @param {string|number} props.value - Currently selected value
+ * @param {Function} props.onChange - Callback when selection changes, receives new value
+ * @param {string} [props.placeholder='Select an option...'] - Placeholder text when no value selected
+ * @param {string} [props.searchPlaceholder='Search...'] - Placeholder for search input
+ * @param {string} [props.emptyMessage='No options found.'] - Message when no options match search
+ * @param {string} [props.className] - Additional CSS classes for the trigger button
+ * @param {string} [props.width='200px'] - Width of the combobox and popover
+ * @param {Function} [props.searchFunction] - Custom search function (inputValue, options) => filteredOptions
+ * @returns {React.ReactElement|null} Combobox with searchable dropdown
+ * 
+ * @example
+ * <Combobox
+ *   options={[{ value: '1', label: 'Option 1' }, { value: '2', label: 'Option 2' }]}
+ *   value={selectedValue}
+ *   onChange={setSelectedValue}
+ *   placeholder="Select option..."
+ * />
+ */
 export function Combobox({
   options,
   value,
@@ -37,7 +69,12 @@ export function Combobox({
     setFilteredOptions(options);
   }, [options]);
 
-  // Handle search input
+  /**
+   * Handles search input changes and filters options.
+   * Uses custom search function if provided, otherwise performs default filtering.
+   * 
+   * @param {string} inputValue - Current search input value
+   */
   const handleSearch = (inputValue) => {
     if (!inputValue) {
       setFilteredOptions(options);
@@ -48,7 +85,7 @@ export function Combobox({
       // Use custom search function if provided
       setFilteredOptions(searchFunction(inputValue, options));
     } else {
-      // Default search behavior
+      // Default search behavior - case-insensitive label matching
       const filtered = options.filter((option) =>
         option.label.toLowerCase().includes(inputValue.toLowerCase())
       );

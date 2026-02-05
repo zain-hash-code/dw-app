@@ -1,3 +1,21 @@
+/**
+ * @fileoverview Categorized Package Selector Component
+ * 
+ * A sophisticated multi-select component for choosing packages organized by categories.
+ * Features include:
+ * - Hierarchical package organization by type
+ * - Search/filter functionality
+ * - Accordion-style category expansion
+ * - Selected package badges with removal
+ * - Mobile-responsive design
+ * - Keyboard navigation support
+ * 
+ * This component is used in forms where users need to select multiple packages
+ * from different categories (e.g., driving lesson packages, course bundles).
+ * 
+ * @module components/ui/categorized-package-selector
+ */
+
 import * as React from "react";
 import {
   CheckIcon,
@@ -32,6 +50,40 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
+/**
+ * CategorizedPackageSelector Component
+ * 
+ * A multi-select dropdown for choosing packages organized by categories.
+ * Displays selected packages as badges and provides search functionality.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {Array<Object>} props.packages - Array of package objects to display
+ * @param {string} props.packages[].id - Unique package identifier
+ * @param {string} props.packages[].name - Package display name
+ * @param {string} props.packages[].type - Package type/category
+ * @param {string} [props.packages[].type_display] - Display name for category
+ * @param {number} props.packages[].price - Package price
+ * @param {Function} props.onValueChange - Callback fired when selection changes
+ * @param {Array<string>} [props.defaultValue=[]] - Initially selected package IDs
+ * @param {string} [props.placeholder="Select packages"] - Placeholder text
+ * @param {string} [props.className] - Additional CSS classes
+ * @param {React.Ref} ref - Forwarded ref
+ * 
+ * @returns {JSX.Element} Categorized package selector component
+ * 
+ * @example
+ * ```jsx
+ * const [selectedPackages, setSelectedPackages] = useState([]);
+ * 
+ * <CategorizedPackageSelector
+ *   packages={availablePackages}
+ *   onValueChange={setSelectedPackages}
+ *   defaultValue={selectedPackages}
+ *   placeholder="Select lesson packages"
+ * />
+ * ```
+ */
 const CategorizedPackageSelector = React.forwardRef(
   (
     {
@@ -44,12 +96,20 @@ const CategorizedPackageSelector = React.forwardRef(
     },
     ref,
   ) => {
+    // Track selected package IDs
     const [selectedPackages, setSelectedPackages] =
       React.useState(defaultValue);
+    
+    // Control popover open state
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
+    
+    // Track search query for filtering
     const [searchQuery, setSearchQuery] = React.useState("");
+    
+    // Detect mobile screen size for responsive behavior
     const [isMobile, setIsMobile] = React.useState(false);
 
+    // Sync with external defaultValue changes
     React.useEffect(() => {
       if (JSON.stringify(selectedPackages) !== JSON.stringify(defaultValue)) {
         setSelectedPackages(defaultValue);
@@ -68,7 +128,10 @@ const CategorizedPackageSelector = React.forwardRef(
       return () => window.removeEventListener("resize", checkMobile);
     }, []);
 
-    // Group packages by type_display
+    /**
+     * Group packages by their type/category
+     * Creates an object with category names as keys and package arrays as values
+     */
     const categorizedPackages = React.useMemo(() => {
       const grouped = {};
       packages.forEach((pkg) => {
@@ -81,7 +144,10 @@ const CategorizedPackageSelector = React.forwardRef(
       return grouped;
     }, [packages]);
 
-    // Filter packages based on search
+    /**
+     * Filter packages based on search query
+     * Searches both package names and category names
+     */
     const filteredCategories = React.useMemo(() => {
       if (!searchQuery) return categorizedPackages;
 
@@ -99,6 +165,12 @@ const CategorizedPackageSelector = React.forwardRef(
       return filtered;
     }, [categorizedPackages, searchQuery]);
 
+    /**
+     * Toggle package selection
+     * Adds package if not selected, removes if already selected
+     * 
+     * @param {string} packageId - ID of the package to toggle
+     */
     const togglePackage = (packageId) => {
       const newSelected = selectedPackages.includes(packageId)
         ? selectedPackages.filter((id) => id !== packageId)
@@ -108,17 +180,30 @@ const CategorizedPackageSelector = React.forwardRef(
       onValueChange(newSelected);
     };
 
+    /**
+     * Remove a specific package from selection
+     * 
+     * @param {string} packageId - ID of the package to remove
+     */
     const removePackage = (packageId) => {
       const newSelected = selectedPackages.filter((id) => id !== packageId);
       setSelectedPackages(newSelected);
       onValueChange(newSelected);
     };
 
+    /**
+     * Clear all selected packages
+     */
     const handleClear = () => {
       setSelectedPackages([]);
       onValueChange([]);
     };
 
+    /**
+     * Get full package details for selected IDs
+     * 
+     * @returns {Array<Object>} Array of selected package objects
+     */
     const getSelectedPackageDetails = () => {
       return selectedPackages
         .map((id) => packages.find((pkg) => pkg.id === id))

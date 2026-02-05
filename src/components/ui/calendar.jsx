@@ -1,3 +1,15 @@
+/**
+ * @fileoverview Calendar Component (Date Picker)
+ * 
+ * A customizable date picker component built on react-day-picker.
+ * Provides a calendar interface for selecting single dates or date ranges
+ * with customizable styling and behavior.
+ * 
+ * This component is typically used in forms, date filters, and scheduling interfaces.
+ * 
+ * @module components/ui/calendar
+ */
+
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DayPicker } from "react-day-picker";
@@ -5,6 +17,40 @@ import { DayPicker } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
+/**
+ * Calendar Component
+ * 
+ * A flexible date picker component with customizable appearance and behavior.
+ * Built on react-day-picker with custom styling to match the application theme.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes for the calendar container
+ * @param {Object} [props.classNames] - Custom class names for internal calendar elements
+ * @param {boolean} [props.showOutsideDays=true] - Whether to show days from adjacent months
+ * @param {...Object} props - Additional props passed to DayPicker
+ * 
+ * @returns {JSX.Element} Calendar date picker component
+ * 
+ * @example
+ * ```jsx
+ * // Single date selection
+ * const [date, setDate] = useState(new Date());
+ * <Calendar
+ *   mode="single"
+ *   selected={date}
+ *   onSelect={setDate}
+ * />
+ * 
+ * // Date range selection
+ * const [dateRange, setDateRange] = useState({ from: null, to: null });
+ * <Calendar
+ *   mode="range"
+ *   selected={dateRange}
+ *   onSelect={setDateRange}
+ * />
+ * ```
+ */
 function Calendar({ className, classNames, showOutsideDays = true, ...props }) {
   return (
     <DayPicker

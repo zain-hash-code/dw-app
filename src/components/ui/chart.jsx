@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Chart Component System
+ * 
+ * A comprehensive charting system built on Recharts with theme support.
+ * Provides components for creating responsive, accessible charts with:
+ * - Automatic theme-aware color management
+ * - Custom tooltips and legends
+ * - Responsive container sizing
+ * - CSS variable-based styling
+ * 
+ * This system integrates with the application's theme system to provide
+ * consistent chart styling across light and dark modes.
+ * 
+ * @module components/ui/chart
+ */
+
 import * as React from "react"
 import * as RechartsPrimitive from "recharts"
 
@@ -9,8 +25,29 @@ const THEMES = {
   dark: ".dark"
 }
 
+/**
+ * Chart Context
+ * Provides chart configuration to child components
+ */
 const ChartContext = React.createContext(null)
 
+/**
+ * useChart Hook
+ * 
+ * Access chart configuration from context.
+ * Must be used within a ChartContainer component.
+ * 
+ * @returns {Object} Chart configuration object
+ * @throws {Error} If used outside of ChartContainer
+ * 
+ * @example
+ * ```jsx
+ * function CustomChartElement() {
+ *   const { config } = useChart();
+ *   // Use config...
+ * }
+ * ```
+ */
 function useChart() {
   const context = React.useContext(ChartContext)
 
@@ -21,6 +58,36 @@ function useChart() {
   return context
 }
 
+/**
+ * ChartContainer Component
+ * 
+ * Main container for chart components. Provides configuration context
+ * and applies theme-aware styling through CSS variables.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.id] - Optional chart ID (auto-generated if not provided)
+ * @param {string} [props.className] - Additional CSS classes
+ * @param {React.ReactNode} props.children - Chart content (Recharts components)
+ * @param {Object} props.config - Chart configuration object mapping data keys to colors/labels
+ * @param {React.Ref} ref - Forwarded ref
+ * 
+ * @returns {JSX.Element} Chart container with context
+ * 
+ * @example
+ * ```jsx
+ * const chartConfig = {
+ *   sales: { label: "Sales", color: "#8884d8" },
+ *   revenue: { label: "Revenue", color: "#82ca9d" }
+ * };
+ * 
+ * <ChartContainer config={chartConfig}>
+ *   <BarChart data={data}>
+ *     <Bar dataKey="sales" />
+ *   </BarChart>
+ * </ChartContainer>
+ * ```
+ */
 const ChartContainer = React.forwardRef(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId()
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`

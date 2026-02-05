@@ -1,8 +1,35 @@
+/**
+ * @fileoverview Calendar Error Alert component for displaying calendar-related errors.
+ * Provides detailed error messages and troubleshooting guidance for calendar access issues.
+ * Includes special handling for "calendar not found" errors with context-specific help.
+ */
+
 import React from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, ExternalLink, Users, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+/**
+ * Calendar Error Alert component that displays helpful error messages and recovery options.
+ * Provides different guidance based on whether the user is an instructor or admin.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {Object} props.error - Error object containing error details
+ * @param {number} [props.error.code] - HTTP error code (e.g., 404)
+ * @param {string} [props.error.message] - Error message text
+ * @param {Array} [props.error.errors] - Array of error details from API
+ * @param {Function} [props.onRetry] - Callback function to retry the failed operation
+ * @param {boolean} [props.isInstructor=false] - Whether the current user is an instructor
+ * @returns {React.ReactElement} Alert component with error details and recovery options
+ * 
+ * @example
+ * <CalendarErrorAlert 
+ *   error={{ code: 404, message: "Calendar not found" }}
+ *   onRetry={handleRetry}
+ *   isInstructor={true}
+ * />
+ */
 const CalendarErrorAlert = ({ error, onRetry, isInstructor = false }) => {
   // Check if this is a calendar not found error
   const isCalendarNotFound =
@@ -11,7 +38,7 @@ const CalendarErrorAlert = ({ error, onRetry, isInstructor = false }) => {
     error?.errors?.some((err) => err.reason === "notFound");
 
   if (!isCalendarNotFound) {
-    // Generic error handling
+    // Generic error handling for non-404 errors
     return (
       <Alert variant="destructive">
         <AlertCircle className="h-4 w-4" />
@@ -47,6 +74,7 @@ const CalendarErrorAlert = ({ error, onRetry, isInstructor = false }) => {
           </p>
         </div>
 
+        {/* Possible causes section */}
         <div className="space-y-2 text-sm">
           <p className="font-medium">Possible causes:</p>
           <ul className="list-disc list-inside space-y-1 ml-2">
@@ -62,6 +90,7 @@ const CalendarErrorAlert = ({ error, onRetry, isInstructor = false }) => {
           </ul>
         </div>
 
+        {/* Context-specific troubleshooting steps */}
         <div className="space-y-2 text-sm">
           <p className="font-medium">How to fix this:</p>
           <ul className="list-disc list-inside space-y-1 ml-2">
@@ -97,6 +126,7 @@ const CalendarErrorAlert = ({ error, onRetry, isInstructor = false }) => {
           </ul>
         </div>
 
+        {/* Action buttons */}
         <div className="flex flex-wrap gap-2 mt-3">
           {onRetry && (
             <Button variant="outline" size="sm" onClick={onRetry}>
@@ -115,6 +145,7 @@ const CalendarErrorAlert = ({ error, onRetry, isInstructor = false }) => {
           </Button>
         </div>
 
+        {/* Instructor-specific help section */}
         {isInstructor && (
           <div className="mt-3 p-3 bg-muted rounded-md">
             <div className="flex items-start gap-2">

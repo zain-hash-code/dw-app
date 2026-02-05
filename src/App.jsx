@@ -1,3 +1,15 @@
+/**
+ * Root Application Component
+ * 
+ * This is the main application component that configures routing for the entire
+ * driving school management system. It handles three main user roles:
+ * - Admin: Full system access and management
+ * - Instructor: Student and session management
+ * - Guest: Public-facing forms and schedules
+ * 
+ * The app initializes authentication on mount and protects routes using RequiresAuth.
+ */
+
 import React, { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import RequiresAuth from "./pages/auth/RequiresAuth";
@@ -67,20 +79,30 @@ import LicenseBatchDetail from "./pages/dashboards/admin/LicenseBatchDetail";
 import Calendars from "./pages/dashboards/admin/Calendars";
 import ViewCalendar from "./pages/dashboards/admin/ViewCalendar";
 
+/**
+ * Main App Component
+ * 
+ * Configures all application routes and initializes authentication state.
+ * Routes are organized by user role (admin, instructor, guest) and protected
+ * where necessary using the RequiresAuth wrapper component.
+ * 
+ * @returns {JSX.Element} The configured application with routing
+ */
 function App() {
   const initializeAuth = useUserStore((state) => state.initializeAuth);
 
   useEffect(() => {
-    // Initialize authentication on app startup
+    // Initialize authentication state from localStorage on app startup
     initializeAuth();
   }, [initializeAuth]);
 
   return (
     <>
       <Router>
-        {/* Route Configuration */}
         <Routes>
-          {/* Reschedule Routes */}
+          {/* Public Guest Routes - No authentication required */}
+          
+          {/* Reschedule and payment flows */}
           <Route path="/reschedule" element={<Reschedule />} />
           <Route path="/thank-you" element={<ThankYou />} />
           <Route path="/contract" element={<ContractForm />} />
@@ -88,15 +110,24 @@ function App() {
           <Route path="/transfer/:studentId" element={<TransferForm />} />
           <Route path="/transfer-success" element={<TransferSuccess />} />
           <Route path="/reschedule/:token" element={<Payment />} />
+          
+          {/* Authentication routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/success" element={<SuccessAssign />} />
           <Route path="/failure" element={<FailureAssign />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/reset" element={<AdminRequest />} />
           <Route path="/password-reset/:token" element={<AdminReset />} />
+          
+          {/* Protected Routes - Require authentication */}
+          {/* Protected Routes - Require authentication */}
           <Route element={<RequiresAuth />}>
-            {/* Admin Routes */}
+            {/* Admin Routes - Full system management capabilities */}
+            
+            {/* Dashboard and main views */}
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            
+            {/* Student management */}
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route
               path="/admin/pending-students"
@@ -111,6 +142,7 @@ function App() {
               element={<AdminUpdateStudents />}
             />
 
+            {/* Instructor management */}
             <Route path="/admin/instructors" element={<AdminInstructors />} />
             <Route
               path="/admin/instructors/create"
@@ -121,6 +153,7 @@ function App() {
               element={<AdminUpdateInstructors />}
             />
 
+            {/* Driving session management */}
             <Route
               path="/admin/driving-sessions"
               element={<AdminDrivingSessions />}
@@ -143,6 +176,7 @@ function App() {
               element={<AdminViewStudent />}
             />
 
+            {/* One-on-one session management */}
             <Route
               path="/admin/one-on-one-sessions"
               element={<AdminOneOnOneSessions />}
@@ -158,6 +192,7 @@ function App() {
               element={<AdminUpdateOneOnOneSession />}
             />
 
+            {/* Documents, profile, and system management */}
             <Route path="/admin/documents" element={<AdminDocuments />} />
 
             <Route path="/admin/profile" element={<AdminProfile />} />
@@ -216,12 +251,10 @@ function App() {
               path="/admin/license-batches/:id/detail"
               element={<LicenseBatchDetail />}
             />
-            {/* <Route
-              path="/admin/licenses/:id"
-              element={<LicenseDetails />}
-            /> */}
 
-            {/* Instructor Routes */}
+            {/* Instructor Routes - Student and session management for instructors */}
+            
+            {/* Dashboard and calendar */}
             <Route
               path="/instructor/dashboard"
               element={<InstructorDashboard />}
@@ -238,6 +271,8 @@ function App() {
               path="/instructor/calendar/schedules/:id"
               element={<InstructorScheduleDetail />}
             />
+            
+            {/* Driving session management */}
             <Route
               path="/instructor/driving-sessions"
               element={<InstructorDrivingSessions />}
@@ -250,6 +285,8 @@ function App() {
               path="/instructor/driving-sessions/edit/:id"
               element={<InstructorUpdateDrivingSession />}
             />
+            
+            {/* Student management */}
             <Route
               path="/instructor/students"
               element={<InstructorStudents />}
@@ -266,6 +303,8 @@ function App() {
               path="/instructor/students/view/:id"
               element={<InstructorViewStudent />}
             />
+            
+            {/* Documents and one-on-one sessions */}
             <Route
               path="/instructor/documents"
               element={<InstructorDocuments />}
@@ -293,15 +332,16 @@ function App() {
             <Route path="/instructor/profile" element={<InstructorProfile />} />
 
             <Route
-              path="/instructor/calendar"
-              element={<InstructorCalendar />}
-            />
-
-            <Route
               path="/instructor/signed-contracts"
               element={<InstructorSignedContracts />}
             />
-            {/* Contractor Routes */}
+            
+            <Route
+              path="/instructor/licenses"
+              element={<InstructorLicenses />}
+            />
+            
+            {/* Contractor Routes - Contractor profile management */}
             <Route path="/admin/contractors" element={<Contractors />} />
 
             <Route
@@ -319,15 +359,12 @@ function App() {
             />
 
             <Route
-              path="/instructor/licenses"
-              element={<InstructorLicenses />}
-            />
-
-            <Route
               path="/admin/instructor-licenses"
               element={<AdminInstructorLicenses />}
             />
           </Route>
+          
+          {/* Fallback route - redirect to login */}
           <Route path="*" element={<Login />} />
         </Routes>
       </Router>

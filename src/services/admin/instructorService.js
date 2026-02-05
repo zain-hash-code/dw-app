@@ -1,9 +1,23 @@
+/**
+ * Admin Instructor Service
+ * 
+ * Comprehensive service for managing instructors from the admin perspective.
+ * Handles instructor CRUD operations, activation/deactivation, payment management,
+ * and retrieval of instructor-related data (students, sessions, documents, statistics).
+ * 
+ * All functions include console logging for debugging and monitoring.
+ */
+
 import axios from "@/utils/axios";
 
 /**
  * Fetch all instructors with optional filtering and ordering
+ * 
  * @param {Object} params - Query parameters (search, ordering)
- * @returns {Promise} - Promise with instructors data
+ * @param {string} params.search - Search term for filtering instructors
+ * @param {string} params.ordering - Field to order by (e.g., 'name', '-created')
+ * @returns {Promise<Object>} Paginated instructors data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructors(params = {}) {
   console.log('📥 Fetching instructors with params:', params);
@@ -20,9 +34,14 @@ export function fetchInstructors(params = {}) {
 }
 
 /**
- * Delete an instructor
- * @param {string} instructorId - Instructor ID
- * @returns {Promise} - Promise with deletion result
+ * Delete an instructor from the system
+ * 
+ * Permanently removes an instructor. Use with caution as this may affect
+ * related student assignments and session data.
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @returns {Promise<Object>} Deletion confirmation
+ * @throws {Error} If the deletion fails
  */
 export function deleteInstructor(instructorId) {
   console.log('🗑️ Deleting instructor:', instructorId);
@@ -39,9 +58,14 @@ export function deleteInstructor(instructorId) {
 }
 
 /**
- * Activate an instructor
- * @param {string} instructorId - Instructor ID
- * @returns {Promise} - Promise with activation result
+ * Activate an instructor account
+ * 
+ * Enables an instructor to log in and access the system. Activated instructors
+ * can be assigned students and manage driving sessions.
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @returns {Promise<Object>} Activation confirmation
+ * @throws {Error} If the activation fails
  */
 export function enableInstructor(instructorId) {
   console.log('✅ Activating instructor:', instructorId);
@@ -58,9 +82,14 @@ export function enableInstructor(instructorId) {
 }
 
 /**
- * Deactivate an instructor
- * @param {string} instructorId - Instructor ID
- * @returns {Promise} - Promise with deactivation result
+ * Deactivate an instructor account
+ * 
+ * Disables an instructor's access to the system. Deactivated instructors
+ * cannot log in but their data is preserved.
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @returns {Promise<Object>} Deactivation confirmation
+ * @throws {Error} If the deactivation fails
  */
 export function disableInstructor(instructorId) {
   console.log('⛔ Deactivating instructor:', instructorId);
@@ -77,9 +106,16 @@ export function disableInstructor(instructorId) {
 }
 
 /**
- * Create a new instructor
- * @param {Object} instructorData - Instructor data
- * @returns {Promise} - Promise with created instructor
+ * Create a new instructor in the system
+ * 
+ * @param {Object} instructorData - Instructor information
+ * @param {string} instructorData.first_name - Instructor's first name
+ * @param {string} instructorData.last_name - Instructor's last name
+ * @param {string} instructorData.email - Instructor's email address
+ * @param {string} instructorData.phone - Instructor's phone number
+ * @param {boolean} instructorData.is_active - Whether the instructor is active
+ * @returns {Promise<Object>} Created instructor data
+ * @throws {Error} If the creation fails
  */
 export function createInstructor(instructorData) {
   console.log('📤 Creating instructor:', instructorData);
@@ -96,9 +132,11 @@ export function createInstructor(instructorData) {
 }
 
 /**
- * Fetch a single instructor by ID
- * @param {string} id - Instructor ID
- * @returns {Promise} - Promise with instructor data
+ * Fetch detailed information for a single instructor
+ * 
+ * @param {string|number} id - Instructor ID
+ * @returns {Promise<Object>} Complete instructor data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructor(id) {
   console.log('📥 Fetching instructor:', id);
@@ -115,10 +153,12 @@ export function fetchInstructor(id) {
 }
 
 /**
- * Update an instructor
- * @param {string} id - Instructor ID
- * @param {Object} instructorData - Updated instructor data
- * @returns {Promise} - Promise with updated instructor
+ * Update instructor information
+ * 
+ * @param {string|number} id - Instructor ID
+ * @param {Object} instructorData - Updated instructor information
+ * @returns {Promise<Object>} Updated instructor data
+ * @throws {Error} If the update fails
  */
 export function updateInstructor(id, instructorData) {
   console.log('📤 Updating instructor:', id, instructorData);
@@ -135,10 +175,14 @@ export function updateInstructor(id, instructorData) {
 }
 
 /**
- * Fetch instructor payments
- * @param {string} instructorId - Instructor ID
- * @param {Object} params - Query parameters
- * @returns {Promise} - Promise with payments data
+ * Fetch payment history for an instructor
+ * 
+ * Retrieves all payments made to an instructor with optional filtering.
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @param {Object} params - Query parameters (date filters, pagination)
+ * @returns {Promise<Object>} Paginated payments data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructorPayments(instructorId, params = {}) {
   console.log('📥 Fetching instructor payments:', instructorId, params);
@@ -155,10 +199,17 @@ export function fetchInstructorPayments(instructorId, params = {}) {
 }
 
 /**
- * Create instructor payment
- * @param {string} instructorId - Instructor ID
- * @param {Object} paymentData - Payment data (amount, payment_type, notes)
- * @returns {Promise} - Promise with created payment
+ * Create a new payment record for an instructor
+ * 
+ * Records a payment made to an instructor for completed sessions or other services.
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @param {Object} paymentData - Payment information
+ * @param {number} paymentData.amount - Payment amount
+ * @param {string} paymentData.payment_type - Type of payment (e.g., 'session', 'bonus')
+ * @param {string} paymentData.notes - Optional payment notes
+ * @returns {Promise<Object>} Created payment data
+ * @throws {Error} If the creation fails
  */
 export function addInstructorPayment(instructorId, paymentData) {
   console.log('📤 Creating instructor payment:', instructorId, paymentData);
@@ -175,10 +226,12 @@ export function addInstructorPayment(instructorId, paymentData) {
 }
 
 /**
- * Update instructor payment
- * @param {string} paymentId - Payment ID
- * @param {Object} paymentData - Updated payment data
- * @returns {Promise} - Promise with updated payment
+ * Update an existing instructor payment record
+ * 
+ * @param {string|number} paymentId - Payment ID
+ * @param {Object} paymentData - Updated payment information
+ * @returns {Promise<Object>} Updated payment data
+ * @throws {Error} If the update fails
  */
 export function updateInstructorPayment(paymentId, paymentData) {
   console.log('📤 Updating instructor payment:', paymentId, paymentData);
@@ -195,9 +248,11 @@ export function updateInstructorPayment(paymentId, paymentData) {
 }
 
 /**
- * Delete instructor payment
- * @param {string} paymentId - Payment ID
- * @returns {Promise} - Promise with deletion result
+ * Delete an instructor payment record
+ * 
+ * @param {string|number} paymentId - Payment ID
+ * @returns {Promise<Object>} Deletion confirmation
+ * @throws {Error} If the deletion fails
  */
 export function deleteInstructorPayment(paymentId) {
   console.log('🗑️ Deleting instructor payment:', paymentId);
@@ -214,9 +269,11 @@ export function deleteInstructorPayment(paymentId) {
 }
 
 /**
- * Get payment details
- * @param {string} paymentId - Payment ID
- * @returns {Promise} - Promise with payment data
+ * Get detailed information for a specific payment
+ * 
+ * @param {string|number} paymentId - Payment ID
+ * @returns {Promise<Object>} Payment data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructorPayment(paymentId) {
   console.log('📥 Fetching instructor payment:', paymentId);
@@ -233,8 +290,13 @@ export function fetchInstructorPayment(paymentId) {
 }
 
 /**
- * Get instructors and contractors (legacy function for compatibility)
- * @returns {Promise} - Promise with instructors data
+ * Get all instructors and contractors (legacy compatibility function)
+ * 
+ * Returns instructors data in a format compatible with older code.
+ * Extracts the results array from paginated response.
+ * 
+ * @returns {Promise<Array>} Array of instructor objects
+ * @throws {Error} If the fetch operation fails
  */
 export function getInstructorsAndContractors() {
   console.log('📥 Fetching instructors and contractors (legacy)');
@@ -252,10 +314,12 @@ export function getInstructorsAndContractors() {
 }
 
 /**
- * Fetch instructor for editing (legacy function for compatibility)
- * Uses the same endpoint as fetchInstructor
- * @param {string} id - Instructor ID
- * @returns {Promise} - Promise with instructor data
+ * Fetch instructor for editing (legacy compatibility function)
+ * 
+ * Alias for fetchInstructor() to maintain compatibility with older code.
+ * 
+ * @param {string|number} id - Instructor ID
+ * @returns {Promise<Object>} Instructor data
  */
 export function fetchInstructorForEdit(id) {
   console.log('📥 Fetching instructor for edit:', id);
@@ -264,10 +328,13 @@ export function fetchInstructorForEdit(id) {
 
 /**
  * Filter instructor payments by date range (legacy function)
- * Note: This endpoint may not exist in Django backend yet
- * @param {string} instructorId - Instructor ID
- * @param {Object} dateRange - Date range filter
- * @returns {Promise} - Promise with filtered payments
+ * 
+ * Note: Backend endpoint may not support date filtering yet.
+ * Currently fetches all payments - filtering should be done client-side.
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @param {Object} dateRange - Date range filter (not currently used)
+ * @returns {Promise<Object>} All payments for the instructor
  */
 export function filterInstructorPayments(instructorId, dateRange) {
   console.log('📥 Filtering instructor payments:', instructorId, dateRange);
@@ -277,10 +344,13 @@ export function filterInstructorPayments(instructorId, dateRange) {
 
 /**
  * Filter instructor student count by date range (legacy function)
- * Note: This endpoint may not exist in Django backend yet
- * @param {string} instructorId - Instructor ID
+ * 
+ * Note: This endpoint does not exist in the Django backend yet.
+ * Returns placeholder data.
+ * 
+ * @param {string|number} instructorId - Instructor ID
  * @param {Object} dateRange - Date range filter
- * @returns {Promise} - Promise with student count data
+ * @returns {Promise<Object>} Placeholder student count data
  */
 export function filterInstructorStudentCount(instructorId, dateRange) {
   console.log('📥 Filtering instructor student count:', instructorId, dateRange);
@@ -291,10 +361,13 @@ export function filterInstructorStudentCount(instructorId, dateRange) {
 
 /**
  * Filter instructor rate payments (legacy function)
- * Note: This endpoint may not exist in Django backend yet
- * @param {string} instructorId - Instructor ID
+ * 
+ * Note: This endpoint does not exist in the Django backend yet.
+ * Returns placeholder data.
+ * 
+ * @param {string|number} instructorId - Instructor ID
  * @param {Object} filterData - Filter parameters
- * @returns {Promise} - Promise with rate payment data
+ * @returns {Promise<Object>} Placeholder rate payment data
  */
 export function filterInstructorRatePayments(instructorId, filterData) {
   console.log('📥 Filtering instructor rate payments:', instructorId, filterData);
@@ -304,10 +377,12 @@ export function filterInstructorRatePayments(instructorId, filterData) {
 }
 
 /**
- * Fetch students for a specific instructor (admin view)
- * @param {string} instructorId - Instructor ID
- * @param {Object} params - Query parameters (search, ordering)
- * @returns {Promise} - Promise with students data
+ * Fetch all students assigned to a specific instructor
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @param {Object} params - Query parameters (search, ordering, pagination)
+ * @returns {Promise<Object>} Paginated students data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructorStudents(instructorId, params = {}) {
   console.log('📥 Fetching students for instructor:', instructorId, params);
@@ -322,9 +397,15 @@ export function fetchInstructorStudents(instructorId, params = {}) {
       throw error;
     });
 }
+
 /**
- * Fetch instructor statistics
- * @returns {Promise} - Promise with instructor stats data
+ * Fetch system-wide instructor statistics
+ * 
+ * Retrieves aggregated statistics about all instructors including
+ * session counts, student assignments, and performance metrics.
+ * 
+ * @returns {Promise<Object>} Instructor statistics data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructorStats() {
   console.log('📥 Fetching instructor statistics');
@@ -341,10 +422,14 @@ export function fetchInstructorStats() {
 }
 
 /**
- * Fetch documents for a specific instructor's students
- * @param {string} instructorId - Instructor ID
+ * Fetch documents for students assigned to a specific instructor
+ * 
+ * Retrieves student documents (licenses, permits, etc.) filtered by instructor.
+ * 
+ * @param {string|number} instructorId - Instructor ID
  * @param {Object} params - Query parameters (student, doc_type, search, ordering)
- * @returns {Promise} - Promise with documents data
+ * @returns {Promise<Object>} Paginated documents data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructorDocuments(instructorId, params = {}) {
   console.log('📥 Fetching documents for instructor:', instructorId, params);
@@ -361,10 +446,12 @@ export function fetchInstructorDocuments(instructorId, params = {}) {
 }
 
 /**
- * Fetch driving sessions for a specific instructor
- * @param {string} instructorId - Instructor ID
- * @param {Object} params - Query parameters (session_date, ordering)
- * @returns {Promise} - Promise with driving sessions data
+ * Fetch driving sessions conducted by a specific instructor
+ * 
+ * @param {string|number} instructorId - Instructor ID
+ * @param {Object} params - Query parameters (session_date, ordering, pagination)
+ * @returns {Promise<Object>} Paginated driving sessions data
+ * @throws {Error} If the fetch operation fails
  */
 export function fetchInstructorDrivingSessions(instructorId, params = {}) {
   console.log('📥 Fetching driving sessions for instructor:', instructorId, params);
