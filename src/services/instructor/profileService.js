@@ -1,5 +1,20 @@
+/**
+ * @fileoverview Profile Service for Instructor
+ * 
+ * This service handles instructor profile management, including viewing
+ * and updating profile information, managing instructor signatures for
+ * documents, and handling profile-related file uploads to S3.
+ * 
+ * @module services/instructor/profileService
+ */
+
 import axios from "@/utils/axios";
 
+/**
+ * Fetch the current instructor's profile
+ * @returns {Promise<Object>} Promise resolving to instructor profile data
+ * @throws {Error} If the request fails
+ */
 export function fetchProfile() {
   return axios
     .get("/instructor/profile")
@@ -9,6 +24,21 @@ export function fetchProfile() {
     });
 }
 
+/**
+ * Update the current instructor's profile
+ * @param {Object} profileData - Updated profile data
+ * @param {string} [profileData.first_name] - Instructor first name
+ * @param {string} [profileData.last_name] - Instructor last name
+ * @param {string} [profileData.email] - Instructor email
+ * @param {string} [profileData.phone] - Instructor phone number
+ * @param {string} [profileData.address] - Instructor address
+ * @param {string} [profileData.city] - Instructor city
+ * @param {string} [profileData.state] - Instructor state
+ * @param {string} [profileData.zip_code] - Instructor ZIP code
+ * @param {string} [profileData.bio] - Instructor biography
+ * @returns {Promise<Object>} Promise resolving to updated profile data
+ * @throws {Error} If the update fails
+ */
 export function updateProfile(profileData) {
   return axios
     .patch("/instructor/profile", profileData)
@@ -20,8 +50,10 @@ export function updateProfile(profileData) {
 
 /**
  * Get presigned upload URL for instructor signature
- * @param {string} contentType - Content type of the file (e.g., "image/png")
- * @returns {Promise<{upload_url: string, file_path: string}>}
+ * Requests a presigned S3 URL for uploading a signature image
+ * @param {string} contentType - Content type of the file (e.g., "image/png", "image/jpeg")
+ * @returns {Promise<Object>} Promise resolving to object with upload_url and file_path
+ * @throws {Error} If the request fails
  */
 export function getSignatureUploadUrl(contentType) {
   return axios
@@ -36,10 +68,11 @@ export function getSignatureUploadUrl(contentType) {
 
 /**
  * Get presigned view URL for instructor signature
- * This gets a presigned URL to view/download the signature image
+ * Retrieves a presigned S3 URL to view or download the instructor's signature image.
  * Note: signature_view_url is automatically included in profile responses,
  * so this endpoint is only needed if you need a fresh URL.
- * @returns {Promise<{view_url: string, file_path: string, expires_in_seconds: number}>}
+ * @returns {Promise<Object>} Promise resolving to object with view_url, file_path, and expires_in_seconds
+ * @throws {Error} If no signature exists (404) or request fails
  */
 export function getSignatureViewUrl() {
   return axios
@@ -62,11 +95,13 @@ export function getSignatureViewUrl() {
 
 /**
  * Upload signature file directly to S3 using presigned URL
- * Uses native fetch API to avoid axios interceptors adding Authorization headers
- * @param {string} uploadUrl - Presigned S3 upload URL
+ * Uses native fetch API to avoid axios interceptors adding Authorization headers.
+ * This is a two-step process: first get presigned URL, then upload to S3.
+ * @param {string} uploadUrl - Presigned S3 upload URL from getSignatureUploadUrl()
  * @param {File|Blob} file - File or Blob to upload
  * @param {string} contentType - Exact content type that was used when requesting the presigned URL (must match exactly)
- * @returns {Promise<void>}
+ * @returns {Promise<void>} Promise resolving when upload is complete
+ * @throws {Error} If upload fails (403/400 for invalid/expired URL, or other S3 errors)
  */
 export function uploadSignatureToS3(uploadUrl, file, contentType) {
   return fetch(uploadUrl, {

@@ -1,7 +1,34 @@
-// setting earliest / latest available time in minutes since Midnight
+/**
+ * @fileoverview Static data and constants for calendar and scheduling functionality.
+ * 
+ * This module provides constant data used throughout the application, including:
+ * - Time constraints for scheduling (earliest/latest available times)
+ * - Month definitions for date pickers
+ * - Initial sample events for calendar demonstration
+ * 
+ * @module utils/data
+ */
+
+/**
+ * Earliest available time in minutes since midnight (12:00 AM).
+ * Used to set the minimum time for scheduling events.
+ * @constant {number}
+ */
 export const earliestTime = 0; // 12:00 AM
+
+/**
+ * Latest available time in minutes since midnight (11:59 PM).
+ * Used to set the maximum time for scheduling events.
+ * @constant {number}
+ */
 export const latestTime = 1439; // 11:59 PM
 
+/**
+ * Array of month objects for use in date picker dropdowns.
+ * Each month has a numeric value (1-12) and a display label.
+ * 
+ * @constant {Array<{value: string, label: string}>}
+ */
 export const months = [
   {
     value: "1",
@@ -53,11 +80,38 @@ export const months = [
   },
 ];
 
+/**
+ * Generates a random number of days within a specified range.
+ * Used to create varied event dates for sample calendar data.
+ * 
+ * @param {number} min - Minimum number of days
+ * @param {number} max - Maximum number of days
+ * @returns {number} Random number of days between min and max (inclusive)
+ * @private
+ */
 const getRandomDays = (min, max) =>
   Math.floor(Math.random() * (max - min + 1)) + min;
 
+/**
+ * Current date reference for generating sample events.
+ * @constant {Date}
+ * @private
+ */
 const currentDate = new Date();
 
+/**
+ * Initial sample events for calendar demonstration.
+ * Provides a variety of event types with different durations, colors, and descriptions.
+ * Events are generated relative to the current date.
+ * 
+ * @constant {Array<Object>}
+ * @property {string} id - Unique identifier for the event
+ * @property {string} title - Event title/name
+ * @property {Date} start - Event start date and time
+ * @property {Date} end - Event end date and time
+ * @property {string} backgroundColor - Hex color code for event display
+ * @property {string} description - Detailed description of the event
+ */
 export const initialEvents = [
   {
     id: "1",

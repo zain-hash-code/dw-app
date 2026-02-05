@@ -1,3 +1,21 @@
+/**
+ * @fileoverview Enhanced Calendar Component with FullCalendar Integration
+ * 
+ * A comprehensive calendar component built on FullCalendar that provides:
+ * - Multiple view types (day, week, month)
+ * - Event creation, editing, and viewing
+ * - Drag-and-drop event rescheduling
+ * - Google Calendar integration support
+ * - Custom event rendering with color coding
+ * - Responsive design for mobile and desktop
+ * - Guest mode for read-only access
+ * 
+ * This component integrates with the EventsContext for state management
+ * and provides custom renderers for events, day headers, and day cells.
+ * 
+ * @module components/ui/calendar-new
+ */
+
 "use client";
 
 import { useEvents } from "@/context/events-context";
@@ -18,24 +36,70 @@ import { EventEditForm } from "@/components/custom/admin/event-edit-form";
 import { EventView } from "@/components/custom/admin/event-view";
 import { EventAddForm } from "@/components/custom/admin/event-add-form";
 
+/**
+ * Calendar Component
+ * 
+ * A feature-rich calendar component with event management capabilities.
+ * Supports multiple views, drag-and-drop, and Google Calendar integration.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string|null} [props.googleCalendarId=null] - Google Calendar ID for integration
+ * @param {string|null} [props.googleCalendarName=null] - Display name for Google Calendar
+ * @param {Function|null} [props.onEventUpdate=null] - Callback fired when events are updated
+ * @param {boolean} [props.guest=false] - Whether to render in guest mode (read-only)
+ * 
+ * @returns {JSX.Element} Full-featured calendar with event management
+ * 
+ * @example
+ * ```jsx
+ * // Admin calendar with full editing
+ * <Calendar
+ *   googleCalendarId="calendar@example.com"
+ *   googleCalendarName="My Calendar"
+ *   onEventUpdate={handleEventUpdate}
+ *   guest={false}
+ * />
+ * 
+ * // Guest calendar (read-only)
+ * <Calendar guest={true} />
+ * ```
+ */
 export default function Calendar({
   googleCalendarId = null,
   googleCalendarName = null,
   onEventUpdate = null,
   guest = false,
 }) {
+  // Access events context for global event state management
   const { events, setEventAddOpen, setEventEditOpen, setEventViewOpen } =
     useEvents();
 
+  // Reference to the FullCalendar component for API access
   const calendarRef = useRef(null);
+  
+  // Track the currently viewed date in the calendar
   const [viewedDate, setViewedDate] = useState(new Date());
+  
+  // Track selected date range for new events
   const [selectedStart, setSelectedStart] = useState(new Date());
   const [selectedEnd, setSelectedEnd] = useState(new Date());
+  
+  // Track event data for editing/viewing
   const [selectedOldEvent, setSelectedOldEvent] = useState();
   const [selectedEvent, setSelectedEvent] = useState();
+  
+  // Track whether the event change was triggered by drag-and-drop
   const [isDrag, setIsDrag] = useState(false);
 
+  /**
+   * Handles event click to open the event view dialog
+   * 
+   * @param {Object} info - FullCalendar event click info
+   * @param {Object} info.event - The clicked event object
+   */
   const handleEventClick = (info) => {
+    // Extract event data including extended properties
     const event = {
       id: info.event.id,
       title: info.event.title,
@@ -55,7 +119,15 @@ export default function Calendar({
     setEventViewOpen(true);
   };
 
+  /**
+   * Handles event changes (drag-and-drop or resize) to open the edit dialog
+   * 
+   * @param {Object} info - FullCalendar event change info
+   * @param {Object} info.event - The modified event object
+   * @param {Object} info.oldEvent - The original event object before modification
+   */
   const handleEventChange = (info) => {
+    // Capture both new and old event states for comparison
     const event = {
       id: info.event.id,
       title: info.event.title,
@@ -80,10 +152,21 @@ export default function Calendar({
     setEventEditOpen(true);
   };
 
+  /**
+   * Custom Event Item Renderer
+   * 
+   * Renders individual events with custom styling based on view type.
+   * Displays event title and time with color coding.
+   * 
+   * @param {Object} props - Component props
+   * @param {Object} props.info - FullCalendar event render info
+   * @returns {JSX.Element} Styled event item
+   */
   const EventItem = ({ info }) => {
     const { event } = info;
     const [left, right] = info.timeText.split(" - ");
 
+    // Render different layouts for month view vs. time grid views
     return (
       <div className="overflow-hidden w-full">
         {info.view.type == "dayGridMonth" ? (
@@ -123,9 +206,20 @@ export default function Calendar({
     );
   };
 
+  /**
+   * Custom Day Header Renderer
+   * 
+   * Renders day headers with different styles based on view type.
+   * Highlights the current day with a circular indicator.
+   * 
+   * @param {Object} props - Component props
+   * @param {Object} props.info - FullCalendar day header render info
+   * @returns {JSX.Element} Styled day header
+   */
   const DayHeader = ({ info }) => {
     const [weekday] = info.text.split(" ");
 
+    // Render different header styles based on view type
     return (
       <div className="flex items-center h-full overflow-hidden">
         {info.view.type == "timeGridDay" ? (
@@ -162,7 +256,17 @@ export default function Calendar({
     );
   };
 
+  /**
+   * Custom Day Cell Renderer
+   * 
+   * Renders day numbers in the month view with special styling for today.
+   * 
+   * @param {Object} props - Component props
+   * @param {Object} props.info - FullCalendar day cell render info
+   * @returns {JSX.Element} Styled day cell
+   */
   const DayRender = ({ info }) => {
+    // Highlight today's date with a circular background
     return (
       <div className="flex">
         {info.view.type == "dayGridMonth" && info.isToday ? (
@@ -178,11 +282,20 @@ export default function Calendar({
     );
   };
 
+  /**
+   * Handles date selection in the calendar
+   * Updates the selected start and end times for new event creation
+   * 
+   * @param {Object} info - FullCalendar date select info
+   * @param {Date} info.start - Selected start date/time
+   * @param {Date} info.end - Selected end date/time
+   */
   const handleDateSelect = (info) => {
     setSelectedStart(info.start);
     setSelectedEnd(info.end);
   };
 
+  // Calculate calendar time boundaries from configuration
   const earliestHour = getDateFromMinutes(earliestTime)
     .getHours()
     .toString()

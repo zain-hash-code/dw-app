@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Session Count Store - Zustand State Management
+ * 
+ * This store manages driving session counts per student for instructors.
+ * It provides a centralized way to track how many sessions each student
+ * has completed, which is used throughout the app for:
+ * - Determining if students are eligible for PDF report generation (7+ sessions)
+ * - Preventing creation of sessions beyond the limit
+ * - Displaying session progress indicators
+ * 
+ * The store is loaded once on the instructor dashboard and used across
+ * all components that need session count information.
+ * 
+ * @module services/stores/sessionCountStore
+ */
+
 import { create } from 'zustand';
 
 /**

@@ -1,23 +1,71 @@
+/**
+ * @fileoverview User Store - Zustand State Management
+ * 
+ * This store manages user authentication state and operations for the application.
+ * It handles login/logout for both instructors and admins, session verification,
+ * CSRF token management, and password reset functionality. Uses Django REST
+ * Framework authentication with JWT tokens.
+ * 
+ * @module services/stores/userStore
+ */
+
 import axios from "axios";
 import axiosInstance from "@/utils/axios";
 import { adminLogin as apiAdminLogin, instructorLogin as apiInstructorLogin, logout as apiLogout, tokenUtils } from "@/utils/api";
 import { create } from "zustand";
 
+// Enable credentials for CSRF cookie handling
 axiosInstance.defaults.withCredentials = true;
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
+/**
+ * User authentication store
+ * Manages user state, authentication, and session verification
+ */
 const useUserStore = create((set, get) => ({
-  // Call getUser on user
+  // ============================================================================
+  // STATE
+  // ============================================================================
+  
+  /** @type {Object|null} Current authenticated user object */
   user: null,
+  
+  /** @type {Object} Validation errors from authentication attempts */
   errors: {},
+  
+  /** @type {boolean} Loading state for async operations */
   loading: false,
+  
+  /** @type {string|null} Current operation status */
   status: null,
+  
+  /** @type {boolean} Whether the user session has been verified */
   sessionVerified: false,
+  
+  /** @type {string|null} Current user role ('instructor' or 'admin') */
   userRole: tokenUtils.getUserRole(), // Initialize from localStorage
 
+  // ============================================================================
+  // CSRF TOKEN MANAGEMENT
+  // ============================================================================
+  
+  /**
+   * Fetch CSRF token from backend
+   * Required for Laravel Sanctum authentication
+   * @returns {Promise<void>}
+   */
   csrf: () => axiosInstance.get(`${backendUrl}/sanctum/csrf-cookie`),
 
+  // ============================================================================
+  // USER DATA RETRIEVAL
+  // ============================================================================
+  
+  /**
+   * Fetch current authenticated user data
+   * Verifies the session and retrieves user information
+   * @returns {Promise<Object|undefined>} User data if successful, undefined if failed
+   */
   getUser: async () => {
     try {
       // Debug: Check if token exists
@@ -32,6 +80,16 @@ const useUserStore = create((set, get) => ({
     }
   },
 
+  /**
+   * Generic login function (legacy)
+   * @deprecated Use instructorLogin or adminLogin instead
+   * @param {string} url - Login endpoint URL
+   * @param {Object} credentials - Login credentials
+   * @param {string} credentials.email - User email
+   * @param {string} credentials.password - User password
+   * @param {Function} onSuccess - Callback function on successful login
+   * @returns {Promise<void>}
+   */
   login: async (url, { email, password }, onSuccess) => {
     set({ errors: {}, loading: true });
     await get().csrf();
@@ -59,6 +117,19 @@ const useUserStore = create((set, get) => ({
     }
   },
 
+  // ============================================================================
+  // AUTHENTICATION - INSTRUCTOR
+  // ============================================================================
+  
+  /**
+   * Instructor login
+   * Authenticates an instructor using Django REST Framework
+   * @param {Object} credentials - Login credentials
+   * @param {string} credentials.email - Instructor email
+   * @param {string} credentials.password - Instructor password
+   * @param {Function} [onSuccess] - Optional callback function on successful login
+   * @returns {Promise<void>}
+   */
   instructorLogin: async ({ email, password }, onSuccess) => {
     set({ errors: {}, loading: true });
     
@@ -85,6 +156,19 @@ const useUserStore = create((set, get) => ({
     }
   },
 
+  // ============================================================================
+  // AUTHENTICATION - ADMIN
+  // ============================================================================
+  
+  /**
+   * Admin login
+   * Authenticates an admin user using Django REST Framework
+   * @param {Object} credentials - Login credentials
+   * @param {string} credentials.email - Admin email
+   * @param {string} credentials.password - Admin password
+   * @param {Function} [onSuccess] - Optional callback function on successful login
+   * @returns {Promise<void>}
+   */
   adminLogin: async ({ email, password }, onSuccess) => {
     set({ errors: {}, loading: true });
     
@@ -114,6 +198,15 @@ const useUserStore = create((set, get) => ({
     }
   },
 
+  // ============================================================================
+  // LOGOUT
+  // ============================================================================
+  
+  /**
+   * Logout current user
+   * Clears authentication tokens and user state
+   * @returns {Promise<void>}
+   */
   logout: async () => {
     try {
       // Use Django API logout
@@ -129,7 +222,15 @@ const useUserStore = create((set, get) => ({
     }
   },
 
-  // Initialize user role from localStorage on app start
+  // ============================================================================
+  // SESSION INITIALIZATION
+  // ============================================================================
+  
+  /**
+   * Initialize authentication state from localStorage
+   * Called on app startup to restore user session
+   * @returns {void}
+   */
   initializeAuth: () => {
     const token = tokenUtils.getAccessToken();
     const userRole = tokenUtils.getUserRole();
@@ -145,6 +246,17 @@ const useUserStore = create((set, get) => ({
     }
   },
 
+  // ============================================================================
+  // PASSWORD RESET
+  // ============================================================================
+  
+  /**
+   * Send password reset request
+   * Sends a password reset email to the specified address
+   * @param {string} email - Email address to send reset link to
+   * @returns {Promise<Object>} Response data from server
+   * @throws {Error} If the request fails
+   */
   sendResetRequest: async (email) => {
     try {
       const response = await axios.post('/forgot-password', { email });

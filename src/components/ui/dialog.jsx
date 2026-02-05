@@ -1,17 +1,65 @@
+/**
+ * @fileoverview Dialog Component System
+ * 
+ * A modal dialog component system built on Radix UI Dialog.
+ * Provides accessible, customizable modal dialogs with:
+ * - Overlay backdrop
+ * - Focus management
+ * - Keyboard navigation (ESC to close)
+ * - Smooth animations
+ * - Responsive design
+ * 
+ * Used for:
+ * - Confirmation dialogs
+ * - Forms and data entry
+ * - Detailed information display
+ * - User interactions requiring focus
+ * 
+ * @module components/ui/dialog
+ */
+
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
+/**
+ * Dialog Root Component
+ * Controls the open/closed state of the dialog
+ */
 const Dialog = DialogPrimitive.Root
 
+/**
+ * DialogTrigger Component
+ * Button or element that opens the dialog when clicked
+ */
 const DialogTrigger = DialogPrimitive.Trigger
 
+/**
+ * DialogPortal Component
+ * Renders dialog content in a portal (outside DOM hierarchy)
+ */
 const DialogPortal = DialogPrimitive.Portal
 
+/**
+ * DialogClose Component
+ * Button or element that closes the dialog when clicked
+ */
 const DialogClose = DialogPrimitive.Close
 
+/**
+ * DialogOverlay Component
+ * 
+ * Semi-transparent backdrop behind the dialog.
+ * Clicking it typically closes the dialog.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes
+ * @param {React.Ref} ref - Forwarded ref
+ * @returns {JSX.Element} Dialog overlay
+ */
 const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
@@ -23,6 +71,37 @@ const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+/**
+ * DialogContent Component
+ * 
+ * Main dialog content container with close button.
+ * Centered on screen with backdrop overlay.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes
+ * @param {React.ReactNode} props.children - Dialog content
+ * @param {React.Ref} ref - Forwarded ref
+ * 
+ * @returns {JSX.Element} Dialog content container
+ * 
+ * @example
+ * ```jsx
+ * <Dialog>
+ *   <DialogTrigger>Open Dialog</DialogTrigger>
+ *   <DialogContent>
+ *     <DialogHeader>
+ *       <DialogTitle>Dialog Title</DialogTitle>
+ *       <DialogDescription>Dialog description</DialogDescription>
+ *     </DialogHeader>
+ *     <div>Dialog body content</div>
+ *     <DialogFooter>
+ *       <Button>Action</Button>
+ *     </DialogFooter>
+ *   </DialogContent>
+ * </Dialog>
+ * ```
+ */
 const DialogContent = React.forwardRef(({ className, children, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
@@ -44,6 +123,17 @@ const DialogContent = React.forwardRef(({ className, children, ...props }, ref) 
 ))
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
+/**
+ * DialogHeader Component
+ * 
+ * Container for dialog title and description.
+ * Provides consistent spacing and alignment.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes
+ * @returns {JSX.Element} Dialog header container
+ */
 const DialogHeader = ({
   className,
   ...props
@@ -54,6 +144,17 @@ const DialogHeader = ({
 )
 DialogHeader.displayName = "DialogHeader"
 
+/**
+ * DialogFooter Component
+ * 
+ * Container for dialog action buttons.
+ * Provides responsive layout for button placement.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes
+ * @returns {JSX.Element} Dialog footer container
+ */
 const DialogFooter = ({
   className,
   ...props
@@ -64,6 +165,18 @@ const DialogFooter = ({
 )
 DialogFooter.displayName = "DialogFooter"
 
+/**
+ * DialogTitle Component
+ * 
+ * Primary heading for the dialog.
+ * Automatically linked to dialog for accessibility.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {string} [props.className] - Additional CSS classes
+ * @param {React.Ref} ref - Forwarded ref
+ * @returns {JSX.Element} Dialog title
+ */
 const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}

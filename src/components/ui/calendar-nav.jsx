@@ -1,3 +1,18 @@
+/**
+ * @fileoverview Calendar Navigation Component
+ * 
+ * Provides comprehensive navigation controls for the FullCalendar component including:
+ * - Date navigation (previous/next/today)
+ * - Day, month, and year selection dropdowns
+ * - View switching (day/week/month)
+ * - Event creation button (for non-guest users)
+ * 
+ * This component works in conjunction with FullCalendar's API to control
+ * the calendar view and date range.
+ * 
+ * @module components/ui/calendar-nav
+ */
+
 "use client";
 
 import { cn } from "@/lib/utils";
@@ -41,6 +56,36 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/rowtabs";
 import { EventAddForm } from "@/components/custom/admin/event-add-form";
 
+/**
+ * CalendarNav Component
+ * 
+ * Renders navigation controls for a FullCalendar instance with date selection,
+ * view switching, and event creation capabilities.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {React.RefObject} props.calendarRef - Reference to the FullCalendar component instance
+ * @param {Date} props.start - Currently selected start date/time
+ * @param {Date} props.end - Currently selected end date/time
+ * @param {Date} props.viewedDate - The date currently being viewed in the calendar
+ * @param {boolean} [props.guest=false] - Whether the user is a guest (hides event creation)
+ * 
+ * @returns {JSX.Element} Calendar navigation controls
+ * 
+ * @example
+ * ```jsx
+ * const calendarRef = useRef(null);
+ * const [viewedDate, setViewedDate] = useState(new Date());
+ * 
+ * <CalendarNav
+ *   calendarRef={calendarRef}
+ *   start={selectedStart}
+ *   end={selectedEnd}
+ *   viewedDate={viewedDate}
+ *   guest={false}
+ * />
+ * ```
+ */
 export default function CalendarNav({
   calendarRef,
   start,
@@ -48,15 +93,19 @@ export default function CalendarNav({
   viewedDate,
   guest = false,
 }) {
+  // Track the current calendar view type
   const [currentView, setCurrentView] = useState("timeGridWeek");
 
+  // Extract date components from the viewed date
   const selectedMonth = viewedDate.getMonth() + 1;
   const selectedDay = viewedDate.getDate();
   const selectedYear = viewedDate.getFullYear();
 
+  // Generate day options for the day selector dropdown
   const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
   const dayOptions = generateDaysInMonth(daysInMonth);
 
+  // Control popover open states for day and month selectors
   const [daySelectOpen, setDaySelectOpen] = useState(false);
   const [monthSelectOpen, setMonthSelectOpen] = useState(false);
 

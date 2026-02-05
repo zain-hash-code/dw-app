@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Data Table Pagination Component
+ * 
+ * A comprehensive pagination component for TanStack Table (React Table).
+ * Provides:
+ * - Page size selection
+ * - Page navigation (first, previous, next, last)
+ * - Current page indicator
+ * - Responsive layout for mobile and desktop
+ * 
+ * This component integrates with TanStack Table's pagination API
+ * to provide a complete pagination interface.
+ * 
+ * @module components/ui/DataTablePagination
+ */
+
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -15,6 +31,30 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+/**
+ * DataTablePagination Component
+ * 
+ * Renders pagination controls for a TanStack Table instance.
+ * Includes page size selector and navigation buttons with responsive layout.
+ * 
+ * @component
+ * @param {Object} props - Component props
+ * @param {Object} props.table - TanStack Table instance
+ * 
+ * @returns {JSX.Element} Pagination controls
+ * 
+ * @example
+ * ```jsx
+ * const table = useReactTable({
+ *   data,
+ *   columns,
+ *   getCoreRowModel: getCoreRowModel(),
+ *   getPaginationRowModel: getPaginationRowModel(),
+ * });
+ * 
+ * <DataTablePagination table={table} />
+ * ```
+ */
 export function DataTablePagination({ table }) {
   return (
     <div className="flex flex-col gap-4 px-2 md:flex-row md:items-center">

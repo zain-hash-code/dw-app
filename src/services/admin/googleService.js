@@ -1,11 +1,43 @@
+/**
+ * Admin Google Calendar Service
+ * 
+ * Comprehensive service for managing Google Calendar integration.
+ * Handles OAuth authentication, calendar management, event CRUD operations,
+ * and calendar data retrieval for students and instructors.
+ * 
+ * Features:
+ * - Google OAuth connection/disconnection
+ * - Calendar listing, creation, updating, and deletion
+ * - Event management (create, read, update, delete)
+ * - Calendar export to ICS format
+ * - Public calendar viewing
+ * - Student and instructor calendar data fetching
+ */
+
 import axios from "@/utils/axios";
 
+/**
+ * Initiate Google OAuth connection flow
+ * 
+ * Redirects the browser to Google's OAuth consent screen to authorize
+ * calendar access for the application.
+ * 
+ * @returns {void} Redirects the browser
+ */
 export function connectToGoogle() {
   window.location.href = `${
     import.meta.env.VITE_BACKEND_URL
   }/auth/google/redirect`;
 }
 
+/**
+ * Disconnect Google account from the application
+ * 
+ * Revokes the OAuth token and removes Google Calendar integration.
+ * 
+ * @returns {Promise<Object>} Disconnection confirmation
+ * @throws {Error} If the disconnection fails
+ */
 export function disconnectGoogle() {
   return axios
     .post("/api/admin/google/disconnect")
@@ -17,6 +49,14 @@ export function disconnectGoogle() {
     });
 }
 
+/**
+ * Check Google OAuth token status
+ * 
+ * Verifies if the current Google OAuth token is valid and active.
+ * 
+ * @returns {Promise<Object>} Token status information
+ * @throws {Error} If the status check fails
+ */
 export function getGoogleTokenStatus() {
   return axios
     .get("/api/admin/google/token-status")
@@ -28,6 +68,14 @@ export function getGoogleTokenStatus() {
     });
 }
 
+/**
+ * List all accessible Google Calendars
+ * 
+ * Retrieves all calendars the authenticated user has access to.
+ * 
+ * @returns {Promise<Array>} Array of calendar objects
+ * @throws {Error} If the fetch operation fails
+ */
 export function listCalendars() {
   return axios
     .get("/api/admin/google/calendars")
@@ -39,7 +87,16 @@ export function listCalendars() {
     });
 }
 
-// NEW: Update a calendar
+/**
+ * Update a Google Calendar's properties
+ * 
+ * @param {string} calendarId - The calendar ID to update
+ * @param {Object} data - Updated calendar properties
+ * @param {string} data.summary - Calendar name
+ * @param {string} data.description - Calendar description
+ * @returns {Promise<Object>} Updated calendar data
+ * @throws {Error} If the update fails
+ */
 export function updateCalendar(calendarId, data) {
   return axios
     .patch(`/api/admin/google/calendars/${calendarId}`, data)
@@ -51,7 +108,16 @@ export function updateCalendar(calendarId, data) {
     });
 }
 
-// NEW: Delete a calendar
+/**
+ * Delete a Google Calendar
+ * 
+ * Permanently deletes a calendar and all its events.
+ * Use with caution as this operation cannot be undone.
+ * 
+ * @param {string} calendarId - The calendar ID to delete
+ * @returns {Promise<Object>} Deletion confirmation
+ * @throws {Error} If the deletion fails
+ */
 export function deleteCalendar(calendarId) {
   return axios
     .delete(`/api/admin/google/calendars/${calendarId}`)
@@ -63,7 +129,15 @@ export function deleteCalendar(calendarId) {
     });
 }
 
-// NEW: Unsubscribe from a calendar
+/**
+ * Unsubscribe from a shared Google Calendar
+ * 
+ * Removes a calendar from the user's calendar list without deleting it.
+ * 
+ * @param {string} calendarId - The calendar ID to unsubscribe from
+ * @returns {Promise<Object>} Unsubscribe confirmation
+ * @throws {Error} If the unsubscribe operation fails
+ */
 export function unsubscribeFromCalendar(calendarId) {
   return axios
     .delete(`/api/admin/google/calendars/${calendarId}/unsubscribe`)
@@ -75,7 +149,16 @@ export function unsubscribeFromCalendar(calendarId) {
     });
 }
 
-// NEW: Export calendar to ICS format
+/**
+ * Export a calendar to ICS format
+ * 
+ * Downloads the calendar as an ICS file that can be imported into
+ * other calendar applications.
+ * 
+ * @param {string} calendarId - The calendar ID to export
+ * @param {Object} params - Optional query parameters (date range, etc.)
+ * @returns {void} Triggers browser download
+ */
 export function exportCalendarIcs(calendarId, params = {}) {
   const query = new URLSearchParams(params).toString();
   const url = `/api/admin/google/calendars/${encodeURIComponent(
@@ -94,6 +177,14 @@ export function exportCalendarIcs(calendarId, params = {}) {
   document.body.removeChild(link);
 }
 
+/**
+ * List events in a specific calendar
+ * 
+ * @param {string} calendarId - The calendar ID
+ * @param {Object} params - Query parameters (timeMin, timeMax, etc.)
+ * @returns {Promise<Array>} Array of event objects
+ * @throws {Error} If the fetch operation fails
+ */
 export function listEvents(calendarId, params = {}) {
   return axios
     .get(`/api/admin/google/calendars/${calendarId}/events`, { params })
@@ -105,6 +196,18 @@ export function listEvents(calendarId, params = {}) {
     });
 }
 
+/**
+ * Create a new event in a calendar
+ * 
+ * @param {string} calendarId - The calendar ID
+ * @param {Object} data - Event data
+ * @param {string} data.summary - Event title
+ * @param {string} data.description - Event description
+ * @param {Object} data.start - Start time object
+ * @param {Object} data.end - End time object
+ * @returns {Promise<Object>} Created event data
+ * @throws {Error} If the creation fails
+ */
 export function createEvent(calendarId, data) {
   return axios
     .post(`/api/admin/google/calendars/${calendarId}/events`, data)
@@ -116,6 +219,15 @@ export function createEvent(calendarId, data) {
     });
 }
 
+/**
+ * Update an existing calendar event
+ * 
+ * @param {string} calendarId - The calendar ID
+ * @param {string} eventId - The event ID to update
+ * @param {Object} data - Updated event data
+ * @returns {Promise<Object>} Updated event data
+ * @throws {Error} If the update fails
+ */
 export function updateEvent(calendarId, eventId, data) {
   return axios
     .patch(`/api/admin/google/calendars/${calendarId}/events/${eventId}`, data)
@@ -127,6 +239,14 @@ export function updateEvent(calendarId, eventId, data) {
     });
 }
 
+/**
+ * Delete a calendar event
+ * 
+ * @param {string} calendarId - The calendar ID
+ * @param {string} eventId - The event ID to delete
+ * @returns {Promise<Object>} Deletion confirmation
+ * @throws {Error} If the deletion fails
+ */
 export function deleteEvent(calendarId, eventId) {
   return axios
     .delete(`/api/admin/google/calendars/${calendarId}/events/${eventId}`)
@@ -138,7 +258,16 @@ export function deleteEvent(calendarId, eventId) {
     });
 }
 
-// NEW: Create a new calendar
+/**
+ * Create a new Google Calendar
+ * 
+ * @param {Object} data - Calendar data
+ * @param {string} data.summary - Calendar name
+ * @param {string} data.description - Calendar description
+ * @param {string} data.timeZone - Calendar timezone
+ * @returns {Promise<Object>} Created calendar data
+ * @throws {Error} If the creation fails
+ */
 export function createCalendar(data) {
   return axios
     .post("/api/admin/google/calendars", data)
@@ -150,7 +279,15 @@ export function createCalendar(data) {
     });
 }
 
-// Student APIs for calendar functionality
+/**
+ * Fetch students with calendar-relevant data (admin view)
+ * 
+ * Retrieves student information formatted for calendar display.
+ * 
+ * @param {Object} params - Query parameters
+ * @returns {Promise<Array>} Array of student objects with calendar data
+ * @throws {Error} If the fetch operation fails
+ */
 export function fetchStudentsForCalendar(params = {}) {
   return axios
     .get("/api/admin/students/calendar", { params })
@@ -162,6 +299,13 @@ export function fetchStudentsForCalendar(params = {}) {
     });
 }
 
+/**
+ * Fetch instructor's students with calendar data (instructor view)
+ * 
+ * @param {Object} params - Query parameters
+ * @returns {Promise<Array>} Array of student objects with calendar data
+ * @throws {Error} If the fetch operation fails
+ */
 export function fetchInstructorStudentsForCalendar(params = {}) {
   return axios
     .get("/api/instructor/students/calendar", { params })
@@ -173,7 +317,13 @@ export function fetchInstructorStudentsForCalendar(params = {}) {
     });
 }
 
-// Instructor APIs for calendar functionality
+/**
+ * Fetch instructors with calendar-relevant data
+ * 
+ * @param {Object} params - Query parameters
+ * @returns {Promise<Array>} Array of instructor objects with calendar data
+ * @throws {Error} If the fetch operation fails
+ */
 export function fetchInstructorsForCalendar(params = {}) {
   return axios
     .get("/api/admin/instructors/calendar", { params })
@@ -185,7 +335,16 @@ export function fetchInstructorsForCalendar(params = {}) {
     });
 }
 
-// Public APIs for viewing instructor calendars
+/**
+ * Get public calendar for a specific user (instructor)
+ * 
+ * Retrieves publicly accessible calendar information for an instructor.
+ * No authentication required.
+ * 
+ * @param {string|number} userId - The user/instructor ID
+ * @returns {Promise<Object>} Public calendar data
+ * @throws {Error} If the fetch operation fails
+ */
 export function getPublicUserCalendar(userId) {
   return axios
     .get(`/api/public/users/${userId}/calendar`)
@@ -197,6 +356,17 @@ export function getPublicUserCalendar(userId) {
     });
 }
 
+/**
+ * Get public calendar events for a specific user
+ * 
+ * Retrieves publicly accessible events from an instructor's calendar.
+ * No authentication required.
+ * 
+ * @param {string|number} userId - The user/instructor ID
+ * @param {Object} params - Query parameters (date range, etc.)
+ * @returns {Promise<Array>} Array of public event objects
+ * @throws {Error} If the fetch operation fails
+ */
 export function getPublicUserCalendarEvents(userId, params = {}) {
   return axios
     .get(`/api/public/users/${userId}/calendar/events`, { params })
